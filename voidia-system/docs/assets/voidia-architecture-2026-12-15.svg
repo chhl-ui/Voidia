@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1460" viewBox="0 0 2200 1460">
+<defs>
+  <marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#6aa9ff"/></marker>
+  <marker id="ab-start" markerWidth="9" markerHeight="9" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#6aa9ff"/></marker>
+  <marker id="ag" markerWidth="9" markerHeight="9" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#67d4a6"/></marker>
+  <marker id="ag-start" markerWidth="9" markerHeight="9" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#67d4a6"/></marker>
+  <marker id="ao" markerWidth="9" markerHeight="9" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#f2b45f"/></marker>
+  <marker id="ac" markerWidth="9" markerHeight="9" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#62d2e3"/></marker>
+  <style>
+    .title { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; font-weight: 700; }
+    .sub { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+    .box-title { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; font-weight: 700; }
+    .box-sub { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+  </style>
+</defs>
+<rect width="2200" height="1460" fill="#0c0f14"/>
+<text x="48" y="62" class="title" font-size="42" fill="#eef2f8">VOIDIA 整体架构</text>
+<text x="50" y="91" class="sub" font-size="21" fill="#9da8b8">Native Engine v2 · 唯一运行时 · 2026-12-15</text>
+<line x1="1415" y1="67" x2="1443" y2="67" stroke="#6aa9ff" stroke-width="3" marker-end="url(#ab)"/>
+<text x="1452" y="73" class="sub" font-size="18" fill="#6aa9ff">主流程</text>
+<line x1="1560" y1="67" x2="1588" y2="67" stroke="#67d4a6" stroke-width="3" marker-end="url(#ag)"/>
+<text x="1597" y="73" class="sub" font-size="18" fill="#67d4a6">上下文 / 写回</text>
+<line x1="1769" y1="67" x2="1797" y2="67" stroke="#f2b45f" stroke-width="3" marker-end="url(#ao)"/>
+<text x="1806" y="73" class="sub" font-size="18" fill="#f2b45f">护栏</text>
+<line x1="1898" y1="67" x2="1926" y2="67" stroke="#62d2e3" stroke-width="3" marker-end="url(#ac)"/>
+<text x="1935" y="73" class="sub" font-size="18" fill="#62d2e3">落盘</text>
+<rect x="44" y="112" width="2112" height="186" rx="16" fill="#151922" stroke="#313a49" stroke-width="1.8"/>
+<text x="72" y="147" class="title" font-size="27" fill="#6aa9ff">① 接入与所有者边界</text>
+<text x="72" y="174" class="sub" font-size="18" fill="#b7c2d1">入口只负责传话、展示和接收审批；不在这里思考或执行</text>
+<rect x="76" y="184" width="360" height="96" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
+<text x="256.0" y="215" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">voidia-desktop</text>
+<text x="256.0" y="238" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">Electron · pixel UI（独立仓库）</text>
+<text x="256.0" y="261" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">只通过命名管道接入</text>
+<rect x="472" y="184" width="440" height="96" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
+<text x="692.0" y="215" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">Owner Protocol v2</text>
+<text x="692.0" y="238" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">命名管道 · 握手 / 事件回放</text>
+<text x="692.0" y="261" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">审批 · 会话控制 · 停止</text>
+<rect x="948" y="184" width="350" height="96" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
+<text x="1123.0" y="215" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">CLI</text>
+<text x="1123.0" y="238" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">chat · chat-serve · chat-client</text>
+<text x="1123.0" y="261" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">voidia 管理子命令</text>
+<rect x="1334" y="184" width="290" height="96" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
+<text x="1479.0" y="215" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">supervisor</text>
+<text x="1479.0" y="238" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">进程外守护</text>
+<text x="1479.0" y="261" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">Job Object · 重启限额</text>
+<rect x="1664" y="184" width="460" height="96" rx="10" fill="#1b212b" stroke="#49637f" stroke-width="1.7"/>
+<text x="1894.0" y="215" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">接入说明</text>
+<text x="1894.0" y="234" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">桌面：voidia-desktop ↔ Owner v2</text>
+<text x="1894.0" y="257" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">CLI：chat 直接启动 runtime；chat-serve 托管 Owner v2</text>
+<path d="M 436 232 L 472 232" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1100 298 L 1100 336" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1115" y="325" text-anchor="start" class="sub" font-weight="400" font-size="17" fill="#6aa9ff">任务 · 审批 · 停止 · 事件回放</text>
+<rect x="44" y="336" width="2112" height="374" rx="16" fill="#151922" stroke="#313a49" stroke-width="1.8"/>
+<text x="72" y="371" class="title" font-size="27" fill="#b69cff">② Native Engine v2 回合引擎（唯一运行时）</text>
+<text x="72" y="398" class="sub" font-size="18" fill="#b7c2d1">AgentActor 是唯一调度员：编译上下文 → 问模型 → 授权工具 → 观察结果；模型只提建议，工具才动手</text>
+<rect x="76" y="414" width="290" height="90" rx="10" fill="#1b212b" stroke="#b69cff" stroke-width="1.7"/>
+<text x="221.0" y="445" text-anchor="middle" class="box-title" font-size="22" fill="#eef2f8">startRuntime / boot</text>
+<text x="221.0" y="464" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">runtime/boot · start.ts</text>
+<text x="221.0" y="487" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">装配 · 配置 · 生命周期</text>
+<rect x="398" y="414" width="320" height="90" rx="10" fill="#1b212b" stroke="#b69cff" stroke-width="1.7"/>
+<text x="558.0" y="445" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">AgentActor</text>
+<text x="558.0" y="468" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">回合状态机</text>
+<text x="558.0" y="491" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">步进循环 · 预算 · 恢复</text>
+<rect x="750" y="414" width="360" height="90" rx="10" fill="#1b212b" stroke="#b69cff" stroke-width="1.7"/>
+<text x="930.0" y="445" text-anchor="middle" class="box-title" font-size="22" fill="#eef2f8">NativeCompilerPipeline</text>
+<text x="930.0" y="464" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">上下文编译 · 预算裁切</text>
+<text x="930.0" y="487" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">工具面稳定 · 前缀复用</text>
+<rect x="1142" y="414" width="350" height="90" rx="10" fill="#1b212b" stroke="#b69cff" stroke-width="1.7"/>
+<text x="1317.0" y="445" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">NativeHost · actor-session</text>
+<text x="1317.0" y="464" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">llm-transport · 适配器</text>
+<text x="1317.0" y="487" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">模型请求 / 解析工具调用</text>
+<rect x="1524" y="414" width="300" height="90" rx="10" fill="#1b212b" stroke="#b69cff" stroke-width="1.7"/>
+<text x="1674.0" y="445" text-anchor="middle" class="box-title" font-size="22" fill="#eef2f8">模型提供方（外部）</text>
+<text x="1674.0" y="464" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">DeepSeek 官方</text>
+<text x="1674.0" y="487" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">或本地 Strata</text>
+<rect x="1860" y="414" width="290" height="90" rx="10" fill="#1b212b" stroke="#4a5b86" stroke-width="1.7"/>
+<text x="2005.0" y="445" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">回合一圈</text>
+<text x="2005.0" y="464" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">编译 → 调模型 → 工具</text>
+<text x="2005.0" y="487" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">→ 观察 → 继续</text>
+<path d="M 366 459 L 398 459" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 718 459 L 750 459" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1110 459 L 1142 459" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 1492 459 L 1524 459" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)" marker-start="url(#ab-start)" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="398" y="548" width="320" height="100" rx="10" fill="#1b212b" stroke="#f2b45f" stroke-width="1.7"/>
+<text x="558.0" y="579" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">工具面</text>
+<text x="558.0" y="602" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">45 个 voidia_* + 原生工具</text>
+<text x="558.0" y="625" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">调用前经 K2a 同步守卫</text>
+<rect x="750" y="548" width="340" height="100" rx="10" fill="#1b212b" stroke="#b69cff" stroke-width="1.7"/>
+<text x="920.0" y="579" text-anchor="middle" class="box-title" font-size="23" fill="#eef2f8">NativeCompactor</text>
+<text x="920.0" y="602" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">超长时压缩上下文</text>
+<text x="920.0" y="625" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">摘要入 journal · 约束保持</text>
+<rect x="1122" y="548" width="340" height="100" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
+<text x="1292.0" y="579" text-anchor="middle" class="box-title" font-size="23" fill="#eef2f8">本机执行</text>
+<text x="1292.0" y="602" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">pwsh7 · 文件 / apply_patch</text>
+<text x="1292.0" y="625" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">Python · Git · 其他进程</text>
+<rect x="1494" y="548" width="292" height="100" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
+<text x="1640.0" y="579" text-anchor="middle" class="box-title" font-size="23" fill="#eef2f8">可选能力</text>
+<text x="1640.0" y="602" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">Native MCP（stdio / HTTP）</text>
+<text x="1640.0" y="625" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">zemax_readonly（owner 启用）</text>
+<rect x="1818" y="548" width="300" height="100" rx="10" fill="#1b212b" stroke="#f2b45f" stroke-width="1.7"/>
+<text x="1968.0" y="579" text-anchor="middle" class="box-title" font-size="22" fill="#eef2f8">U3 · 执行边界</text>
+<text x="1968.0" y="598" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">AppContainer / local ACL</text>
+<text x="1968.0" y="621" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">Job Object · 有限环境</text>
+<path d="M 558 504 L 558 548" fill="none" stroke="#f2b45f" stroke-width="2.4" marker-end="url(#ao)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="575" y="529" text-anchor="start" class="sub" font-weight="400" font-size="17" fill="#f2b45f">K2a 放行后才执行</text>
+<path d="M 920 504 L 920 548" fill="none" stroke="#b69cff" stroke-width="2.4" marker-end="url(#ab)" stroke-dasharray="5 6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 558 648 L 558 680 L 1292 680 L 1292 648" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)"/>
+<path d="M 558 680 L 1640 680 L 1640 648" fill="none" stroke="#6aa9ff" stroke-width="2.4" marker-end="url(#ab)"/>
+<text x="790" y="701" text-anchor="start" class="sub" font-weight="400" font-size="16" fill="#6aa9ff">调用执行面</text>
+<path d="M 930 744 L 930 710" fill="none" stroke="#67d4a6" stroke-width="2.4" marker-end="url(#ag)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="942" y="731" text-anchor="start" class="sub" font-weight="400" font-size="16" fill="#67d4a6">上下文供料</text>
+<path d="M 1170 710 L 1170 744" fill="none" stroke="#67d4a6" stroke-width="2.4" marker-end="url(#ag)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1182" y="731" text-anchor="start" class="sub" font-weight="400" font-size="16" fill="#67d4a6">结果写回</text>
+<rect x="44" y="744" width="2112" height="236" rx="16" fill="#151922" stroke="#313a49" stroke-width="1.8"/>
+<text x="72" y="779" class="title" font-size="27" fill="#67d4a6">③ 认知与工作机制层</text>
+<text x="72" y="806" class="sub" font-size="18" fill="#b7c2d1">不是第二套大脑：被 ② 的 NativeCompilerPipeline 按需读取；结果按需写回本地（全部受护栏约束）</text>
+<rect x="76" y="826" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="321.0" y="857" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">memory</text>
+<text x="321.0" y="876" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">长期记忆 · 认知编译 · 检索</text>
+<rect x="592" y="826" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="837.0" y="857" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">persona + emotion</text>
+<text x="837.0" y="876" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">双人格 · 情感状态</text>
+<rect x="1108" y="826" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="1353.0" y="857" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">skills + evolve</text>
+<text x="1353.0" y="876" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">Soft-RSI · 技能评估 / 回退</text>
+<rect x="1624" y="826" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="1869.0" y="857" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">exploration + workers</text>
+<text x="1869.0" y="876" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">扩散探索 · 后台作业 · 语义接力</text>
+<rect x="76" y="896" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="321.0" y="927" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">proactive + reminders</text>
+<text x="321.0" y="946" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">主动开口 · 提醒</text>
+<rect x="592" y="896" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="837.0" y="927" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">kb</text>
+<text x="837.0" y="946" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">文献 · 知识库 · 检索</text>
+<rect x="1108" y="896" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="1353.0" y="927" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">artifacts + spill</text>
+<text x="1353.0" y="946" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">产物校验 · 工具输出卸载</text>
+<rect x="1624" y="896" width="490" height="60" rx="10" fill="#1b212b" stroke="#3d8f72" stroke-width="1.7"/>
+<text x="1869.0" y="927" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">cost + archive</text>
+<text x="1869.0" y="946" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">费用计量 · 备份 / 导出 / 恢复</text>
+<rect x="44" y="1014" width="2112" height="188" rx="16" fill="#151922" stroke="#313a49" stroke-width="1.8"/>
+<text x="72" y="1049" class="title" font-size="27" fill="#f2b45f">④ 护栏与记录层（硬约束，全程生效）</text>
+<text x="72" y="1076" class="sub" font-size="18" fill="#b7c2d1">K1 / K4 落 core.sqlite · K2a 同步放行工具调用 · K3 独立取消回合 / 停作业 · K5 启动校验 · U3 见 ②</text>
+<rect x="76" y="1098" width="392" height="84" rx="10" fill="#1b212b" stroke="#a26f2c" stroke-width="1.7"/>
+<text x="272.0" y="1129" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">K1 账本 ledger</text>
+<text x="272.0" y="1148" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">任务 / 步骤 / 证据 / 快照</text>
+<rect x="490" y="1098" width="392" height="84" rx="10" fill="#1b212b" stroke="#a26f2c" stroke-width="1.7"/>
+<text x="686.0" y="1129" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">K2a Authority.guard</text>
+<text x="686.0" y="1148" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">fs / net · 固定 actor · 直查 SQLite</text>
+<rect x="904" y="1098" width="392" height="84" rx="10" fill="#1b212b" stroke="#a26f2c" stroke-width="1.7"/>
+<text x="1100.0" y="1129" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">K3 分级停止</text>
+<text x="1100.0" y="1148" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">S0 / S1 / S2 · 独立于回合</text>
+<rect x="1318" y="1098" width="392" height="84" rx="10" fill="#1b212b" stroke="#a26f2c" stroke-width="1.7"/>
+<text x="1514.0" y="1129" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">K4 审计链 audit</text>
+<text x="1514.0" y="1148" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">只追加哈希链 · 可校验</text>
+<rect x="1732" y="1098" width="392" height="84" rx="10" fill="#1b212b" stroke="#a26f2c" stroke-width="1.7"/>
+<text x="1928.0" y="1129" text-anchor="middle" class="box-title" font-size="21" fill="#eef2f8">K5 启动完整性</text>
+<text x="1928.0" y="1148" text-anchor="middle" class="box-sub" font-size="16" fill="#9da8b8">启动校验 · 断链退只读</text>
+<path d="M 1100 1202 L 1100 1238" fill="none" stroke="#62d2e3" stroke-width="2.4" marker-end="url(#ac)" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1115" y="1226" text-anchor="start" class="sub" font-weight="400" font-size="16" fill="#62d2e3">事实落到本机</text>
+<rect x="44" y="1238" width="2112" height="184" rx="16" fill="#151922" stroke="#313a49" stroke-width="1.8"/>
+<text x="72" y="1273" class="title" font-size="27" fill="#62d2e3">⑤ 持久化与本机边界</text>
+<text x="72" y="1300" class="sub" font-size="18" fill="#b7c2d1">事件只追加 → 同事务投影；账本是事实来源；native journal 用于恢复 / 回放</text>
+<rect x="76" y="1310" width="392" height="84" rx="10" fill="#1b212b" stroke="#2f7788" stroke-width="1.7"/>
+<text x="272.0" y="1341" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">core.sqlite</text>
+<text x="272.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">K1 账本 · K4 审计 · evidence</text>
+<text x="272.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">事实来源；状态只由投影更新</text>
+<rect x="490" y="1310" width="392" height="84" rx="10" fill="#1b212b" stroke="#2f7788" stroke-width="1.7"/>
+<text x="686.0" y="1341" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">各领域 SQLite</text>
+<text x="686.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">memory / persona / emotion</text>
+<text x="686.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">skills / kb / episodes / cost / ...</text>
+<rect x="904" y="1310" width="392" height="84" rx="10" fill="#1b212b" stroke="#2f7788" stroke-width="1.7"/>
+<text x="1100.0" y="1341" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">native-sessions/*.sqlite</text>
+<text x="1100.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">SessionJournal · payloads</text>
+<text x="1100.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">原生会话恢复 / 重建</text>
+<rect x="1318" y="1310" width="392" height="84" rx="10" fill="#1b212b" stroke="#2f7788" stroke-width="1.7"/>
+<text x="1514.0" y="1341" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">owner-v2.sqlite</text>
+<text x="1514.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">owner_events</text>
+<text x="1514.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">桌面事件回放</text>
+<rect x="1732" y="1310" width="392" height="84" rx="10" fill="#1b212b" stroke="#2f7788" stroke-width="1.7"/>
+<text x="1928.0" y="1341" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">配置与外部存储</text>
+<text x="1928.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">voidia.config.json · model-profile.json</text>
+<text x="1928.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">secrets（仅内存凭据）· 同级 voidia-spill/ · workspace</text>
+<text x="48" y="1449" class="sub" font-size="15" fill="#738095">注：本图按当前 Native Engine v2 实现。蓝=主流程；绿=上下文 / 回写；橙=护栏；青=落盘。完整源码说明见 README「系统分层」。</text>
+</svg>

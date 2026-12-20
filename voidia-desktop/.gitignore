@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+*.log
+.shots/
+
+# RhineLabUI 的构建工作区（287M，含 node_modules 与中间产物）。
+# 成品放在 renderer/themes/rhinelab/，那才是运行时加载的东西。
+.rhinelab-build/

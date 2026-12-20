@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>D · 点阵警报</title>
+<style>
+  :root {
+    --bg: #040b08;
+    --panel: #07150e;
+    --panel-2: #0a1e14;
+    --lime: #c7ff55;
+    --mint: #65ffa4;
+    --acid: #32ff86;
+    --orange: #ff642e;
+    --paper: #e4ffd8;
+    --mute: #8bb79a;
+    --dim: #315d45;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    --sans: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; }
+  body { overflow: hidden; background: var(--bg); color: var(--paper); font-family: var(--sans); }
+  .screen { position: relative; width: 1440px; height: 900px; margin: 0 auto; overflow: hidden; background: radial-gradient(ellipse at 65% 32%, #103a25 0%, #07140d 34%, var(--bg) 72%); }
+  #lattice { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; opacity: .45; }
+  .ticker { position: relative; z-index: 3; height: 50px; display: flex; align-items: stretch; border-bottom: 1px solid rgba(101,255,164,.42); background: rgba(4,12,8,.78); font: 700 11px var(--mono); letter-spacing: .07em; }
+  .brand { width: 230px; display: flex; align-items: center; gap: 10px; padding: 0 22px; background: var(--lime); color: #061108; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); font: 800 17px var(--sans); letter-spacing: .12em; }
+  .brand i { width: 11px; height: 11px; display: inline-block; background: var(--bg); transform: rotate(45deg); }
+  .brand small { margin-left: auto; font: 700 9px var(--mono); letter-spacing: .1em; opacity: .7; }
+  .nav { display: flex; align-items: center; gap: 0; padding-left: 19px; overflow: hidden; flex: 1; white-space: nowrap; color: #6d9f80; }
+  .nav span { padding: 8px 9px; }
+  .nav b { color: var(--lime); font-weight: 800; margin-right: 4px; }
+  .nav .on { background: var(--orange); color: #180a04; border-radius: 1px; }
+  .nav .on b { color: #180a04; }
+  .ticker .clockbox { width: 214px; display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding-right: 24px; color: var(--mute); }
+  .ticker .clockbox b { color: var(--paper); font-size: 13px; letter-spacing: .06em; }
+  .lit { color: var(--lime); }
+  .live { display: inline-block; width: 6px; height: 6px; background: var(--acid); border-radius: 50%; box-shadow: 0 0 10px var(--acid); margin-right: 6px; }
+
+  .main { position: relative; z-index: 2; height: calc(100% - 50px); display: grid; grid-template-columns: minmax(0, 1fr) 402px; gap: 24px; padding: 28px 32px 26px 34px; }
+  .hero { position: relative; min-width: 0; padding: 4px 0 0 0; display: flex; flex-direction: column; }
+  .hero-meta { display: flex; align-items: center; gap: 13px; font: 700 10px var(--mono); letter-spacing: .11em; color: var(--mute); }
+  .hero-meta b { color: var(--orange); font-weight: 800; }
+  .hero-meta span { display: inline-flex; align-items: center; }
+  .hero-meta .vtick { width: 16px; height: 1px; background: var(--dim); display: inline-block; }
+  .hero h1 { position: relative; z-index: 2; max-width: 800px; margin: 24px 0 0; font: 900 78px/.98 var(--sans); letter-spacing: -.055em; color: var(--paper); transform: rotate(-2.2deg); transform-origin: left top; text-shadow: 7px 7px 0 #0e4a2e; text-wrap: balance; }
+  .hero h1 .line2 { display: block; margin-left: 68px; color: var(--lime); text-shadow: 7px 7px 0 #123720; }
+  .hero h1 .hl { display: inline-block; background: var(--orange); color: #190a03; padding: 0 10px 0 8px; text-shadow: none; box-shadow: 6px 6px 0 var(--lime); transform: rotate(1.1deg); }
+  .hero .lede { position: relative; z-index: 2; margin: 22px 0 0 8px; max-width: 720px; font-size: 18px; line-height: 1.62; color: #b5dfbb; }
+  .hero .lede b { color: var(--paper); font-weight: 700; }
+  .hero .cursor { display: inline-block; width: 11px; height: 17px; margin-left: 5px; vertical-align: -2px; background: var(--lime); animation: blink 1.1s steps(2,end) infinite; }
+  #sigil { position: absolute; z-index: 1; width: 190px; height: 190px; right: 12px; top: 18px; opacity: .95; filter: drop-shadow(0 0 16px rgba(155,255,107,.4)); image-rendering: pixelated; transform: rotate(4deg); }
+  .bottom-deck { margin-top: auto; display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 24px; align-items: end; position: relative; z-index: 2; }
+  .ledger { padding: 14px 18px 15px; border: 2px solid rgba(101,255,164,.62); background: rgba(5,16,10,.7); box-shadow: 7px 7px 0 rgba(16,66,42,.95); }
+  .ledger .cap { display: flex; justify-content: space-between; font: 700 9.5px var(--mono); letter-spacing: .12em; color: var(--mute); }
+  .ledger .cap b { color: var(--orange); }
+  #score { display: block; width: 270px; height: 64px; margin: 12px 0 10px; image-rendering: pixelated; }
+  .ledger .sub { display: flex; justify-content: space-between; font: 700 10px var(--mono); color: var(--lime); }
+  .ledger .sub span:last-child { color: var(--mute); }
+  .evidence { border-top: 1px dashed rgba(101,255,164,.42); margin-bottom: 16px; }
+  .ev { display: flex; align-items: baseline; gap: 10px; padding: 8px 0 7px; border-bottom: 1px dashed rgba(101,255,164,.26); font: 11px var(--mono); color: var(--mute); }
+  .ev b { flex: none; color: var(--lime); font-weight: 800; }
+  .ev strong { color: var(--paper); font-weight: 600; }
+  .ev em { margin-left: auto; color: var(--mute); font-style: normal; }
+  .ev .tick { color: var(--acid); font-weight: 800; }
+  .actions { display: flex; align-items: center; gap: 12px; }
+  .accept { height: 62px; min-width: 258px; border: 3px solid #101a0e; background: var(--lime); color: #071108; font: 900 23px var(--sans); letter-spacing: .02em; cursor: pointer; display: inline-flex; align-items: center; justify-content: space-between; padding: 0 19px 0 22px; box-shadow: 7px 7px 0 var(--orange); transform: rotate(-1deg); clip-path: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px) 8px, 100% 8px, 100% 100%, 9px 100%, 9px calc(100% - 8px), 0 calc(100% - 8px)); }
+  .accept span { font: 800 23px var(--mono); }
+  .accept:hover { background: var(--paper); box-shadow: 7px 7px 0 var(--acid); }
+  .ghost { background: transparent; border: 1.5px solid rgba(101,255,164,.55); color: var(--lime); font: 700 12px var(--mono); padding: 11px 14px; cursor: pointer; }
+  .ghost:hover { background: rgba(101,255,164,.12); }
+  .link { color: var(--mute); font: 700 11px var(--mono); text-decoration: underline; text-underline-offset: 4px; }
+
+  .comms { position: relative; z-index: 2; display: flex; flex-direction: column; background: var(--panel); border: 2px solid var(--mint); box-shadow: 9px 9px 0 #0c3c25, 0 0 45px rgba(101,255,164,.11); padding: 17px 18px 16px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%); transform: rotate(1deg); transform-origin: center; }
+  .comms::before { content: ""; position: absolute; left: 0; right: 0; top: 48px; bottom: 0; pointer-events: none; background: radial-gradient(circle, rgba(85,255,153,.16) .7px, transparent 1px); background-size: 7px 7px; opacity: .4; }
+  .comms-head { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px dashed rgba(101,255,164,.4); font: 800 10px var(--mono); letter-spacing: .13em; color: var(--lime); }
+  .comms-head span { color: var(--mute); letter-spacing: .04em; }
+  .comms-head .dots { display: flex; gap: 4px; margin-left: 9px; }
+  .comms-head .dots i { width: 7px; height: 7px; background: var(--orange); display: block; }
+  .comms-head .dots i:nth-child(2) { background: var(--lime); }
+  .comms-head .dots i:nth-child(3) { background: var(--mint); opacity: .5; }
+  .msg { position: relative; z-index: 1; margin-top: 21px; }
+  .msg .who { display: flex; justify-content: space-between; font: 700 10px var(--mono); letter-spacing: .08em; color: var(--mute); }
+  .msg .who b { color: var(--orange); font-weight: 800; }
+  .msg p { margin: 9px 0 0; font-size: 17px; line-height: 1.7; color: var(--paper); }
+  .msg.user { padding-left: 15px; border-left: 3px solid var(--orange); }
+  .msg.user p { font-size: 15px; color: #b7dfbc; }
+  .msg.assistant { padding: 15px 16px 15px 17px; background: rgba(101,255,164,.06); border: 1px solid rgba(101,255,164,.25); }
+  .msg.assistant p strong { color: var(--lime); }
+  .term { position: relative; z-index: 1; margin-top: 15px; padding: 12px 14px; border: 1px dashed rgba(101,255,164,.35); color: #91c5a0; font: 11px/1.85 var(--mono); white-space: pre-wrap; }
+  .term b { color: var(--lime); font-weight: 700; }
+  .term em { color: var(--orange); font-style: normal; }
+  .comms-spacer { flex: 1; min-height: 14px; }
+  .comms .composer { position: relative; z-index: 1; display: flex; align-items: center; min-height: 50px; padding: 5px 5px 5px 15px; border: 1.5px solid rgba(101,255,164,.58); background: #04100a; color: #668c73; font: 12px var(--mono); gap: 8px; }
+  .comms .composer span { flex: 1; }
+  .comms .composer button { width: 38px; height: 38px; border: 0; background: var(--lime); color: #061108; font: 800 20px var(--mono); cursor: pointer; }
+  .comms-foot { position: relative; z-index: 1; display: flex; justify-content: space-between; margin-top: 11px; color: #709a7d; font: 700 10px var(--mono); }
+  .comms-foot b { color: var(--mint); font-weight: 700; }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="screen">
+  <canvas id="lattice" width="1440" height="900" aria-hidden="true"></canvas>
+  <header class="ticker">
+    <div class="brand"><i></i> VOIDIA <small>DOT//OPS</small></div>
+    <nav class="nav" aria-label="状态面板">
+      <span><b>01</b>总览</span><span class="on"><b>02</b>任务</span><span><b>03</b>记忆</span><span><b>04</b>主动</span><span><b>05</b>演进</span><span><b>06</b>设备</span><span><b>07</b>哨兵</span><span><b>08</b>运行</span><span><b>09</b>探索</span>
+    </nav>
+    <div class="clockbox"><span><i class="live"></i>LINK UP</span><span>DeepSeek 1M <b class="lit">HIGH</b></span><b>22:44:19</b></div>
+  </header>
+
+  <main class="main">
+    <section class="hero" aria-label="当前任务">
+      <div class="hero-meta"><span><b>MISSION 041</b>&nbsp; / TASK 02</span><span class="vtick"></span><span>● WAIT_FOR_ACCEPT</span><span class="vtick"></span><span>OWNER: 博士</span></div>
+      <h1>整理本周<span class="hl">光学仿真</span><span class="line2">数据并出摘要</span></h1>
+      <p class="lede">三组 <b>paraxial.py</b> 扫描已汇总。证据齐了——<b>只等你按下这个键。</b><span class="cursor"></span></p>
+      <canvas id="sigil" width="190" height="190" aria-label="VOIDIA 点阵徽标"></canvas>
+
+      <div class="bottom-deck">
+        <div class="ledger">
+          <div class="cap"><span>VERIFICATION / 验收进度</span><b>LIVE</b></div>
+          <canvas id="score" width="270" height="64" aria-label="04 / 05"></canvas>
+          <div class="sub"><span>04 / 05 CHECKS</span><span>T-041 · $4.94 / $5.00</span></div>
+        </div>
+        <div class="evidence">
+          <div class="ev"><b>E-01</b><strong>原始记录</strong><span>A-107 · 三组扫描 · 7,412 rows</span><em>sha 3f2a…9c1e</em><span class="tick">✓</span></div>
+          <div class="ev"><b>E-02</b><strong>回归测试</strong><span>pytest · 6 passed · 0 failed</span><em>0.14s · exit 0</em><span class="tick">✓</span></div>
+          <div class="ev"><b>E-03</b><strong>交付产物</strong><span>摘要.docx · 数据表.xlsx · 汇报.pptx</span><em>version 04</em><span class="tick">✓</span></div>
+          <div class="actions"><button class="accept">验收并归档 <span>▸</span></button><button class="ghost">退回修改</button><a class="link" href="#">先看证据</a></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="comms" aria-label="VOIDIA 通讯">
+      <div class="comms-head"><span><span class="dots"><i></i><i></i><i></i></span>&nbsp; COMMS / VOIDIA</span><span>CH 02 · LIVE</span></div>
+      <div class="msg user"><div class="who"><b>博士</b><span>22:21</span></div><p>先把本周仿真跑完的那组出个摘要，表和图都放进汇报稿。</p></div>
+      <div class="msg assistant"><div class="who"><b>VOIDIA</b><span>22:44:19</span></div><p>收到，博士。已完成 <strong>paraxial.py</strong> 零除保护与回归测试，支持表格、公式与代码高亮。摘要、数据表、汇报稿已备好。</p></div>
+      <div class="term"><b>&gt; evidence</b> raw/3f2a…9c1e  <b>locked</b>
+&gt; regression 6 passed / 0 failed
+&gt; deliverables 3 files  <em>waiting_accept</em></div>
+      <div class="comms-spacer"></div>
+      <div class="composer"><span>向 VOIDIA 说… / 输入斜杠命令</span><button aria-label="发送">→</button></div>
+      <div class="comms-foot"><span>ENTER 发送 · SHIFT+ENTER 换行</span><b>普瑞赛斯 CH →</b></div>
+    </aside>
+  </main>
+</div>
+<script>
+  (function () {
+    const W = 1440, H = 900;
+    const field = document.getElementById('lattice');
+    const fctx = field.getContext('2d');
+    for (let y = 6; y < H; y += 10) {
+      for (let x = 6; x < W; x += 10) {
+        const d1 = Math.hypot(x - 1100, y - 250);
+        const d2 = Math.hypot(x - 760, y - 810);
+        const wave = Math.sin(d1 / 22) + Math.sin(d2 / 29) + Math.sin((x - y) / 44);
+        let alpha = 0.045 + 0.09 * Math.max(0, wave) / 3;
+        if (d1 < 330) alpha += 0.07 * (1 - d1 / 330);
+        if (wave > 1.9) { fctx.fillStyle = 'rgba(199,255,85,' + (alpha + 0.2) + ')'; fctx.fillRect(x, y, 2, 2); }
+        else { fctx.fillStyle = 'rgba(70,220,135,' + alpha + ')'; fctx.fillRect(x, y, 1.5, 1.5); }
+      }
+    }
+    const FONT = {
+      '0': ['01110','10001','10001','10001','10001','10001','01110'],
+      '4': ['00010','00110','01010','10010','11111','00010','00010'],
+      '5': ['11111','10000','10000','11110','00001','00001','11110'],
+      '/': ['00001','00010','00010','00100','01000','01000','10000']
+    };
+    const score = document.getElementById('score');
+    const sctx = score.getContext('2d');
+    sctx.clearRect(0, 0, score.width, score.height);
+    const text = '04/05', cell = 9, gap = 1, cw = 6;
+    for (let cy = 0; cy < 7; cy++) {
+      for (let cx = 0; cx < text.length * cw; cx++) {
+        const ch = text[Math.floor(cx / cw)], col = cx % cw;
+        const lit = col < 5 && FONT[ch] && FONT[ch][cy][col] === '1';
+        const px = cx * cell + 2, py = cy * cell + 4;
+        if (lit) {
+          sctx.fillStyle = cy === 6 ? '#ff642e' : '#c7ff55';
+          sctx.fillRect(px, py, cell - gap, cell - gap);
+        } else {
+          sctx.fillStyle = 'rgba(72,150,108,.22)';
+          sctx.fillRect(px + 2, py + 2, 3, 3);
+        }
+      }
+    }
+    const sig = document.getElementById('sigil');
+    const g = sig.getContext('2d');
+    const N = 19, cs = 10;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const d = Math.abs(x - 9) + Math.abs(y - 9);
+        let c = null;
+        if (d === 8 || d === 9) c = '#65ffa4';
+        else if (d === 5) c = '#c7ff55';
+        else if (d <= 1) c = '#ff642e';
+        else if ((x === 9 || y === 9) && d <= 12) c = '#0d4b30';
+        if (c) { g.fillStyle = c; g.fillRect(x * cs + 1, y * cs + 1, cs - 2, cs - 2); }
+      }
+    }
+  })();
+</script>
+</body>
+</html>

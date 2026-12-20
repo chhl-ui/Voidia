@@ -1,0 +1,34 @@
+{
+  "schema": "zemax-frozen-baseline-v1",
+  "id": "b1-2-singlet",
+  "frozenAt": "2026-12-15",
+  "lens": {
+    "name": "2-Singlet.zmx",
+    "sha256": "94c5d369b207f36dde17c64cb81d2db058ec9d3024f6f46ecf37d8b3599e96ba"
+  },
+  "units": { "length": "mm", "wavelength": "um" },
+  "designWavelengthUm": 0.633,
+  "glass": "N-BK7",
+  "surfaceCount": 5,
+  "frontIndex": 2,
+  "backIndex": 3,
+  "radii": { "frontMm": 51.68, "backMm": null },
+  "frontIsPlane": false,
+  "backIsPlane": true,
+  "thicknessMm": 2.5,
+  "entrancePupilDiameterMm": 12,
+  "surfaceOrder": [
+    { "index": 0, "role": "object", "radiusMm": null, "isPlane": true, "thicknessMm": null, "material": "" },
+    { "index": 1, "role": "dummy", "radiusMm": null, "isPlane": true, "thicknessMm": 5, "material": "" },
+    { "index": 2, "role": "lens_front", "radiusMm": 51.68, "isPlane": false, "thicknessMm": 2.5, "material": "N-BK7" },
+    { "index": 3, "role": "lens_back", "radiusMm": null, "isPlane": true, "thicknessMm": 99.22366329435, "material": "" },
+    { "index": 4, "role": "image", "radiusMm": null, "isPlane": true, "thicknessMm": null, "material": "" }
+  ],
+  "tolerance": { "eflAbsMm": 0.01, "bflAbsMm": 0.01, "paraxialFNumberAbs": 0.01 },
+  "expectsThicknessTerm": false,
+  "independentExpectation": {
+    "efl_mm": 100.33347055889601,
+    "bfl_mm": 98.6833952367879,
+    "paraxial_working_f_number": 8.361122546574668
+  }
+}

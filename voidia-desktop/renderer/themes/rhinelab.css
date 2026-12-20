@@ -1,0 +1,32 @@
+/* ============================================================================
+   主题 rhinelab —— 壳样式
+   ----------------------------------------------------------------------------
+   本文件不含任何视觉设计。莱茵生命的全部界面、交互与动效由嵌入的
+   RhineLabUI 应用（LBEILC/RhineLabUI，MIT，v1.0.0 构建产物）提供，
+   产物在 themes/rhinelab/（829 个文件 / 44 MB）。
+   这里只做一件事：把 VOIDIA 原生终端层让位给那个应用。
+   ============================================================================ */
+
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #0a0b0c;
+}
+
+/* 让位：原生终端层全部退出布局 */
+.scene,
+#boot,
+.titlebar,
+.body,
+.page,
+#confirm,
+#approval,
+.jump {
+  display: none !important;
+}
+
+/* 嵌入层 */
+#rhinelab-frame {
+  position: fixed; inset: 0; z-index: 100;
+  width: 100%; height: 100%; border: 0; display: block;
+  background: #0a0b0c;
+}

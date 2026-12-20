@@ -1,0 +1,37 @@
+{
+  "schema": "zemax-trusted-install-v1",
+  "frozenAt": "2026-12-15",
+  "root": "C:/voidia-data/zemax-adapter/v1",
+  "files": {
+    "zemax_control/__init__.py": "536116e3ec13206ea7fe147b77bf106aec1cf266249f3b28bfcf9e7e7783c62d",
+    "zemax_control/analysis.py": "6fa60aec0604e7eb06439d319a0187528993db242e125e49a876a7d47cbdb991",
+    "zemax_control/batch_raytrace.py": "e397d67467f7a159d49cacd0603a11b23dcd6411903404f4f72f81d82bf75234",
+    "zemax_control/catalog.py": "4736b79e524717f6ce07b5a405471658034b7c738524f0245a2b7ba702e3e667",
+    "zemax_control/cli.py": "4bc193fc9826845f6723ff0c38be1a9517fda2af3d05debffb2a52962071c755",
+    "zemax_control/connection.py": "2ab3cb5e132c355ffcec7e904b353a3454c5c9a1c1d2710a22a8c999a15bf45f",
+    "zemax_control/daemon.py": "c6c956571fd3cffdd8ab32f87a013f049fb789889bb7e2335c6bd09ea013c6aa",
+    "zemax_control/lde.py": "11a8bdd19278383e57099163d026aa76ed5d72f3233046e4751b69a592944db7",
+    "zemax_control/library.py": "1e39a3008c4dfccb664d1c3c1ab1a5de2f0e9907faef9e0cce299ca079a5020c",
+    "zemax_control/mce.py": "14a67b5c94f1fed07f73d89d92a5f692431f474eab3505ee1b81f2f72ba9d4bb",
+    "zemax_control/merit.py": "c31f2f1cc58c02d92b6a234011bc6952323772054381d537b07b831628788c6e",
+    "zemax_control/nce.py": "36e422e303603a08e829f3ed090235c980ae27be1bbd4bbc4a74c5239aac00a6",
+    "zemax_control/optimization.py": "d502957d4283a90bf235de9d92913f268a8a96616f40f8976b46e104fa0ec287",
+    "zemax_control/quick_adjust.py": "0541d2357600c04d41631da2041a059f6017d54976a91ab26d9992a79af2e6d2",
+    "zemax_control/system.py": "9d4a7b8d484fdb72c4ec5be138d62f0417053b309ae0acd1ae2c3a57f5a77e63",
+    "zemax_control/test_all.py": "d6a0f850be52847f9ca094454233080e0cd40b2d9cdce0068ae47bb08ed9cc1b",
+    "zemax_control/test_connect.py": "1d78e35691393711e118a36a8ea8ae211748ed7fb612dcd80bb517d19b1f4d7f",
+    "zemax_control/test_daemon_cli.py": "ed5594032a9c18c558f914159a92053ed325164c86d6b88cb237095cb2acdf3f",
+    "zemax_control/test_framework.py": "bbf4baed6996c68b05da7e12d2fa65c0800d7d5ee9db3374a57e43978e9e38cf",
+    "zemax_control/test_lens.py": "d9e89fde02c92ff6e002a2114c695aa085ec33ab8cb12810b7d7928333684177",
+    "zemax_control/test_system_close.py": "8a0dc0f7d2f84f323f42274138c9baecf0d72fe721cf2e4cf4fce989a9feb319",
+    "zemax_control/tolerance.py": "bb73c5eab76d66a1bf1daa0c901f31c2e251015c0201222043f9b557544de250",
+    "zemax_control/zemax-cli.cmd": "d3e6b764db51b19eb3d63b01c7b01bafc656a7c19bb2d25e4ae086920a5a078b",
+    "read_first_order.py": "d52dd0de0e96a3c4289736a60162e335d95432b9f4751df1453c67e13c2232a0"
+  },
+  "python": {
+    "exe": "C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe",
+    "exeSha256": "9b7bffc26240463c965a2a2a5fada1d8e741c21c25cd2e977728c339b82d9977",
+    "version": "3.14.7",
+    "dependenciesSha256": "b5f35b99dfd3d54dc021327d87c40788570e873a23db3593de8d4d653e63f19c"
+  }
+}

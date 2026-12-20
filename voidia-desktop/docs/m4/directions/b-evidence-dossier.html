@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>B · 证据卷宗</title>
+<style>
+  :root {
+    --paper: #f7f1e2;
+    --paper-deep: #eee6d4;
+    --ink: #201d17;
+    --ink-2: #5d5548;
+    --ink-3: #8d8270;
+    --blue: #2145a8;
+    --blue-soft: #dce3f4;
+    --ochre: #ad6a1c;
+    --rule: rgba(32, 29, 23, .22);
+    --serif: Georgia, "Songti SC", "SimSun", serif;
+    --sans: "Segoe UI Variable Text", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; }
+  body { overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+  .dossier {
+    position: relative; width: 1440px; height: 900px; margin: 0 auto; padding: 0 42px 24px; overflow: hidden;
+    background:
+      linear-gradient(90deg, transparent 0 51%, rgba(32,29,23,.018) 51% 51.1%, transparent 51.1%),
+      radial-gradient(circle at 82% 8%, rgba(33,69,168,.08), transparent 23%),
+      var(--paper);
+  }
+  .dossier::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .32;
+    background-image: radial-gradient(rgba(32,29,23,.22) .55px, transparent .7px); background-size: 5px 5px;
+  }
+  .dossier::after { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 4px; background: var(--blue); opacity: .78; }
+  .head { position: relative; z-index: 1; height: 64px; display: flex; align-items: center; gap: 26px; border-bottom: 2px solid var(--ink); }
+  .mast { display: flex; align-items: baseline; gap: 9px; }
+  .mast b { font: 700 25px var(--serif); letter-spacing: .03em; }
+  .mast small { font: 700 9.5px var(--mono); letter-spacing: .18em; color: var(--blue); }
+  .head .issue { font: 700 10.5px var(--mono); letter-spacing: .09em; color: var(--ink-2); padding-left: 20px; border-left: 1px solid var(--rule); }
+  .head .spacer { flex: 1; }
+  .persona { display: flex; align-items: baseline; gap: 12px; font: 600 12px var(--serif); }
+  .persona b { font-weight: 700; color: var(--ink); border-bottom: 2px solid var(--blue); padding-bottom: 3px; }
+  .persona span { color: var(--ink-3); }
+  .head .status { font: 700 10px var(--mono); color: var(--ink-2); }
+  .status i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #247349; margin-right: 5px; }
+
+  .body { position: relative; z-index: 1; display: grid; grid-template-columns: 176px minmax(0, 1fr) 288px; gap: 34px; height: calc(100% - 64px); padding-top: 22px; }
+  .index { padding-top: 5px; }
+  .index .cap { font: 800 9.5px var(--mono); letter-spacing: .15em; color: var(--blue); padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+  .index ol { list-style: none; padding: 10px 0 0; margin: 0; }
+  .index li { display: flex; align-items: baseline; gap: 9px; padding: 8px 0 7px; border-bottom: 1px solid var(--rule); font-size: 12.5px; color: var(--ink-2); }
+  .index li i { width: 20px; font: 700 10px var(--mono); font-style: normal; color: var(--ink-3); }
+  .index li.on { color: var(--ink); font-weight: 800; }
+  .index li.on i { color: var(--blue); }
+  .index li em { margin-left: auto; font: 700 10px var(--mono); font-style: normal; color: var(--blue); }
+  .index .foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--rule); font: 600 10px/1.6 var(--mono); color: var(--ink-3); }
+  .index .foot b { display: block; color: var(--ink-2); font-weight: 700; }
+
+  .document { position: relative; padding: 5px 10px 0 4px; min-width: 0; }
+  .doc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; font: 800 9.5px var(--mono); letter-spacing: .12em; color: var(--ink-2); }
+  .doc-top b { color: var(--blue); font-weight: 800; }
+  .document h1 { margin: 17px 0 8px; max-width: 720px; font: 400 56px/1.12 var(--serif); letter-spacing: -.045em; text-wrap: balance; }
+  .document .sub { margin: 0; max-width: 690px; font: 17px/1.65 var(--serif); color: var(--ink-2); }
+  .rule { height: 1px; background: var(--ink); opacity: .55; margin: 20px 0 18px; }
+  .rule.double { height: 4px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: transparent; }
+  .claim { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .sec-no { font: 700 10px var(--mono); letter-spacing: .13em; color: var(--blue); padding-top: 5px; }
+  .claim p { margin: 0; font: 23px/1.5 var(--serif); color: var(--ink); }
+  .claim p mark { background: linear-gradient(transparent 64%, var(--blue-soft) 64%); color: inherit; padding: 0 2px; }
+  .ev-head { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 18px; margin-bottom: 6px; }
+  .ev-label { font: 800 9.5px var(--mono); letter-spacing: .13em; color: var(--blue); padding-top: 4px; }
+  .ev-note { font: 13px/1.5 var(--serif); color: var(--ink-2); }
+  .evidence { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+  .ev { display: grid; grid-template-columns: 74px minmax(0, 1fr) 150px; gap: 14px; align-items: baseline; padding: 11px 0 10px; border-bottom: 1px solid var(--rule); }
+  .ev:last-child { border-bottom: 0; }
+  .ev .no { font: 700 10px var(--mono); color: var(--blue); }
+  .ev .what { font: 16px/1.45 var(--serif); color: var(--ink); }
+  .ev .what small { display: block; margin-top: 2px; font: 11px/1.45 var(--sans); color: var(--ink-3); }
+  .ev .src { font: 10px/1.5 var(--mono); color: var(--ink-2); text-align: right; }
+  .ev .src b { display: block; font-weight: 700; color: var(--ink); }
+  .deliver { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 18px; padding-top: 12px; }
+  .deliver .list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font: 700 10.5px var(--mono); color: var(--ink-2); }
+  .deliver .list span { border: 1px solid var(--rule); padding: 4px 7px; background: rgba(255,255,255,.2); }
+  .deliver .list em { font: 13px var(--serif); color: var(--ink-3); font-style: italic; }
+  .signature { position: relative; margin-top: 19px; padding: 16px 18px 15px; display: flex; align-items: center; gap: 22px; border-top: 4px double var(--ink); }
+  .sig-text { flex: 1; }
+  .sig-text b { display: block; font: 700 20px/1.4 var(--serif); }
+  .sig-text small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+  .sign { border: 0; cursor: pointer; min-width: 154px; height: 50px; padding: 0 17px; color: var(--paper); background: var(--blue); font: 700 16px var(--serif); letter-spacing: .03em; box-shadow: 3px 3px 0 rgba(32,29,23,.22); }
+  .sign:hover { background: var(--ink); }
+  .revision { font: 600 12px var(--serif); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+  .stamp {
+    position: absolute; right: 26px; top: 12px; width: 138px; height: 138px; border: 3px double var(--blue);
+    border-radius: 50%; display: grid; place-items: center; transform: rotate(8deg); opacity: .82; color: var(--blue);
+    font: 700 34px/1.1 var(--serif); text-align: center; letter-spacing: .05em; mix-blend-mode: multiply;
+  }
+  .stamp::before { content: ""; position: absolute; inset: 8px; border: 1px solid var(--blue); border-radius: 50%; }
+  .stamp small { display: block; margin-top: 5px; font: 700 9px var(--mono); letter-spacing: .15em; }
+
+  .margin { padding-top: 5px; border-left: 1px solid var(--rule); padding-left: 22px; display: flex; flex-direction: column; }
+  .margin .cap { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font: 800 9.5px var(--mono); letter-spacing: .13em; color: var(--blue); }
+  .margin .cap span { color: var(--ink-3); letter-spacing: .04em; }
+  .note { padding: 15px 0 14px; border-bottom: 1px solid var(--rule); }
+  .note .who { display: flex; justify-content: space-between; gap: 8px; font: 700 10px var(--mono); letter-spacing: .08em; color: var(--ink-2); }
+  .note .who b:first-child { color: var(--blue); }
+  .note p { margin: 7px 0 0; font: 15px/1.75 var(--serif); color: var(--ink); }
+  .note p em { color: var(--ochre); }
+  .note.user p { font-family: var(--sans); font-size: 12.5px; line-height: 1.72; }
+  .note.user .who b:first-child { color: var(--ink); }
+  .margin .quiet { margin-top: auto; padding-top: 16px; font: 13px/1.7 var(--serif); color: var(--ink-3); }
+  .margin .ask { margin-top: 13px; padding: 9px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); display: flex; justify-content: space-between; align-items: center; font: 600 13px var(--serif); color: var(--ink-2); }
+  .margin .ask b { color: var(--blue); font-family: var(--sans); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="dossier">
+  <header class="head">
+    <div class="mast"><b>VOIDIA</b><small>WORKBENCH DOSSIER</small></div>
+    <div class="issue">卷宗 04 · 2026.12.14 · 22:44</div>
+    <div class="spacer"></div>
+    <div class="persona"><b>VOIDIA</b><span>普瑞赛斯</span></div>
+    <div class="status"><i></i>已接入 · DeepSeek 1M · HIGH</div>
+  </header>
+
+  <div class="body">
+    <aside class="index">
+      <div class="cap">目录 / INDEX</div>
+      <ol>
+        <li><i>01</i>总览</li>
+        <li class="on"><i>02</i>任务<em>03</em></li>
+        <li><i>03</i>记忆与意图</li>
+        <li><i>04</i>主动与留言</li>
+        <li><i>05</i>演进资产<em>01</em></li>
+        <li><i>06</i>设备孪生</li>
+        <li><i>07</i>哨兵</li>
+        <li><i>08</i>运行与费用</li>
+        <li><i>09</i>探索与协作<em>02</em></li>
+      </ol>
+      <div class="foot"><b>当前会话 · voidia-serve-20481</b>回合 01 · 工具 03 · 零 Token 直操 00</div>
+    </aside>
+
+    <main class="document">
+      <div class="doc-top"><span><b>02 / 任务</b> · 当前卷宗</span><span>待验收 · 4 / 5 checks · 预算 $4.94 / $5.00</span></div>
+      <h1>整理本周光学仿真数据并出摘要</h1>
+      <p class="sub">三组 <b>paraxial.py</b> 扫描已汇总，回归通过；摘要、数据表与汇报稿已备好。此处只差博士的验收署名。</p>
+      <div class="rule double"></div>
+
+      <section class="claim">
+        <div class="sec-no">01 / 结论</div>
+        <p>本周的仿真数据已整理成可直接汇报的摘要；<mark>唯一未完成的是你的验收</mark>。</p>
+      </section>
+      <div class="rule"></div>
+
+      <div class="ev-head">
+        <div class="ev-label">02 / 证据</div>
+        <div class="ev-note">每一项结论都能回到原始记录、测试输出或产物版本；不靠“已完成”的口头结论。</div>
+      </div>
+      <div class="evidence">
+        <div class="ev"><span class="no">E-01</span><span class="what">三组原始扫描记录已归档<small>A-107 · 积分步长 / 像差曲线 / MTF 结果</small></span><span class="src"><b>sha 3f2a…9c1e</b>10:48 · 7,412 rows</span></div>
+        <div class="ev"><span class="no">E-02</span><span class="what">paraxial.py 零除保护与回归测试通过<small>pytest tests/test_paraxial.py -q</small></span><span class="src"><b>6 passed · 0 failed</b>0.14s · exit 0</span></div>
+        <div class="ev"><span class="no">E-03</span><span class="what">摘要、数据表、汇报稿三件产物已冻结<small>python-docx 1.2.0 / openpyxl 3.1.5 / python-pptx 1.0.2</small></span><span class="src"><b>version 04</b>可回滚 · 12/14 22:44</span></div>
+      </div>
+      <div class="deliver">
+        <div class="ev-label">03 / 交付</div>
+        <div class="list"><span>摘要.docx</span><span>数据表.xlsx</span><span>汇报.pptx</span><em>球面折射高斯公式已写入 §3.2</em></div>
+      </div>
+
+      <div class="stamp">待验收<small>WAITING FOR 博士</small></div>
+      <div class="signature">
+        <div class="sig-text"><b>请博士验收并归档。</b><small>确认后此卷冻结；若不满意，可在右侧留批注退回修改。</small></div>
+        <a class="revision" href="#">退回修改</a>
+        <button class="sign">签署验收</button>
+      </div>
+    </main>
+
+    <aside class="margin">
+      <div class="cap">页边批注 / MARGINALIA <span>VOIDIA × 博士</span></div>
+      <div class="note user">
+        <div class="who"><b>博士</b><span>22:21</span></div>
+        <p>先把本周仿真跑完的那组出个摘要，表和图都放进汇报稿。</p>
+      </div>
+      <div class="note">
+        <div class="who"><b>VOIDIA</b><span>22:44:19</span></div>
+        <p>收到，博士。已完成 <em>paraxial.py</em> 零除保护与回归测试，支持表格、公式与代码高亮。</p>
+      </div>
+      <div class="note">
+        <div class="who"><b>VOIDIA</b><span>22:44:21</span></div>
+        <p>摘要里引用了三段原始扫描；我没有替你下“结果正确”的结论，留待你验收。</p>
+      </div>
+      <div class="quiet">卷宗边注和正文分开记。普瑞赛斯的对话不会混入这一页的任务记录。</div>
+      <div class="ask"><span>给记录员留一句话…</span><b>写批注 ↵</b></div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

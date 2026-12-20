@@ -1,0 +1,212 @@
+[
+  {
+    "file": "a-mission-deck.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\a-mission-deck.html",
+    "name": "A · 任务甲板",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": [
+      {
+        "rule": "smallText",
+        "label": "文字小于 11px",
+        "count": 54,
+        "examples": [
+          "small「TASK DECK」（10px）",
+          "span.mod「01 总览」（10.5px）",
+          "i「01」（9px）"
+        ]
+      },
+      {
+        "rule": "contrastLow",
+        "label": "文字对比度不达标（14px 以下的小字和占位文字低于 4.5:1，其他文字低于 3:1，大字低于 2.5:1）",
+        "count": 11,
+        "examples": [
+          "span.id「T-037 / 02」（3.85:1）",
+          "div.foot「下一步：Diff 检视 / 分栏拖拽」（3.85:1）",
+          "span.id「STUDY / 03」（3.85:1）"
+        ]
+      },
+      {
+        "rule": "tightLeading",
+        "label": "多行正文行高过紧",
+        "count": 1,
+        "examples": [
+          "div.name「核对 voidia-desktop 玻璃盒与 ADR」（1.35）"
+        ]
+      },
+      {
+        "rule": "boxedGroups",
+        "label": "用边框或静态阴影分组过多（请改用留白或微明度面块分层，避免单屏多块各自加框/投影或框里套框）",
+        "count": 2,
+        "examples": [
+          "article.strip.on「待验收 T-041 / 01 整理本周光学仿真数」（首屏 7 块各自加框）",
+          "aside.log「PILOT LOG 最新回执 · VOIDIA PR」（框里又有 2 个加框的块）"
+        ]
+      },
+      {
+        "rule": "heavyWeightOveruse",
+        "label": "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
+        "count": 1,
+        "examples": [
+          "span.mod「01 总览」（68% 文本 >=600（548/803 字））"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "b-evidence-dossier.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\b-evidence-dossier.html",
+    "name": "B · 证据卷宗",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": [
+      {
+        "rule": "smallText",
+        "label": "文字小于 11px",
+        "count": 45,
+        "examples": [
+          "small「WORKBENCH DOSSIER」（9.5px）",
+          "div.issue「卷宗 04 · 2026.12.14 · 22:」（10.5px）",
+          "div.status「已接入 · DeepSeek 1M · HIGH」（10px）"
+        ]
+      },
+      {
+        "rule": "heavyWeightOveruse",
+        "label": "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
+        "count": 1,
+        "examples": [
+          "b「VOIDIA」（44% 文本 >=600（426/958 字））"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "c-duet.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\c-duet.html",
+    "name": "C · 双仪同席",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": [
+      {
+        "rule": "smallText",
+        "label": "文字小于 11px",
+        "count": 23,
+        "examples": [
+          "small「DUET」（9.5px）",
+          "i「01」（9px）",
+          "i「02」（9px）"
+        ]
+      },
+      {
+        "rule": "contrastLow",
+        "label": "文字对比度不达标（14px 以下的小字和占位文字低于 4.5:1，其他文字低于 3:1，大字低于 2.5:1）",
+        "count": 7,
+        "examples": [
+          "i「02」（4.29:1）",
+          "small「独立频道 · 长期记忆共享」（3.15:1）",
+          "span.time「22:44」（2.68:1）"
+        ]
+      },
+      {
+        "rule": "boxedGroups",
+        "label": "用边框或静态阴影分组过多（请改用留白或微明度面块分层，避免单屏多块各自加框/投影或框里套框）",
+        "count": 1,
+        "examples": [
+          "div.ev「01 / 原始记录 A-107 · 三组扫描 s」（首屏 4 块各自加框）"
+        ]
+      },
+      {
+        "rule": "aiStatusSlop",
+        "label": "状态用圆点+彩色字或彩色胶囊重复堆砌（请去掉装饰圆点，常规状态改用中性灰文字或极简纯文字，告警胶囊不重复堆叠）",
+        "count": 2,
+        "examples": [
+          "span.live「已接入」（圆点+彩色状态字）",
+          "span.on「02任务」（同屏重复彩色胶囊 2 处）"
+        ]
+      },
+      {
+        "rule": "heavyWeightOveruse",
+        "label": "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
+        "count": 1,
+        "examples": [
+          "span「01总览」（65% 文本 >=600（296/456 字））"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "sheet.png",
+    "width": 2000,
+    "height": 480,
+    "columns": 3,
+    "items": [
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 24,
+        "y": 24,
+        "label": "A · 任务甲板",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 680,
+        "y": 24,
+        "label": "B · 证据卷宗",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 1336,
+        "y": 24,
+        "label": "C · 双仪同席",
+        "labelY": 432
+      }
+    ],
+    "issues": []
+  }
+]

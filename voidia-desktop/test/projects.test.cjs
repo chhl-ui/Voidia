@@ -1,0 +1,183 @@
+'use strict'
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {execFileSync} = require('node:child_process')
+const {projects, gitSummary} = require('../projects.cjs')
+const {groupSessions, saveProject, readProject} = require('../renderer/pixel/projects.js')
+
+test('project membership persists per workspace and orphaned sessions remain reachable', () => {
+  const db = new Map()
+  const storage = {getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)}
+  const sessions = [{sessionId:'a'}, {sessionId:'b'}]
+  saveProject(storage,'root','a','工程')
+  const group = names => groupSessions(names,sessions,id=>readProject(storage,'root',id))
+  assert.deepEqual(group(['工程','empty']).map(g=>g.sessions.length),[1,0,1])
+  assert.equal(readProject(storage,'other','a'),'')
+  assert.deepEqual(group([])[0].sessions,sessions)
+  saveProject(storage,'root','a','')
+  assert.equal(group(['工程'])[1].sessions.length,2)
+})
+
+test('only direct projects, isolated Git status and history even inside parent repo', async t => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'voidia-project-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const repo = path.join(root,'工程 A')
+  const git = (...args)=>execFileSync('git',args,{cwd:repo,windowsHide:true})
+  for (const n of ['工程 A','plain','.voidia-inbox']) fs.mkdirSync(path.join(root,n))
+  fs.symlinkSync(repo,path.join(root,'link'),'junction')
+  git('init','-q',root)
+  git('init','-q','-b','topic')
+  assert.deepEqual((await projects(root)).names.sort(),['plain','工程 A'])
+  assert.equal((await gitSummary(root,'plain')).repo,false)
+  for (const n of ['..','link','工程 A/.git','',repo]) await assert.rejects(gitSummary(root,n))
+  assert.equal((await gitSummary(root,'工程 A')).commits.length,0)
+  fs.writeFileSync(path.join(repo,'文件.txt'),'a')
+  git('add','.')
+  git('-c','user.name=test','-c','user.email=test@example.org','commit','-qm','初始版本')
+  fs.writeFileSync(path.join(repo,'文件.txt'),'b')
+  const state = await gitSummary(root,'工程 A')
+  assert.equal(state.branch,'topic')
+  assert.deepEqual(state.changes,[' M 文件.txt'])
+  assert.match(state.commits[0],/初始版本/)
+  git('config','filter.sample.clean','echo')
+  await assert.rejects(gitSummary(root,'工程 A'),/过滤器/)
+})
+
+test('initialize only a new project repository, without staging user files or reinitializing existing Git metadata', async t => {
+  const {initProjectGit} = require('../projects.cjs')
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'voidia-init-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const repo = path.join(root,'实验 A')
+  fs.mkdirSync(repo)
+  fs.writeFileSync(path.join(repo,'记录.txt'),'原文')
+  fs.symlinkSync(repo,path.join(root,'alias'),'junction')
+  for (const n of ['..','alias','',repo]) await assert.rejects(initProjectGit(root,n))
+  await initProjectGit(root,'实验 A')
+  const state = await gitSummary(root,'实验 A')
+  assert.equal(state.branch,'main')
+  assert.deepEqual(state.commits,[])
+  assert.deepEqual(state.changes,['?? 记录.txt'])
+  await assert.rejects(initProjectGit(root,'实验 A'),/已存在/)
+  assert.equal(fs.readFileSync(path.join(repo,'记录.txt'),'utf8'),'原文')
+})
+
+test('create a direct project folder without accepting hidden, reserved, or existing names', async t => {
+  const {createProject} = require('../projects.cjs')
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'voidia-create-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  for (const name of ['.hidden','CON','nul.txt','folder..name','../escape','']) {
+    await assert.rejects(createProject(root,name),/非法项目名/)
+  }
+  assert.equal(await createProject(root,'新实验 A'),'新实验 A')
+  assert.ok(fs.statSync(path.join(root,'新实验 A')).isDirectory())
+  await assert.rejects(createProject(root,'新实验 A'),/同名项目或文件已存在/)
+  fs.writeFileSync(path.join(root,'occupied'),'keep')
+  await assert.rejects(createProject(root,'occupied'),/同名项目或文件已存在/)
+  assert.equal(fs.readFileSync(path.join(root,'occupied'),'utf8'),'keep')
+})
+
+test('archive and trash are reversible per workspace and preserve project membership', () => {
+  const {sessionShelf,moveSession} = require('../renderer/pixel/projects.js')
+  const db = new Map()
+  const storage = {getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)}
+  saveProject(storage,'root','a','项目')
+  for (const shelf of ['archive','trash','active']) {
+    moveSession(storage,'root','a',shelf)
+    assert.equal(sessionShelf(storage,'root','a'),shelf)
+    assert.equal(sessionShelf(storage,'other','a'),'active')
+    assert.equal(readProject(storage,'root','a'),'项目')
+  }
+  assert.throws(()=>moveSession(storage,'root','a','invalid'))
+})
+
+test('project archive and trash move whole groups including empty projects and preserve individual states', () => {
+  const {projectShelves,moveProject,moveSession} = require('../renderer/pixel/projects.js')
+  const db = new Map()
+  const storage = {getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)}
+  const sessions = ['a','b','c'].map(sessionId=>({sessionId}))
+  for (const id of ['a','b']) saveProject(storage,'root',id,'光学')
+  moveSession(storage,'root','b','trash')
+  const view = () => projectShelves(storage,'root',['光学','空目录'],sessions)
+  moveProject(storage,'root','光学','archive')
+  moveProject(storage,'root','空目录','trash')
+  assert.deepEqual(view().active.map(g=>g.name),[''])
+  assert.deepEqual(view().archive[0].sessions,[sessions[0]])
+  assert.deepEqual(view().trash.map(g=>g.name),['光学','空目录'])
+  assert.equal(view().trash[1].sessions.length,0)
+  assert.equal(projectShelves(storage,'other',['光学'],[]).active[0].name,'光学')
+  moveProject(storage,'root','光学','trash')
+  assert.deepEqual(view().trash[0].sessions,sessions.slice(0,2))
+  moveProject(storage,'root','光学','active')
+  assert.deepEqual(view().active[0].sessions,[sessions[0]])
+  assert.deepEqual(view().trash[0].sessions,[sessions[1]])
+  assert.throws(()=>moveProject(storage,'root','','trash'))
+})
+
+test('trash enumerates hidden associations including archived sessions beyond history limit', () => {
+  const {moveProject,moveSession,trashItems,clearTrashKeys} = require('../renderer/pixel/projects.js')
+  const db = new Map()
+  const store = {getItem:k=>db.get(k), setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k),
+    get length(){return db.size},key:i=>[...db.keys()][i]}
+  moveProject(store,'ws','A','trash')
+  saveProject(store,'ws','archived','A')
+  moveSession(store,'ws','archived','archive')
+  moveSession(store,'ws','single','trash')
+  moveSession(store,'other','keep','trash')
+  saveProject(store,'ws','untouched','B')
+  const items = trashItems(store,'ws')
+  assert.deepEqual(items,{names:['A'],ids:['archived','single']})
+  clearTrashKeys(store,'ws',items)
+  assert.deepEqual(trashItems(store,'ws'),{names:[],ids:[]})
+  assert.deepEqual(trashItems(store,'other').ids,['keep'])
+  assert.equal(readProject(store,'ws','untouched'),'B')
+})
+
+test('trash requires confirmation and unchanged files, purges only the selected directory including Git', async t => {
+  const {createTrash} = require('../trash.cjs')
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'voidia-trash-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const repo = path.join(root,'sample')
+  fs.mkdirSync(repo)
+  fs.mkdirSync(path.join(root,'keep'))
+  execFileSync('git',['init','-q',repo])
+  let allow = false
+  const calls = []
+  const trash = createTrash(root,[path.join(root,'keep')],async args=>{
+    calls.push(args.confirm)
+    return {fingerprint:'ok',deleted:!!args.confirm,bytes:12}
+  },async()=>allow)
+  const input = {root:fs.realpathSync.native(root),names:['sample'],ids:['abc']}
+  for (const name of ['keep','..','',repo]) await assert.rejects(trash.preview({...input,names:[name]}))
+  const first = await trash.preview(input)
+  assert.ok(first.bytes>12)
+  assert.equal(await trash.commit(first.token),false)
+  assert.ok(fs.existsSync(repo))
+  await assert.rejects(trash.commit(first.token))
+  allow = true
+  const second = await trash.preview(input)
+  fs.writeFileSync(path.join(repo,'changed'),'x')
+  await assert.rejects(trash.commit(second.token))
+  assert.equal(calls.includes(true),false)
+  const third = await trash.preview(input)
+  assert.ok(await trash.commit(third.token))
+  assert.equal(calls.at(-1),true)
+  assert.ok(!fs.existsSync(repo))
+  assert.ok(fs.existsSync(path.join(root,'keep')))
+})
+
+test('a vanished folder is reported and a newly recreated folder is never deleted on old confirmation', async t=>{
+  const {createTrash} = require('../trash.cjs')
+  const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'voidia-trash-gone-'))
+  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}))
+  const root = fs.realpathSync.native(temp)
+  const trash = createTrash(root,[],async()=>assert.fail('no history'),async()=>true)
+  const plan = await trash.preview({root,names:['gone'],ids:[]})
+  assert.deepEqual(plan.missing,['gone'])
+  fs.mkdirSync(path.join(root,'gone'))
+  await assert.rejects(trash.commit(plan.token))
+  assert.ok(fs.existsSync(path.join(root,'gone')))
+  fs.symlinkSync(path.join(root,'gone'),path.join(root,'alias'),'junction')
+  await assert.rejects(trash.preview({root,names:['alias'],ids:[]}))
+})

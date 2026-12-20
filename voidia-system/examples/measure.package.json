@@ -1,0 +1,45 @@
+{
+  "format": "voidia-package/1",
+  "id": "measure",
+  "name": "数值小助手",
+  "version": "1.0.0",
+  "description": "用本地 CLI 算两倍，用 MCP 服务算平方。",
+  "cli": [
+    {
+      "name": "double",
+      "description": "计算数字的两倍",
+      "command": "node",
+      "args": [
+        "double.cjs",
+        {
+          "input": "value",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "mcp": [
+    {
+      "serverName": "measure_demo",
+      "command": "node",
+      "args": [
+        "server.cjs"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "arithmetic",
+      "triggers": [
+        "计算平方",
+        "算两倍",
+        "数值小助手"
+      ],
+      "markdown": "---\nname: arithmetic\ndescription: 计算平方和两倍\n---\n需要计算平方时用 mcp__measure_demo__square，算两倍时用 voidia_ext_cli_measure_double。两者都只接受一个数值参数 value。"
+    }
+  ],
+  "files": {
+    "double.cjs": "const value = Number(process.argv[2])\nif (!Number.isFinite(value * 2)) throw Error('数值越界')\nconsole.log(value * 2)\n",
+    "server.cjs": "const lines = require('node:readline').createInterface({input:process.stdin})\nlines.on('line', line => {\n  const {id, method, params} = JSON.parse(line)\n  if (id === undefined) return\n  const respond = data => console.log(JSON.stringify({jsonrpc:'2.0', id, ...data}))\n  if (method === 'initialize') return respond({result:{\n    protocolVersion:'2025-03-26', capabilities:{tools:{}}, serverInfo:{name:'measure',version:'1.0.0'}\n  }})\n  if (method === 'tools/list') return respond({result:{tools:[{\n    name:'square', description:'计算平方',\n    inputSchema:{type:'object', properties:{value:{type:'number'}}, required:['value']}\n  }]}})\n  if (method === 'tools/call' && params.name === 'square') {\n    const n = params.arguments?.value\n    const ok = Number.isFinite(n) && Number.isFinite(n*n)\n    return respond({result:{isError:!ok,content:[{type:'text',text:ok ? String(n*n) : '数值越界'}]}})\n  }\n  if (method === 'ping') return respond({result:{}})\n  respond({error:{code:-32601,message:'Unsupported method'}})\n})\n"
+  }
+}

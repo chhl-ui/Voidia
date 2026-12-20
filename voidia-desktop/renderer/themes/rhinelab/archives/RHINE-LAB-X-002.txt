@@ -1,0 +1,18 @@
+﻿RHINE LAB · INTERNAL DATABASE
+FILE X-002 / 用 write 工具在 voidia-workspace 里写一个 ui-feed-test.t…
+voidia-serve-28808
+
+科室：生命科学
+编目范围：2026-11-06
+相关人物：9 回合 · 4 次工具调用
+访问范围：VOIDIA SESSION
+
+VOIDIA 会话 voidia-serve-28808。首条输入：「用 write 工具在 voidia-workspace 里写一个 ui-feed-test.txt，内容 ok，然后告诉我写完了」。本档案直接对应这条真实会话，通过 EXPORT 可切回并继续对话。
+
+研究记录
+1. 会话标识 voidia-serve-28808，共 9 个回合。
+2. 期间发生 4 次工具调用，记录在同一份 session.v4.jsonl。
+3. 切回该会话后，历史上下文由 agents.create 重新加载。
+
+设定参考：https://voidia.local/session/voidia-serve-28808
+本文为基于公开设定的档案式改写，非游戏原文。

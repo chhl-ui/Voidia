@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>C · 双仪同席</title>
+<style>
+  :root {
+    --night: #160f1d;
+    --plum: #24172f;
+    --plum-2: #2e1e3c;
+    --cream: #f4e7d2;
+    --cream-2: #ead8bc;
+    --ink: #28192c;
+    --muted: #a899b4;
+    --gold: #f2ae3d;
+    --rose: #d96072;
+    --sage: #8bc9b3;
+    --line: rgba(244, 231, 210, .16);
+    --human: "Trebuchet MS", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; }
+  body { overflow: hidden; background: var(--night); color: var(--cream); font-family: var(--human); }
+  .duet {
+    position: relative; width: 1440px; height: 900px; margin: 0 auto; overflow: hidden;
+    display: grid; grid-template-rows: 64px minmax(0, 1fr);
+    background:
+      radial-gradient(circle at 23% 82%, rgba(242,174,61,.16), transparent 35%),
+      radial-gradient(circle at 92% 10%, rgba(217,96,114,.16), transparent 30%),
+      var(--night);
+  }
+  .duet::before { content: ""; position: absolute; right: 9%; top: -170px; width: 440px; height: 440px; border-radius: 50%; border: 1px solid rgba(244,231,210,.11); box-shadow: 0 0 0 46px rgba(244,231,210,.025), 0 0 0 100px rgba(244,231,210,.02); }
+  .top { position: relative; z-index: 2; display: flex; align-items: stretch; gap: 24px; border-bottom: 1px solid rgba(244,231,210,.18); }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 28px; color: var(--cream); }
+  .brand .pair { position: relative; width: 30px; height: 20px; }
+  .brand .pair i { position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--gold); }
+  .brand .pair i:last-child { left: 11px; border-color: var(--rose); background: rgba(217,96,114,.16); }
+  .brand b { font-size: 19px; letter-spacing: .12em; font-weight: 700; }
+  .brand small { color: var(--muted); font: 700 9.5px var(--mono); letter-spacing: .14em; }
+  .mods { display: flex; align-items: center; gap: 2px; flex: 1; font: 600 11px var(--human); color: #92839f; white-space: nowrap; overflow: hidden; }
+  .mods span { padding: 7px 9px; border-radius: 99px; }
+  .mods span i { font: 600 9px var(--mono); font-style: normal; margin-right: 4px; opacity: .65; }
+  .mods .on { background: var(--gold); color: #1b121e; }
+  .top .state { display: flex; align-items: center; gap: 15px; padding-right: 28px; font: 700 10.5px var(--mono); color: var(--muted); white-space: nowrap; }
+  .top .state b { color: var(--cream); }
+  .top .state .live { color: var(--sage); }
+  .top .state .live::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--sage); margin-right: 5px; }
+  .stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 56px 472px; gap: 0; padding: 24px 28px 26px; min-height: 0; }
+
+  .voidia { position: relative; min-width: 0; padding: 28px 38px 28px 30px; background: linear-gradient(145deg, var(--plum-2), var(--plum)); border-radius: 30px 6px 30px 6px; overflow: hidden; display: flex; flex-direction: column; }
+  .voidia::before { content: "VOIDIA"; position: absolute; right: -12px; top: -22px; font: 700 260px/1 var(--human); letter-spacing: -.1em; color: var(--cream); opacity: .025; pointer-events: none; }
+  .voidia .eyebrow { display: flex; align-items: center; gap: 10px; font: 700 10px var(--mono); letter-spacing: .15em; color: var(--gold); }
+  .voidia .eyebrow i { width: 22px; height: 1px; background: var(--gold); display: inline-block; }
+  .voidia h1 { position: relative; margin: 24px 0 8px; max-width: 700px; font-size: 57px; line-height: 1.15; font-weight: 700; letter-spacing: -.035em; color: var(--cream); text-wrap: balance; }
+  .voidia .sub { margin: 0; max-width: 660px; font-size: 16px; line-height: 1.68; color: var(--muted); }
+  .voidia .sub b { color: var(--cream); font-weight: 700; }
+  .statusline { display: flex; align-items: center; gap: 10px; margin-top: 26px; }
+  .badge { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 99px; background: var(--gold); color: #1b121e; font: 700 12px var(--human); }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1b121e; }
+  .pill { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font: 600 11px var(--mono); }
+  .evidence { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .ev { min-width: 0; padding: 14px 15px 13px; border-radius: 14px 4px 14px 4px; background: rgba(244,231,210,.06); border: 1px solid rgba(244,231,210,.12); }
+  .ev b { display: block; font: 700 10px var(--mono); letter-spacing: .08em; color: var(--gold); }
+  .ev strong { display: block; margin-top: 8px; font-size: 15px; line-height: 1.35; color: var(--cream); }
+  .ev small { display: block; margin-top: 5px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .ev:nth-child(2) b { color: var(--sage); }
+  .ev:nth-child(3) b { color: var(--rose); }
+  .actionrow { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
+  .accept { height: 52px; padding: 0 25px; border: 0; border-radius: 99px; background: var(--gold); color: #1b121e; font: 700 17px var(--human); cursor: pointer; display: inline-flex; align-items: center; gap: 22px; }
+  .accept span { font: 600 20px var(--mono); }
+  .accept:hover { background: var(--cream); }
+  .ghost { border: 1px solid rgba(244,231,210,.32); background: transparent; color: var(--cream); border-radius: 99px; padding: 11px 20px; font: 600 12px var(--human); cursor: pointer; }
+  .ghost:hover { border-color: var(--cream); }
+  .more { margin-left: auto; color: var(--muted); font: 600 12px var(--human); text-decoration: none; border-bottom: 1px solid rgba(244,231,210,.28); padding-bottom: 2px; }
+
+  .seam { position: relative; display: flex; justify-content: center; align-items: stretch; }
+  .seam::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 50%; width: 1px; background: linear-gradient(var(--gold), rgba(244,231,210,.2) 40%, rgba(217,96,114,.55)); }
+  .seam .ring { position: absolute; top: 153px; left: 50%; transform: translateX(-50%); width: 40px; height: 40px; border-radius: 50%; background: var(--night); border: 1px solid var(--gold); display: grid; place-items: center; z-index: 2; }
+  .seam .ring::after { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--rose); background: var(--night); position: absolute; left: 18px; }
+  .seam .dots { position: absolute; top: 214px; bottom: 190px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; justify-content: space-between; align-items: center; color: var(--gold); font: 700 12px var(--mono); }
+  .seam .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); opacity: .6; }
+  .seam .dots i:nth-child(3n) { background: var(--rose); opacity: .9; }
+  .seam .label { position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%) rotate(-90deg); transform-origin: center; white-space: nowrap; font: 700 9px var(--mono); letter-spacing: .2em; color: #99869f; }
+  .seam .label b { color: var(--cream); }
+
+  .priestess { position: relative; min-width: 0; background: var(--cream); color: var(--ink); border-radius: 8px 30px 8px 30px; padding: 28px 26px 20px; display: flex; flex-direction: column; overflow: hidden; }
+  .priestess::before { content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%; background: rgba(217,96,114,.12); right: -135px; top: -100px; box-shadow: 0 0 0 32px rgba(242,174,61,.07); }
+  .phead { position: relative; display: flex; align-items: center; gap: 11px; }
+  .porb { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); position: relative; flex: none; }
+  .porb::after { content: ""; position: absolute; width: 11px; height: 11px; border-radius: 50%; background: var(--rose); right: -5px; top: 4px; border: 2px solid var(--cream); }
+  .phead b { display: block; font: 700 17px var(--human); letter-spacing: .03em; }
+  .phead small { display: block; margin-top: 2px; color: #8f7f77; font: 600 10px var(--mono); letter-spacing: .03em; }
+  .phead .time { margin-left: auto; align-self: flex-start; font: 600 10px var(--mono); color: #9e8b78; }
+  .line { height: 1px; background: rgba(40,25,44,.16); margin: 16px 0; }
+  .pquote { position: relative; margin: 21px 4px 0; font-size: 28px; line-height: 1.52; font-weight: 400; letter-spacing: -.02em; color: #39263a; }
+  .pquote em { font-style: normal; color: #b1485a; }
+  .psub { margin: 13px 4px 0; color: #74636a; font-size: 13px; line-height: 1.65; }
+  .memory { margin-top: 21px; padding: 10px 13px; border-radius: 14px; background: rgba(40,25,44,.06); display: flex; align-items: center; gap: 9px; font: 600 11px var(--human); color: #6a5a62; }
+  .memory i { width: 6px; height: 6px; border-radius: 50%; background: var(--rose); flex: none; }
+  .memory b { color: var(--ink); }
+  .pbottom { margin-top: auto; padding-top: 18px; }
+  .pbottom .hint { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 8px; color: #8f7d78; font: 600 10px var(--mono); }
+  .pbottom .hint b { color: #a44356; }
+  .composer { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 5px 5px 5px 18px; border-radius: 28px; border: 1.5px solid rgba(40,25,44,.28); background: rgba(255,255,255,.34); color: #7d6a73; font-size: 13px; }
+  .composer span { flex: 1; }
+  .composer button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--ink); color: var(--cream); font: 700 19px var(--mono); }
+  .plog { display: flex; align-items: center; gap: 6px; margin-top: 12px; font: 600 10px var(--mono); color: #8f7d78; }
+  .plog i { width: 5px; height: 5px; border-radius: 50%; background: var(--sage); }
+  .plog b { color: #524250; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="duet">
+  <header class="top">
+    <div class="brand"><span class="pair"><i></i><i></i></span><b>VOIDIA</b><small>DUET</small></div>
+    <nav class="mods" aria-label="状态面板">
+      <span><i>01</i>总览</span><span class="on"><i>02</i>任务</span><span><i>03</i>记忆</span><span><i>04</i>主动</span><span><i>05</i>演进</span><span><i>06</i>设备</span><span><i>07</i>哨兵</span><span><i>08</i>运行</span><span><i>09</i>探索</span>
+    </nav>
+    <div class="state"><span class="live">已接入</span><span>DeepSeek 1M · HIGH</span><b>22:44</b></div>
+  </header>
+
+  <main class="stage">
+    <section class="voidia" aria-label="VOIDIA 任务视角">
+      <div class="eyebrow"><i></i>VOIDIA / 任务视角 · 02</div>
+      <h1>整理本周光学仿真<br>数据并出摘要</h1>
+      <p class="sub">三组 <b>paraxial.py</b> 扫描已汇总。证据齐了，<b>只差博士的最后一道判断</b>。</p>
+      <div class="statusline"><span class="badge">待验收</span><span class="pill">4 / 5 checks</span><span class="pill">$4.94 / $5.00</span><span class="pill">T-041</span></div>
+
+      <div class="evidence">
+        <div class="ev"><b>01 / 原始记录</b><strong>A-107 · 三组扫描</strong><small>sha 3f2a…9c1e · 7,412 rows</small></div>
+        <div class="ev"><b>02 / 回归测试</b><strong>6 passed · 0 failed</strong><small>pytest · 0.14s · exit 0</small></div>
+        <div class="ev"><b>03 / 交付产物</b><strong>摘要 / 数据表 / 汇报</strong><small>版本已冻结 · 可回滚</small></div>
+      </div>
+      <div class="actionrow">
+        <button class="accept">验收并归档 <span>→</span></button>
+        <button class="ghost">退回修改</button>
+        <a class="more" href="#">看证据 / 查看摘要</a>
+      </div>
+    </section>
+
+    <aside class="seam" aria-hidden="true">
+      <div class="ring"></div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="label"><b>同一份长期记忆</b> / SHARED MEMORY</div>
+    </aside>
+
+    <section class="priestess" aria-label="普瑞赛斯陪伴视角">
+      <div class="phead"><span class="porb"></span><div><b>普瑞赛斯</b><small>独立频道 · 长期记忆共享</small></div><span class="time">22:44</span></div>
+      <div class="line"></div>
+      <p class="pquote">博士，数据已经理好了。<br>要先看摘要，<em>还是先歇一会儿？</em></p>
+      <p class="psub">她记得那三组扫描，也知道你在等最后的验收。这里的对话属于你们，不会混进 VOIDIA 的任务记录。</p>
+      <div class="memory"><i></i><span><b>她记得：</b>本周光学仿真 · 3 条引用 · 你昨晚熬到 00:44</span></div>
+      <div class="pbottom">
+        <div class="hint"><span>想和她说些什么…</span><b>频道独立</b></div>
+        <div class="composer"><span>今晚还想继续把汇报做完吗？</span><button aria-label="发送">→</button></div>
+        <div class="plog"><i></i><span>已接入</span><b>·</b><span>本机 / 云端路由由你决定</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

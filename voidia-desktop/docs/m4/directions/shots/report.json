@@ -1,0 +1,104 @@
+[
+  {
+    "file": "a-mission-deck.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\a-mission-deck.html",
+    "name": "A · 任务甲板",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "thumb": true,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "b-evidence-dossier.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\b-evidence-dossier.html",
+    "name": "B · 证据卷宗",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "thumb": true,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "c-duet.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\c-duet.html",
+    "name": "C · 双仪同席",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "thumb": true,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": []
+  },
+  {
+    "file": "sheet.png",
+    "width": 2000,
+    "height": 480,
+    "columns": 3,
+    "items": [
+      {
+        "naturalWidth": 720,
+        "naturalHeight": 450,
+        "scale": 1,
+        "renderScale": 0.8888888888888888,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 450
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 24,
+        "y": 24,
+        "label": "A · 任务甲板",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 720,
+        "naturalHeight": 450,
+        "scale": 1,
+        "renderScale": 0.8888888888888888,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 450
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 680,
+        "y": 24,
+        "label": "B · 证据卷宗",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 720,
+        "naturalHeight": 450,
+        "scale": 1,
+        "renderScale": 0.8888888888888888,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 450
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 1336,
+        "y": 24,
+        "label": "C · 双仪同席",
+        "labelY": 432
+      }
+    ],
+    "issues": []
+  }
+]

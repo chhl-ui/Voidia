@@ -1,0 +1,153 @@
+[
+  {
+    "file": "d-dot-matrix.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\round2\\d-dot-matrix.html",
+    "name": "D · 点阵警报",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": [
+      {
+        "rule": "smallText",
+        "label": "文字小于 11px",
+        "count": 17,
+        "examples": [
+          "small「DOT//OPS」（9px）",
+          "span「MISSION 041 / TASK 02」（10px）",
+          "b「MISSION 041」（10px）"
+        ]
+      },
+      {
+        "rule": "boxedGroups",
+        "label": "用边框或静态阴影分组过多（请改用留白或微明度面块分层，避免单屏多块各自加框/投影或框里套框）",
+        "count": 2,
+        "examples": [
+          "span.hl「光学仿真」（首屏 3 块各自加框或静态阴影）",
+          "aside.comms「COMMS / VOIDIA CH 02 · LIV」（框里又有 3 个加框的块）"
+        ]
+      },
+      {
+        "rule": "aiStatusSlop",
+        "label": "状态用圆点+彩色字或彩色胶囊重复堆砌（请去掉装饰圆点，常规状态改用中性灰文字或极简纯文字，告警胶囊不重复堆叠）",
+        "count": 2,
+        "examples": [
+          "span「LINK UP」（圆点+彩色状态字）",
+          "span「● WAIT_FOR_ACCEPT」（圆点+彩色状态字）"
+        ]
+      },
+      {
+        "rule": "heavyWeightOveruse",
+        "label": "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
+        "count": 1,
+        "examples": [
+          "span「01总览」（51% 文本 >=600（322/629 字））"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "e-pixel-zine.png",
+    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\round2\\e-pixel-zine.html",
+    "name": "E · 像素纸片",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": [
+      {
+        "rule": "smallText",
+        "label": "文字小于 11px",
+        "count": 16,
+        "examples": [
+          "small「PIXEL LAB」（9px）",
+          "span「已接入」（10px）",
+          "b「DeepSeek 1M · HIGH」（10px）"
+        ]
+      },
+      {
+        "rule": "contrastLow",
+        "label": "文字对比度不达标（14px 以下的小字和占位文字低于 4.5:1，其他文字低于 3:1，大字低于 2.5:1）",
+        "count": 6,
+        "examples": [
+          "b「4 / 5 ✓」（2.91:1）",
+          "b「VOIDIA / 留言便签」（3.99:1）",
+          "span「● 已接入」（3.99:1）"
+        ]
+      },
+      {
+        "rule": "boxedGroups",
+        "label": "用边框或静态阴影分组过多（请改用留白或微明度面块分层，避免单屏多块各自加框/投影或框里套框）",
+        "count": 1,
+        "examples": [
+          "span.pop「摘要」（首屏 3 块各自加框）"
+        ]
+      },
+      {
+        "rule": "aiStatusSlop",
+        "label": "状态用圆点+彩色字或彩色胶囊重复堆砌（请去掉装饰圆点，常规状态改用中性灰文字或极简纯文字，告警胶囊不重复堆叠）",
+        "count": 1,
+        "examples": [
+          "span「● 已接入」（圆点+彩色状态字）"
+        ]
+      },
+      {
+        "rule": "heavyWeightOveruse",
+        "label": "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
+        "count": 1,
+        "examples": [
+          "span「01总览」（62% 文本 >=600（331/532 字））"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "sheet.png",
+    "width": 1344,
+    "height": 480,
+    "columns": 2,
+    "items": [
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 24,
+        "y": 24,
+        "label": "D · 点阵警报",
+        "labelY": 432
+      },
+      {
+        "naturalWidth": 1440,
+        "naturalHeight": 900,
+        "scale": 1,
+        "renderScale": 0.4444444444444444,
+        "sourceCrop": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900
+        },
+        "width": 640,
+        "height": 400,
+        "labelHeight": 32,
+        "x": 680,
+        "y": 24,
+        "label": "E · 像素纸片",
+        "labelY": 432
+      }
+    ],
+    "issues": []
+  }
+]

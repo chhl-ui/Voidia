@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>E · 像素纸片</title>
+<style>
+  :root {
+    --paper: #fbf8ef;
+    --ink: #171714;
+    --mute: #666459;
+    --blue: #2e57f5;
+    --cyan: #27d8ce;
+    --yellow: #ffd83d;
+    --coral: #ff594c;
+    --pink: #ffb1d4;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    --sans: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; }
+  body { overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+  .screen {
+    position: relative; width: 1440px; height: 900px; margin: 0 auto; overflow: hidden;
+    background-color: var(--paper);
+    background-image: radial-gradient(circle, rgba(23,23,20,.33) 1.25px, transparent 1.55px);
+    background-size: 13px 13px;
+  }
+  .screen::before { content: ""; position: absolute; width: 450px; height: 450px; right: -200px; top: 80px; background: var(--cyan); transform: rotate(18deg); opacity: .85; }
+  .screen::after { content: ""; position: absolute; width: 390px; height: 130px; left: -120px; bottom: 96px; background: var(--yellow); transform: rotate(-10deg); }
+
+  .top { position: relative; z-index: 4; height: 58px; display: flex; align-items: stretch; border-bottom: 3px solid var(--ink); background: var(--paper); }
+  .logo { display: flex; align-items: center; gap: 11px; padding: 0 24px; background: var(--ink); color: var(--paper); font: 900 21px var(--sans); letter-spacing: .06em; clip-path: polygon(0 0, 100% 0, calc(100% - 19px) 100%, 0 100%); }
+  .logo i { width: 13px; height: 13px; background: var(--yellow); transform: rotate(45deg); display: inline-block; }
+  .logo small { margin-left: 3px; font: 800 9px var(--mono); color: var(--yellow); letter-spacing: .1em; }
+  .tabs { display: flex; align-items: center; gap: 3px; flex: 1; padding-left: 22px; font: 700 11px var(--mono); white-space: nowrap; }
+  .tabs span { padding: 7px 8px; border: 2px solid transparent; }
+  .tabs b { color: var(--blue); margin-right: 4px; }
+  .tabs .on { background: var(--yellow); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .tabs .on b { color: var(--ink); }
+  .topmeta { display: flex; align-items: center; gap: 14px; padding-right: 24px; font: 700 10px var(--mono); }
+  .topmeta .dot { width: 8px; height: 8px; background: var(--blue); display: inline-block; border-radius: 50%; margin-right: 5px; }
+  .topmeta b { background: var(--ink); color: var(--paper); padding: 5px 8px; font-weight: 700; }
+  .topmeta time { font-size: 13px; }
+
+  .poster { position: relative; z-index: 2; height: calc(100% - 58px); }
+  .meta { position: absolute; left: 38px; top: 27px; display: flex; align-items: center; gap: 12px; font: 800 10.5px var(--mono); letter-spacing: .055em; color: var(--ink); }
+  .meta .pill { background: var(--ink); color: var(--paper); padding: 5px 10px; }
+  .meta .star { color: var(--coral); font-size: 14px; }
+  .meta .rule { height: 2px; width: 90px; background: var(--ink); }
+
+  h1 { position: absolute; left: 34px; top: 84px; margin: 0; z-index: 3; font: 900 118px/.91 var(--sans); letter-spacing: -.075em; color: var(--ink); transform: rotate(-1.6deg); }
+  h1 .row { display: block; white-space: nowrap; }
+  h1 .row-two { margin-left: 56px; }
+  h1 .pop { display: inline-block; background: var(--coral); color: var(--paper); border: 4px solid var(--ink); padding: 0 18px 0 10px; box-shadow: 7px 7px 0 var(--ink); transform: rotate(2.6deg); }
+  h1 .bang { display: inline-block; color: var(--blue); font: 900 142px/.8 var(--sans); transform: rotate(8deg) translate(5px, -4px); text-shadow: 5px 5px 0 var(--ink); }
+  .subline { position: absolute; left: 48px; top: 407px; z-index: 3; margin: 0; font-size: 17px; line-height: 1.75; font-weight: 500; color: #33332d; transform: rotate(-1.6deg); }
+  .subline b { background: linear-gradient(transparent 56%, var(--yellow) 56%); color: var(--ink); font-weight: 800; }
+  .subline code { font: 700 13px var(--mono); background: var(--paper); border: 1px solid var(--ink); padding: 2px 5px; }
+
+  .bot-wrap { position: absolute; right: 52px; top: 75px; width: 430px; height: 330px; z-index: 3; transform: rotate(4deg); }
+  .bot-bg { position: absolute; right: 10px; bottom: 4px; width: 300px; height: 208px; background: var(--blue); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); transform: rotate(-7deg); }
+  .bot-bg::before { content: ""; position: absolute; left: -18px; top: 20px; width: 28px; height: 60px; background: var(--yellow); border: 4px solid var(--ink); border-right: 0; }
+  .bot-bg::after { content: ""; position: absolute; right: 15px; top: 15px; width: 12px; height: 12px; background: var(--paper); box-shadow: 22px 0 var(--paper), 0 22px var(--paper), 22px 22px var(--yellow); }
+  #bot { position: absolute; right: 4px; top: 0; width: 280px; height: 250px; image-rendering: pixelated; z-index: 1; }
+  .speech { position: absolute; left: -39px; top: 218px; z-index: 2; padding: 8px 13px 8px 15px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font: 700 12.5px var(--sans); transform: rotate(-5deg); white-space: nowrap; }
+  .speech::after { content: ""; position: absolute; left: 45px; bottom: -15px; width: 16px; height: 16px; background: var(--paper); border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink); transform: rotate(45deg); }
+
+  .ticket { position: absolute; right: 74px; top: 390px; width: 357px; z-index: 4; background: var(--paper); border: 4px solid var(--ink); box-shadow: 9px 9px 0 var(--ink); padding: 18px 20px 16px; transform: rotate(2.4deg); }
+  .ticket::before { content: ""; position: absolute; left: -30px; top: 57px; width: 38px; height: 91px; background: var(--yellow); border: 4px solid var(--ink); border-right: 0; clip-path: polygon(0 0, 100% 0, 100% 15%, 50% 15%, 50% 85%, 100% 85%, 100% 100%, 0 100%); }
+  .ticket .t-top { display: flex; justify-content: space-between; align-items: baseline; font: 800 10px var(--mono); letter-spacing: .08em; }
+  .ticket .t-top b { color: var(--coral); }
+  .ticket .big { margin: 10px 0 8px; font: 900 52px/.95 var(--sans); letter-spacing: -.06em; }
+  .ticket .big em { color: var(--blue); font-style: normal; }
+  .ticket p { margin: 0; font-size: 13px; color: var(--mute); }
+  .ticket .steps { display: flex; gap: 4px; margin-top: 13px; }
+  .ticket .steps i { height: 13px; flex: 1; border: 2px solid var(--ink); background: var(--paper); }
+  .ticket .steps i.done { background: var(--ink); }
+  .ticket .steps i.now { background: var(--coral); }
+
+  .tape { position: absolute; left: 43px; top: 514px; z-index: 4; display: inline-flex; align-items: center; gap: 11px; padding: 7px 14px; background: var(--yellow); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font: 800 12px var(--mono); transform: rotate(-2.2deg); }
+  .tape b { font: 900 16px var(--sans); letter-spacing: -.02em; }
+  .actions { position: absolute; left: 42px; top: 573px; z-index: 4; display: flex; align-items: center; gap: 17px; transform: rotate(-1.6deg); }
+  .go { border: 4px solid var(--ink); background: var(--coral); color: var(--ink); font: 900 29px var(--sans); line-height: 1; padding: 15px 24px 16px 25px; box-shadow: 8px 8px 0 var(--ink); cursor: pointer; transform: rotate(-1deg); }
+  .go span { font-family: var(--mono); font-size: 30px; margin-left: 16px; }
+  .go:hover { background: var(--yellow); }
+  .no { background: transparent; border: 0; border-bottom: 3px solid var(--ink); font: 700 14px var(--sans); padding: 3px 0; cursor: pointer; }
+
+  .evidence { position: absolute; left: 38px; right: 486px; bottom: 23px; z-index: 4; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; border: 3px solid var(--ink); background: var(--paper); box-shadow: 7px 7px 0 var(--ink); }
+  .ev { padding: 11px 14px 10px; border-right: 2px dashed var(--ink); min-width: 0; }
+  .ev:last-child { border-right: 0; }
+  .ev .n { font: 800 9.5px var(--mono); color: var(--blue); letter-spacing: .08em; }
+  .ev b { display: block; margin-top: 5px; font: 800 14px var(--sans); }
+  .ev span { display: block; margin-top: 3px; color: var(--mute); font: 11px/1.45 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .chat { position: absolute; right: 50px; bottom: 24px; width: 392px; z-index: 5; border: 4px solid var(--ink); background: var(--blue); box-shadow: 8px 8px 0 var(--ink); padding: 12px 13px 11px; transform: rotate(1.4deg); color: var(--paper); }
+  .chat-head { display: flex; justify-content: space-between; align-items: center; font: 800 10px var(--mono); letter-spacing: .08em; color: var(--yellow); margin-bottom: 8px; }
+  .chat-head b { font-weight: 800; }
+  .bubble { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); padding: 8px 11px; font-size: 13px; line-height: 1.62; box-shadow: 3px 3px 0 var(--ink); }
+  .bubble b { background: var(--yellow); }
+  .ask { display: flex; align-items: center; gap: 6px; margin-top: 10px; border: 2px solid var(--ink); background: var(--paper); padding: 3px 4px 3px 10px; }
+  .ask span { flex: 1; color: #7b786b; font: 11px var(--mono); }
+  .ask button { width: 32px; height: 32px; border: 0; background: var(--coral); color: var(--ink); font: 800 19px var(--mono); }
+  .chat-foot { margin-top: 7px; font: 700 9.5px var(--mono); color: #d3deff; display: flex; justify-content: space-between; }
+  .chat-foot b { color: var(--yellow); }
+  .burst { position: absolute; z-index: 6; width: 16px; height: 16px; background: var(--ink); transform: rotate(45deg); }
+  .burst.b1 { left: 786px; top: 84px; }
+  .burst.b2 { left: 836px; top: 139px; width: 8px; height: 8px; background: var(--coral); }
+  .burst.b3 { right: 535px; top: 70px; background: var(--yellow); border: 2px solid var(--ink); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="top">
+    <div class="logo"><i></i>VOIDIA <small>PIXEL LAB</small></div>
+    <nav class="tabs" aria-label="状态面板">
+      <span><b>01</b>总览</span><span class="on"><b>02</b>任务</span><span><b>03</b>记忆</span><span><b>04</b>主动</span><span><b>05</b>演进</span><span><b>06</b>设备</span><span><b>07</b>哨兵</span><span><b>08</b>运行</span><span><b>09</b>探索</span>
+    </nav>
+    <div class="topmeta"><span><i class="dot"></i>已接入</span><b>DeepSeek 1M · HIGH</b><time>22:44</time></div>
+  </header>
+
+  <div class="poster">
+    <div class="meta"><span class="pill">MISSION 041</span><span>任务 02 / TASK</span><span class="star">✦</span><span>整理本周光学仿真数据并出摘要</span><span class="rule"></span><span>2026.12.14</span></div>
+
+    <h1><span class="row">光学仿真</span><span class="row row-two"><span class="pop">摘要</span><span class="bang">出炉</span></span></h1>
+    <p class="subline">三组 <code>paraxial.py</code> 扫描已汇总，回归 <b>6 / 6 passed</b>。<br>表格、公式和代码高亮都放进去了——<b>就等你验收啦！</b></p>
+
+    <div class="bot-wrap">
+      <div class="bot-bg"></div>
+      <canvas id="bot" width="280" height="250" aria-label="像素 VOIDIA 机器人"></canvas>
+      <div class="speech">博士，这份摘要很有精神！</div>
+    </div>
+
+    <div class="burst b1"></div><div class="burst b2"></div><div class="burst b3"></div>
+
+    <div class="ticket">
+      <div class="t-top"><span>VERIFY / 验收单 · T-041</span><b>4 / 5 ✓</b></div>
+      <div class="big">待验收 <em>04</em>/05</div>
+      <p>证据链齐全。按一下「验收」，任务就归档。</p>
+      <div class="steps"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i></div>
+    </div>
+
+    <div class="tape"><b>本周成果</b> 摘要.docx / 数据表.xlsx / 汇报.pptx</div>
+    <div class="actions"><button class="go">验收！<span>→</span></button><button class="no">退回修改</button></div>
+
+    <div class="evidence">
+      <div class="ev"><div class="n">E-01 / RAW</div><b>A-107 · 三组扫描</b><span>7,412 rows · sha 3f2a…9c1e</span></div>
+      <div class="ev"><div class="n">E-02 / TEST</div><b>pytest 6 passed</b><span>0 failed · 0.14s · exit 0</span></div>
+      <div class="ev"><div class="n">E-03 / BUILD</div><b>三件产物已冻结</b><span>python-docx / openpyxl / python-pptx</span></div>
+    </div>
+
+    <div class="chat">
+      <div class="chat-head"><b>VOIDIA / 留言便签</b><span>● 已接入</span></div>
+      <div class="bubble"><b>收到，博士。</b> paraxial.py 零除保护与回归测试完成，支持表格、公式与代码高亮。摘要、数据表、汇报稿都备好啦。</div>
+      <div class="ask"><span>对 VOIDIA 说点什么…</span><button aria-label="发送">→</button></div>
+      <div class="chat-foot"><span>ENTER 发送 · / 命令</span><b>普瑞赛斯便签 →</b></div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const map = [
+      '..............KK............',
+      '.............KYYK...........',
+      '..............KK............',
+      '......KKKKKKKKKKKKKKKK......',
+      '.....KWWWWWWWWWWWWWWWWK.....',
+      '.....KWKKKKKKKKKKKKKKWK.....',
+      '.....KWKYYKKKKKKKKYYKWK.....',
+      '.....KWKYYKWWWWWWKYYKWK.....',
+      '.....KWKYYKKKKKKKKYYKWK.....',
+      '.....KWKKKKKKKKKKKKKKWK.....',
+      '.....KWWWWWWWWWWWWWWWWK.....',
+      '.....KWWWWKKKKKKKKWWWWK.....',
+      '.....KWWWKRRRRRRRRKWWWK.....',
+      '.....KWWWWKRRRRRRKWWWWK.....',
+      '.....KWWWWWKKKKKKWWWWWK.....',
+      '.....KWWWWWWWWWWWWWWWWK.....',
+      '......KKKKKKKKKKKKKKKK......',
+      '.......KYYYYYYYYYYYYK.......',
+      '.......KKKKKKKKKKKKKK.......',
+      '.......KBBBBBBBBBBBBK.......',
+      '.......KBBYYYYYYYYBBK.......',
+      '.......KBBBBBBBBBBBBK.......',
+      '........KKKKKKKKKKKK........'
+    ];
+    const colors = { K: '#171714', W: '#fffdf2', Y: '#ffd83d', R: '#ff594c', B: '#2e57f5' };
+    const cv = document.getElementById('bot');
+    const ctx = cv.getContext('2d');
+    const cw = 10;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (let y = 0; y < map.length; y++) {
+      for (let x = 0; x < map[y].length; x++) {
+        const c = colors[map[y][x]];
+        if (!c) continue;
+        ctx.fillStyle = c;
+        ctx.fillRect(x * cw, y * cw + 3, cw, cw);
+      }
+    }
+    ctx.fillStyle = '#ffd83d';
+    ctx.fillRect(232, 64, 12, 12);
+    ctx.fillStyle = '#ff594c';
+    ctx.fillRect(248, 44, 8, 8);
+    ctx.fillStyle = '#171714';
+    ctx.fillRect(264, 64, 6, 6);
+  })();
+</script>
+</body>
+</html>

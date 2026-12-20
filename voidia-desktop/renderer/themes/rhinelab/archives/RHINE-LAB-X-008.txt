@@ -1,0 +1,18 @@
+﻿RHINE LAB · INTERNAL DATABASE
+FILE X-008 / 你好
+voidia-chat-1793831558044
+
+科室：机构档案
+编目范围：2026-11-05
+相关人物：1 回合 · 2 次工具调用
+访问范围：VOIDIA SESSION
+
+VOIDIA 会话 voidia-chat-1793831558044。首条输入：「你好」。本档案直接对应这条真实会话，通过 EXPORT 可切回并继续对话。
+
+研究记录
+1. 会话标识 voidia-chat-1793831558044，共 1 个回合。
+2. 期间发生 2 次工具调用，记录在同一份 session.v4.jsonl。
+3. 切回该会话后，历史上下文由 agents.create 重新加载。
+
+设定参考：https://voidia.local/session/voidia-chat-1793831558044
+本文为基于公开设定的档案式改写，非游戏原文。

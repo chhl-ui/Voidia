@@ -1,0 +1,19 @@
+{
+  "entries": [],
+  "trees": [
+    { "name": "src/core", "path": "src/core" },
+    { "name": "src/engine", "path": "src/engine" },
+    { "name": "src/platform", "path": "src/platform" },
+    { "name": "src/execution", "path": "src/execution" },
+    { "name": "src/ledger", "path": "src/ledger" },
+    { "name": "src/audit", "path": "src/audit" },
+    { "name": "src/authority", "path": "src/authority" },
+    { "name": "src/stop", "path": "src/stop" },
+    { "name": "src/supervisor", "path": "src/supervisor" },
+    { "name": "src/chain", "path": "src/chain" },
+    { "name": "src/integrity", "path": "src/integrity" },
+    { "name": "src/runtime", "path": "src/runtime" },
+    { "name": "src/sandbox", "path": "src/sandbox" },
+    { "name": "src/cli", "path": "src/cli" }
+  ]
+}

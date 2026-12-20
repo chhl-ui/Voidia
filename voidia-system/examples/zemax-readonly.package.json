@@ -1,0 +1,21 @@
+{
+  "format": "voidia-package/1",
+  "id": "zemax-review",
+  "name": "Zemax 一阶复核",
+  "version": "1.0.0",
+  "description": "使用所有者已配置的 Zemax 只读桥接。此包不安装或启动 OpticStudio。",
+  "requiresTools": [
+    "zemax_readonly"
+  ],
+  "skills": [
+    {
+      "name": "zemax-first-order",
+      "triggers": [
+        "一阶光学复核",
+        "Zemax 一阶",
+        "Zemax 焦距"
+      ],
+      "markdown": "# 一阶光学复核\n只使用 zemax_readonly。先用 op=status 了解当前服务状态，再用 op=first_order 获取已批准的镜头快照数据。注明波长、玻璃、半径、厚度、EFL 和工作 F/#，分别列出实测与复算值。若调用失败，明确指出缺少哪些数据。完成后用 op=release 释放本会话的服务。"
+    }
+  ]
+}

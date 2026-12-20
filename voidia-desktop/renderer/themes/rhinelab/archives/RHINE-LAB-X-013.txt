@@ -1,0 +1,18 @@
+﻿RHINE LAB · INTERNAL DATABASE
+FILE X-013 / 请用 pwsh 执行 dir 列出当前工作目录下的文件，然后把结果告诉我
+voidia-chat-1793499614795
+
+科室：机构档案
+编目范围：2026-11-01
+相关人物：1 回合 · 14 次工具调用
+访问范围：VOIDIA SESSION
+
+VOIDIA 会话 voidia-chat-1793499614795。首条输入：「请用 pwsh 执行 dir 列出当前工作目录下的文件，然后把结果告诉我」。本档案直接对应这条真实会话，通过 EXPORT 可切回并继续对话。
+
+研究记录
+1. 会话标识 voidia-chat-1793499614795，共 1 个回合。
+2. 期间发生 14 次工具调用，记录在同一份 session.v4.jsonl。
+3. 切回该会话后，历史上下文由 agents.create 重新加载。
+
+设定参考：https://voidia.local/session/voidia-chat-1793499614795
+本文为基于公开设定的档案式改写，非游戏原文。

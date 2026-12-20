@@ -1,0 +1,33 @@
+{
+  "nativeViewport": "1440x900",
+  "candidates": [
+    {
+      "id": "baseline",
+      "name": "现状 · 玻璃盒总览",
+      "source": "../../baseline/wb-02-overview.png",
+      "kind": "image",
+      "baseline": true,
+      "concept": "现行 VOIDIA 工作台：暖纸、深色目录柱、右侧伴随对话。",
+      "palette": ["#f2efe7", "#141311", "#d92b2b", "#e3a018"],
+      "traits": ["136px 目录柱", "右侧对话舱", "暖纸与信号红"]
+    },
+    {
+      "id": "d-dot-matrix",
+      "name": "D · 点阵警报",
+      "source": "d-dot-matrix.html",
+      "concept": "把工作台做成一块光子点阵：黑暗里的像素点按任务状态亮起，巨字、硬阴影和点阵图形把「待验收」顶到眼前。",
+      "typography": "微软雅黑 Heavy · 78px 倾斜标题 + Cascadia Mono LED 数字",
+      "palette": ["#040b08", "#c7ff55", "#65ffa4", "#ff642e"],
+      "traits": ["点阵干涉背景", "LED 04/05 与像素徽标", "斜切大标题", "COMMS 终端"]
+    },
+    {
+      "id": "e-pixel-zine",
+      "name": "E · 像素纸片",
+      "source": "e-pixel-zine.html",
+      "concept": "把验收做成一张刚从像素打印机吐出来的研究 zine：白底点纸、原色贴纸、粗描边像素机器人和手贴的待验收票。",
+      "typography": "微软雅黑 Black 118px 巨字 + Cascadia Mono 标签",
+      "palette": ["#fbf8ef", "#171714", "#ff594c", "#2e57f5", "#ffd83d"],
+      "traits": ["白底点纸", "像素机器人贴纸", "剪贴单 / 色带", "拼贴不对称"]
+    }
+  ]
+}

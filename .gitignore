@@ -1,27 +1,37 @@
+# Dependencies & build outputs
 node_modules/
-*.log
-# 一次性诊断探针：不参与 npm test（glob 是 test/**/*.test.ts），不进版本库
-.scratch/
+dist/
+out/
 __pycache__/
+*.log
 
-# 运行时探针与作业产物（非项目资产）
-.rivet/artifacts/
-.rivet/cache/
-.rivet/checkpoints/
-.rivet/scratch/
+# Runtime data (keep placeholder README.md and *.example.json)
+voidia-data/*.sqlite
+voidia-data/*.sqlite-wal
+voidia-data/*.sqlite-shm
+voidia-data/*.endpoint
+voidia-data/*.lock
+voidia-data/voidia.config.json
+voidia-data/model-profile.json
+voidia-data/mcp-servers.json
+voidia-data/logs/*
+!voidia-data/logs/README.md
+voidia-data/secrets/*
+!voidia-data/secrets/README.md
+voidia-data/native-sessions/*
+!voidia-data/native-sessions/README.md
+voidia-data/plugin-packages/*
+!voidia-data/plugin-packages/README.md
+voidia-data/plugins-staging/*
+!voidia-data/plugins-staging/README.md
+voidia-data/plugins/*
+!voidia-data/plugins/README.md
+voidia-data/computer-use/*
+!voidia-data/computer-use/README.md
+voidia-data/zemax-adapter/*
+!voidia-data/zemax-adapter/README.md
+voidia-data/dsh-home/
 
-# 天枢的运行时状态：记忆库 meridian.db（16.9MB）、knowledge/、starflow/、skills/
-# 都是个人数据与编排现场，不属于项目源码，绝不能进公开仓库。
-.rivet/
-.rivet.md
-# 本地 agent 技能与记忆目录（仅本机保留）
-.agents/
-# 画布项目状态（工具产物）
-.tianshu-canvas/
-# 界面设计原型与三视口截图（7.4M）：设计过程资产，不进仓库
-prototypes/
-# 各段工作交接：内部工作痕迹（本机路径、调试实录、未公开判据），只在本地保留
-docs/HANDOFF-*.md
-docs/handoffs/
-# 内部待办与进度记账：只在本地保留，不进公开仓库
-docs/TODO.md
+# Local workspace files (keep placeholder README.md)
+voidia-workspace/*
+!voidia-workspace/README.md

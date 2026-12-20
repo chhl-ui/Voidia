@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440, initial-scale=1">
+<title>A · 任务甲板</title>
+<style>
+  :root {
+    --bg: #dbe5df;
+    --surface: #f4f7f1;
+    --surface-2: #e7eee7;
+    --ink: #0d1a1d;
+    --ink-2: #41565a;
+    --ink-3: #6d8080;
+    --orange: #f05a28;
+    --orange-deep: #c63e13;
+    --teal: #0d6b64;
+    --amber: #f2b544;
+    --line: rgba(13, 26, 29, .18);
+    --display: Bahnschrift, "Arial Narrow", "Microsoft YaHei UI", sans-serif;
+    --sans: "Segoe UI Variable Text", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; }
+  body { overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  .deck {
+    width: 1440px; height: 900px; margin: 0 auto; position: relative; overflow: hidden;
+    display: grid; grid-template-rows: 56px 124px minmax(0, 1fr);
+    background:
+      radial-gradient(circle at 75% 15%, rgba(13,107,100,.12), transparent 34%),
+      linear-gradient(135deg, rgba(255,255,255,.34), transparent 52%),
+      var(--bg);
+  }
+  .deck::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background-image: radial-gradient(rgba(13,26,29,.25) .8px, transparent .9px);
+    background-size: 8px 8px;
+  }
+  .deck::after {
+    content: ""; position: absolute; right: 19%; top: -170px; width: 380px; height: 380px;
+    border: 1px solid rgba(13,26,29,.14); border-radius: 50%; pointer-events: none;
+    box-shadow: 0 0 0 38px rgba(13,26,29,.035), 0 0 0 78px rgba(13,26,29,.03);
+  }
+  .top { position: relative; z-index: 2; display: flex; align-items: stretch; gap: 26px; background: rgba(244,247,241,.76); border-bottom: 1.5px solid var(--ink); }
+  .brand { width: 280px; background: var(--ink); color: #f4f7f1; display: flex; align-items: center; gap: 12px; padding: 0 24px; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+  .diamond { width: 15px; height: 15px; border: 2px solid var(--orange); transform: rotate(45deg); flex: none; }
+  .brand b { font-family: var(--display); font-size: 24px; letter-spacing: .06em; line-height: 1; }
+  .brand small { margin-left: 2px; font: 800 10px var(--mono); letter-spacing: .14em; color: #a4bbb4; }
+  .mods { display: flex; align-items: stretch; gap: 2px; flex: 1; }
+  .mod { display: flex; align-items: center; gap: 5px; padding: 0 8px; font: 700 10.5px var(--mono); letter-spacing: .02em; color: var(--ink-3); white-space: nowrap; }
+  .mod i { font-style: normal; font-size: 9px; color: var(--ink-3); opacity: .7; }
+  .mod.on { color: var(--ink); box-shadow: inset 0 -5px 0 var(--orange); }
+  .status { display: flex; align-items: center; gap: 18px; padding-right: 24px; font: 700 11px var(--mono); white-space: nowrap; }
+  .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); margin-right: 6px; vertical-align: 1px; }
+  .status small { color: var(--ink-3); font-size: 10px; }
+  .status .clock { font-size: 13px; font-weight: 800; }
+  .strips { position: relative; z-index: 2; display: flex; gap: 12px; padding: 17px 24px 15px; background: rgba(219,229,223,.78); border-bottom: 1px solid var(--line); }
+  .strip { position: relative; min-width: 0; flex: 1; height: 90px; padding: 10px 14px 10px 16px; background: var(--surface); border: 1px solid rgba(13,26,29,.28); border-top: 4px solid var(--teal); box-shadow: 3px 3px 0 rgba(13,26,29,.1); display: flex; flex-direction: column; gap: 7px; }
+  .strip:nth-child(2) { border-top-color: var(--orange); }
+  .strip:nth-child(3) { border-top-color: var(--amber); }
+  .strip:nth-child(4) { border-top-color: var(--ink); }
+  .strip:nth-child(5) { border-top-color: #7a9b96; }
+  .strip.on { background: var(--ink); color: #f4f7f1; border-color: var(--ink); border-top-color: var(--orange); transform: translateY(2px); box-shadow: 5px 5px 0 var(--orange); flex: 1.45; }
+  .strip .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .strip .phase { font: 800 10px var(--mono); letter-spacing: .08em; color: var(--teal); }
+  .strip.on .phase { color: var(--amber); }
+  .strip .id { font: 800 10px var(--mono); color: var(--ink-3); }
+  .strip.on .id { color: #91a7a3; }
+  .strip .name { font-size: 13px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+  .strip.on .name { font-size: 15px; }
+  .strip .foot { margin-top: auto; font: 600 10px var(--mono); color: var(--ink-3); }
+  .strip.on .foot { color: #b7c9c3; }
+  .work { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) 356px; gap: 20px; padding: 20px 24px 24px; min-height: 0; }
+  .mission { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--ink); padding: 28px 34px 26px; display: flex; flex-direction: column; clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%); }
+  .mission::before { content: "01"; position: absolute; right: 22px; top: -30px; font: 800 220px/1 var(--display); letter-spacing: -.08em; color: var(--teal); opacity: .055; pointer-events: none; }
+  .mission-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; font: 800 10.5px var(--mono); letter-spacing: .12em; color: var(--ink-3); }
+  .mission-head .phase { color: var(--orange-deep); }
+  .mission h1 { position: relative; margin: 26px 0 8px; max-width: 780px; font-family: var(--display); font-size: 68px; font-weight: 700; letter-spacing: -.035em; line-height: .98; text-wrap: balance; }
+  .mission .lede { margin: 0; max-width: 720px; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
+  .mission-body { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 26px; align-items: end; }
+  .evidence-label { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; font: 800 10px var(--mono); letter-spacing: .15em; color: var(--teal); }
+  .evidence-label span { letter-spacing: .08em; font-weight: 700; color: var(--ink-3); }
+  .chain { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 21px; }
+  .chain::before { content: ""; position: absolute; left: 8px; right: 10px; top: 11px; height: 1px; background: var(--line); }
+  .node { position: relative; padding-right: 12px; }
+  .node::before { content: ""; display: block; width: 9px; height: 9px; margin: 7px 0 15px; border: 2px solid var(--teal); background: var(--surface); border-radius: 50%; box-sizing: content-box; }
+  .node:last-child::before { border-color: var(--orange); background: var(--orange); box-shadow: 0 0 0 4px rgba(240,90,40,.16); }
+  .node b { display: block; font: 800 10px var(--mono); letter-spacing: .07em; color: var(--ink); }
+  .node span { display: block; margin-top: 5px; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+  .node:last-child b { color: var(--orange-deep); }
+  .deliverables { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 15px; border-top: 1px solid var(--line); font: 700 10.5px var(--mono); color: var(--ink-2); }
+  .deliverables span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--surface-2); }
+  .deliverables span::before { content: "✓"; color: var(--teal); font-weight: 900; }
+  .deliverables em { font-style: normal; color: var(--ink-3); }
+  .signoff { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--line); }
+  .dial { width: 144px; height: 144px; }
+  .dial text { font-family: var(--display); fill: var(--ink); }
+  .signoff small { font: 800 9.5px var(--mono); letter-spacing: .12em; color: var(--orange-deep); }
+  .accept { width: 100%; height: 56px; margin-top: 1px; border: 0; background: var(--orange); color: var(--ink); font: 800 19px var(--display); letter-spacing: .04em; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 20px; clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%); cursor: pointer; }
+  .accept span { font: 800 20px var(--mono); }
+  .accept:hover { background: var(--ink); color: var(--surface); }
+  .signoff a { color: var(--ink-2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  .log { background: #081b1c; color: #e8f0e8; border: 1px solid #081b1c; padding: 18px 18px 16px; display: flex; flex-direction: column; min-height: 0; }
+  .log-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 13px; border-bottom: 1px solid rgba(232,240,232,.18); font: 800 10px var(--mono); letter-spacing: .13em; color: var(--amber); }
+  .log-head span { color: #849c97; letter-spacing: .06em; }
+  .log-msg { padding: 17px 0 0; }
+  .log-msg .who { display: flex; align-items: center; gap: 7px; font: 800 10px var(--mono); letter-spacing: .1em; color: var(--orange); }
+  .log-msg .who i { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+  .log-msg p { margin: 12px 0 0; font-size: 15px; line-height: 1.68; color: #e8f0e8; }
+  .log-msg p strong { color: #fff; font-weight: 800; }
+  .log-block { margin-top: 15px; padding: 12px 13px; border: 1px solid rgba(232,240,232,.18); background: rgba(232,240,232,.045); }
+  .log-block .kv { display: flex; justify-content: space-between; gap: 8px; font: 11px/1.4 var(--mono); color: #bbccc6; }
+  .log-block .kv + .kv { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(232,240,232,.15); }
+  .log-block .kv b { color: #e8f0e8; font-weight: 700; }
+  .log-block .kv em { font-style: normal; color: #6fd1b0; }
+  .formula { margin-top: 14px; padding: 12px 14px 11px; background: rgba(242,181,68,.1); border-left: 3px solid var(--amber); color: #f2d58c; font: 13px/1.55 var(--mono); }
+  .formula small { display: block; margin-top: 4px; color: #b9a778; font-size: 10px; }
+  .log-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(232,240,232,.18); }
+  .log .composer { display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 12px; min-height: 48px; background: #102b2b; border: 1px solid rgba(232,240,232,.2); }
+  .log .composer span { flex: 1; font-size: 12px; color: #799591; }
+  .log .composer button { width: 38px; height: 38px; border: 0; background: var(--orange); color: var(--ink); font-size: 19px; font-weight: 900; cursor: pointer; }
+  .log-foot .sub { display: flex; justify-content: space-between; margin-top: 9px; font: 10px var(--mono); color: #7f9994; }
+  .log-foot .sub b { font-weight: 700; color: var(--amber); }
+</style>
+</head>
+<body>
+<div class="deck">
+  <header class="top">
+    <div class="brand"><span class="diamond"></span><b>VOIDIA</b><small>TASK DECK</small></div>
+    <nav class="mods" aria-label="状态面板">
+      <span class="mod"><i>01</i>总览</span>
+      <span class="mod on"><i>02</i>任务</span>
+      <span class="mod"><i>03</i>记忆</span>
+      <span class="mod"><i>04</i>提醒</span>
+      <span class="mod"><i>05</i>演进</span>
+      <span class="mod"><i>06</i>设备</span>
+      <span class="mod"><i>07</i>哨兵</span>
+      <span class="mod"><i>08</i>成本</span>
+      <span class="mod"><i>09</i>探索</span>
+    </nav>
+    <div class="status"><span><i class="dot"></i>已接入</span><span>待命</span><span>DeepSeek 1M <small>HIGH</small></span><span class="clock">22:44</span></div>
+  </header>
+
+  <section class="strips" aria-label="任务条带">
+    <article class="strip on">
+      <div class="row"><span class="phase">待验收</span><span class="id">T-041 / 01</span></div>
+      <div class="name">整理本周光学仿真数据并出摘要</div>
+      <div class="foot">VOIDIA · 4 / 5 checks · 等博士</div>
+    </article>
+    <article class="strip">
+      <div class="row"><span class="phase">进行中</span><span class="id">T-037 / 02</span></div>
+      <div class="name">核对 voidia-desktop 玻璃盒与 ADR-14 契约</div>
+      <div class="foot">下一步：Diff 检视 / 分栏拖拽</div>
+    </article>
+    <article class="strip">
+      <div class="row"><span class="phase">归档进度</span><span class="id">STUDY / 03</span></div>
+      <div class="name">第五章《光学系统中的光阑》</div>
+      <div class="foot">已读 1–4 章 · 12/14 00:44</div>
+    </article>
+    <article class="strip">
+      <div class="row"><span class="phase">受阻</span><span class="id">BG-017 / 04</span></div>
+      <div class="name">补齐光学折射率数据库</div>
+      <div class="foot">需外部数据访问授权</div>
+    </article>
+    <article class="strip">
+      <div class="row"><span class="phase">提醒</span><span class="id">15h / 05</span></div>
+      <div class="name">组会材料提交</div>
+      <div class="foot">明天 10:00 · 已排程</div>
+    </article>
+  </section>
+
+  <section class="work">
+    <main class="mission">
+      <div class="mission-head"><span class="phase">MISSION 01 · WAITING FOR ACCEPTANCE</span><span>OWNER: 博士 / VOIDIA</span></div>
+      <h1>整理本周光学仿真<br>数据并出摘要</h1>
+      <p class="lede">三组 <b>paraxial.py</b> 扫描已汇总。证据齐了，只差你的最后一道判断。</p>
+
+      <div class="mission-body">
+        <div class="evidence">
+          <div class="evidence-label">EVIDENCE CHAIN <span>证据链 / 04 步</span></div>
+          <div class="chain">
+            <div class="node"><b>01 原始记录</b><span>A-107 · 3 组扫描<br>3f2a…9c1e</span></div>
+            <div class="node"><b>02 回归测试</b><span>pytest 6 passed<br>0.14s / 0 failed</span></div>
+            <div class="node"><b>03 产物</b><span>摘要 · 表格 · 汇报<br>版本已冻结</span></div>
+            <div class="node"><b>04 现在</b><span>VOIDIA 已完成<br>等待博士验收</span></div>
+          </div>
+          <div class="deliverables">
+            <span>摘要.docx</span><span>数据表.xlsx</span><span>汇报.pptx</span>
+            <em>python-docx 1.2.0 · openpyxl 3.1.5 · python-pptx 1.0.2</em>
+          </div>
+        </div>
+        <div class="signoff">
+          <svg class="dial" viewBox="0 0 160 160" aria-label="验收进度 4 / 5">
+            <circle cx="80" cy="80" r="64" fill="none" stroke="#0d1a1d" stroke-opacity=".12" stroke-width="8"/>
+            <circle cx="80" cy="80" r="64" fill="none" stroke="#0d6b64" stroke-width="8" stroke-dasharray="321.7" stroke-dashoffset="64.3" transform="rotate(-90 80 80)"/>
+            <g stroke="#0d1a1d" stroke-opacity=".35" stroke-width="1">
+              <path d="M80 7v8M80 145v8M7 80h8M145 80h8M28 28l6 6M126 126l6 6M132 28l-6 6M34 126l-6 6"/>
+            </g>
+            <circle cx="80" cy="80" r="5" fill="#f05a28"/>
+            <text x="80" y="84" text-anchor="middle" font-size="42" font-weight="700">04</text>
+            <text x="80" y="106" text-anchor="middle" font-size="10" font-weight="700" letter-spacing="1.5" fill="#6d8080">OF 05</text>
+          </svg>
+          <small>等待你 / 验收</small>
+          <button class="accept">验收并归档 <span>→</span></button>
+          <a href="#">先看证据</a>
+        </div>
+      </div>
+    </main>
+
+    <aside class="log">
+      <div class="log-head">PILOT LOG <span>最新回执 · VOIDIA</span></div>
+      <div class="log-msg">
+        <div class="who"><i></i>VOIDIA · 22:44:19</div>
+        <p>收到，博士。已完成 <strong>paraxial.py</strong> 零除保护与回归测试，支持表格、公式与代码高亮。</p>
+      </div>
+      <div class="log-block">
+        <div class="kv"><span>python-docx</span><b>1.2.0</b><em>就绪</em></div>
+        <div class="kv"><span>openpyxl</span><b>3.1.5</b><em>就绪</em></div>
+        <div class="kv"><span>python-pptx</span><b>1.0.2</b><em>就绪</em></div>
+      </div>
+      <div class="formula">n′/l′ − n/l = (n′ − n) / r<small>球面折射高斯公式 · 摘要 §3.2</small></div>
+      <div class="log-foot">
+        <div class="composer"><span>向 VOIDIA 说… / 命令</span><button aria-label="发送">→</button></div>
+        <div class="sub"><span>Enter 发送 · / 命令</span><b>普瑞赛斯频道 →</b></div>
+      </div>
+    </aside>
+  </section>
+</div>
+</body>
+</html>

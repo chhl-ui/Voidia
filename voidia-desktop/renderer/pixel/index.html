@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="theme-color" content="#eef0f0">
+<title>空想 · Voidia · 点阵工作台</title>
+<link rel="stylesheet" href="pixel.css">
+</head>
+<body data-view="voidia" data-link="connecting" data-phase="idle">
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand" id="brand" title="按住拖动窗口" aria-label="空想 Voidia 点阵工作台">
+      <canvas class="brand-mark" id="brand-mark" width="28" height="28" aria-hidden="true"></canvas>
+      <span class="brand-copy"><b>空想</b><small>VOIDIA / 点阵工作台</small></span>
+    </div>
+    <div class="window-drag" id="windowDrag" title="拖动窗口" aria-hidden="true"></div>
+    <nav class="tabs" id="tabs" aria-label="工作台模块"></nav>
+    <div class="top-right">
+      <button type="button" class="xray-open" id="xrayBtn" title="Context X-Ray 上下文透视" aria-controls="xrayDrawer" aria-expanded="false"><span class="icon-slot" id="xrayIcon" aria-hidden="true"></span><span>X-RAY</span></button>
+      <div class="persona-switch" role="radiogroup" aria-label="人格视图">
+        <button type="button" role="radio" data-view="voidia" aria-checked="true">VOIDIA</button>
+        <button type="button" role="radio" data-view="priestess" aria-checked="false">普瑞赛斯</button>
+      </div>
+      <span class="link-chip" id="linkChip"><i aria-hidden="true"></i><span id="linkText">连接中</span></span>
+      <span class="phase-chip" id="phaseChip">待命</span>
+      <time class="clock" id="clock" aria-label="当前时间">--:--</time>
+    </div>
+  </header>
+
+  <div class="shell">
+    <main class="stage" id="stage">
+      <header class="stage-head">
+        <div class="stage-title">
+          <span class="stage-index dm dm--index" id="panelIndex" aria-label="01"></span>
+          <div class="stage-name">
+            <h1 id="panelTitle">总览</h1>
+            <span class="stage-sub" id="panelSub">OVERVIEW</span>
+          </div>
+        </div>
+        <div class="stage-side">
+          <div class="stage-tools" id="stageTools"></div>
+          <div class="frame-loader" id="frameLoader" role="progressbar" aria-label="当前面板加载进度" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"></div>
+        </div>
+      </header>
+      <div class="banner hidden" id="banner" role="status"></div>
+      <section class="panel-scroll" id="panel" tabindex="-1" aria-live="polite"></section>
+    </main>
+
+    <div class="chat-divider" id="chatDivider" role="separator" aria-orientation="vertical" aria-label="调整对话栏宽度" tabindex="0" title="拖动调整对话栏宽度 · 双击复位"></div>
+
+    <aside class="comms" aria-label="伴随对话">
+      <header class="comms-head">
+        <div class="pixel-avatar" aria-hidden="true"><canvas id="avatarMark" width="28" height="28"></canvas></div>
+        <div class="comms-meta">
+          <b id="commName">VOIDIA</b>
+          <span id="commSession">SESSION —</span>
+        </div>
+        <div class="comms-actions">
+          <button type="button" class="icon-btn" id="chatWide" title="展开对话栏 (Ctrl+\)" aria-label="展开对话栏" aria-pressed="false"><span class="icon-slot" id="chatWideIcon" aria-hidden="true"></span></button>
+          <button type="button" class="icon-btn" id="newSession" title="开始新会话 /new" aria-label="开始新会话"><span class="icon-slot" id="newSessionIcon" aria-hidden="true"></span></button>
+          <button type="button" class="icon-btn abort-icon" id="abortBtn" title="中止当前回合" aria-label="中止当前回合" hidden><span class="icon-slot" id="abortIcon" aria-hidden="true"></span></button>
+        </div>
+      </header>
+      <div class="stream" id="stream" aria-live="polite"></div>
+      <footer class="composer-wrap">
+        <div class="palette hidden" id="palette" role="listbox" aria-label="斜杠命令"></div>
+        <div class="attachments hidden" id="attachments"></div>
+        <div class="composer">
+          <button type="button" class="icon-btn attach-btn" id="attachBtn" title="附加文件" aria-label="附加文件"><span class="icon-slot" id="attachIcon" aria-hidden="true"></span></button>
+          <textarea id="input" rows="1" placeholder="向 VOIDIA 下达指令…" autocomplete="off" spellcheck="false" aria-label="输入消息"></textarea>
+          <button type="button" class="send-btn" id="sendBtn" title="发送 (Enter)" aria-label="发送"><span class="icon-slot" id="sendIcon" aria-hidden="true"></span></button>
+        </div>
+        <div class="composer-meta"><span id="hint">Enter 发送 · Shift+Enter 换行 · / 命令</span><span id="charCount"></span></div>
+      </footer>
+    </aside>
+  </div>
+
+  <aside class="xray-drawer" id="xrayDrawer" hidden aria-label="Context X-Ray 上下文透视">
+    <header class="xray-head">
+      <div>
+        <b>CONTEXT X-RAY</b>
+        <small>上下文透视 · 只读元数据 · 不含正文</small>
+      </div>
+      <div class="xray-head-actions">
+        <button type="button" class="icon-btn" id="xrayRefresh" title="刷新 X-Ray" aria-label="刷新 X-Ray"><span class="icon-slot" id="xrayRefreshIcon" aria-hidden="true"></span></button>
+        <button type="button" class="icon-btn" id="xrayClose" title="关闭 X-Ray" aria-label="关闭 X-Ray"><span class="icon-slot" id="xrayCloseIcon" aria-hidden="true"></span></button>
+      </div>
+    </header>
+    <div class="xray-body" id="xrayBody"></div>
+  </aside>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+  <div id="approvalRoot"></div>
+</div>
+<script src="markdown.js"></script>
+<script src="motion.js"></script>
+<script src="projects.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

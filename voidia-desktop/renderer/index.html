@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>空想 · Voidia</title>
+<link id="theme-css" rel="stylesheet">
+<script src="theme.js"></script>
+</head>
+<body data-phase="idle" data-link="connecting" data-booting>
+  <!-- 环境层：由主题决定画什么（底图、网点、结构线、巨字） -->
+  <div class="scene" aria-hidden="true">
+    <div class="scene-far"></div>
+    <div class="scene-mid"></div>
+    <div class="scene-word">VOIDIA</div>
+  </div>
+
+  <!-- 开机 -->
+  <div id="boot" aria-live="polite">
+    <div class="boot-core">
+      <svg class="boot-sigil" viewBox="0 0 120 120" aria-hidden="true">
+        <path class="s1" d="M60 6 L114 60 L60 114 L6 60 Z" />
+        <path class="s2" d="M60 26 L94 60 L60 94 L26 60 Z" />
+        <path class="s3" d="M60 46 L74 60 L60 74 L46 60 Z" />
+      </svg>
+      <div class="boot-title">空想</div>
+      <div class="boot-sub">Voidia</div>
+      <ol id="boot-log" class="boot-log"></ol>
+      <div class="boot-bar"><i></i><span id="boot-pct">0%</span></div>
+      <button id="boot-start" class="boot-start" type="button"><b>开始唤醒</b><small>START</small></button>
+    </div>
+    <div class="shutter top"></div>
+    <div class="shutter bottom"></div>
+  </div>
+
+  <header class="titlebar">
+    <span class="sigil" aria-hidden="true"></span>
+    <span class="logo">VOIDIA</span>
+    <span class="crumb">罗德岛本舰 · 博士终端</span>
+    <span class="spacer"></span>
+    <span class="clock"><i class="rule-l"></i><time id="clock">----/--/-- --:--</time><i class="rule-r"></i></span>
+  </header>
+
+  <div class="body">
+    <div class="col">
+      <section class="profile">
+        <div class="ring" title="已完成回合"><b id="turns">0</b><small>TURN</small></div>
+        <div class="who">
+          <div class="name">Dr. 博士</div>
+          <div class="sub">
+            <span id="link" class="link connecting" title="所有者通道"><i></i><b>接入中</b></span>
+            <span id="mode" class="mode" title="沙箱档位">档位未知</span>
+            <span id="phase" class="phase idle"><i></i><b>待命</b></span>
+          </div>
+        </div>
+        <div class="res">
+          <div class="res-item" title="工具调用"><span class="res-ico t"></span><b id="tools">0</b><small>工具</small></div>
+          <div class="res-item" title="在线时长"><span class="res-ico u"></span><b id="uptime">00:00:00</b><small>在线</small></div>
+        </div>
+      </section>
+
+      <div class="stage">
+        <main id="log" tabindex="-1">
+          <div id="empty" class="empty">
+            <div class="empty-title">欢迎回来，博士</div>
+            <p>直接输入消息与 VOIDIA 对话。输入 <kbd>/</kbd> 打开命令列表，<kbd>Shift</kbd>+<kbd>Enter</kbd> 换行，<kbd>↑</kbd> 调出上一条。</p>
+          </div>
+        </main>
+        <button id="jump" class="jump hidden" type="button">有新消息</button>
+
+        <footer>
+          <ul id="palette" class="palette hidden" role="listbox"></ul>
+          <div class="composer">
+            <textarea id="input" rows="1" placeholder="向 VOIDIA 下达指令" autocomplete="off" spellcheck="false"></textarea>
+            <button id="send" class="btn send" title="Enter 发送"><b>发送</b><small>SEND</small></button>
+          </div>
+          <div class="composer-meta">
+            <span id="hint">Enter 发送　Shift+Enter 换行　/ 命令</span>
+            <span id="count"></span>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <aside class="menu">
+      <div class="tile sandbox">
+        <button class="tile-head cmd" data-cmd="/sandbox"><span class="ico"></span>沙箱档位<small>SANDBOX</small></button>
+        <div class="tile-row">
+          <button class="cmd" data-cmd="/sandbox view" data-mode="read-only"><small>VIEW</small><b>仅可查看</b></button>
+          <button class="cmd" data-cmd="/sandbox edit" data-mode="workspace-write"><small>EDIT</small><b>区内修改</b></button>
+          <button class="cmd danger" data-cmd="/sandbox full" data-mode="danger-full-access"><small>FULL</small><b>完全权限</b></button>
+        </div>
+      </div>
+      <div class="tile model">
+        <button class="tile-head cmd" data-cmd="/model"><span class="ico"></span>模型后端<small>MODEL</small></button>
+        <div class="tile-row">
+          <button class="cmd" data-cmd="/model deepseek"><small>1M</small><b>官方</b></button>
+          <button class="cmd" data-cmd="/model strata"><small>512K</small><b>Strata · Qwen4</b></button>
+        </div>
+        <button id="serve-restart" class="tile-restart" type="button"><b>重启服务</b><small>APPLY</small></button>
+      </div>
+      <div class="tile-grid">
+        <button class="tile mission" data-page="tasks">
+          <b>任务</b><small>MISSION</small>
+          <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8h20v6H14zM10 12h4v30h20V12h4v34H10z M17 28l5 5 10-11" /></svg>
+        </button>
+        <button class="tile" data-page="sessions">
+          <b>会话</b><small>ARCHIVE</small>
+          <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14h26v26H8z M14 8h26v26 M20 22h8 M20 28h8" /></svg>
+        </button>
+        <button class="tile" data-page="memory">
+          <b>记忆</b><small>MEMORY</small>
+          <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l17 10v20L24 44 7 34V14z M24 16l7 4v8l-7 4-7-4v-8z" /></svg>
+        </button>
+        <button class="tile" data-page="intents">
+          <b>意图</b><small>INTENT</small>
+          <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6a18 18 0 1 0 0.01 0z M24 16a8 8 0 1 0 0.01 0z M24 0v12 M24 36v12 M0 24h12 M36 24h12" /></svg>
+        </button>
+      </div>
+      <button class="tile cmd new" data-cmd="/new"><b>新会话</b><small>NEW SESSION</small></button>
+      <div class="voice"><span class="voice-tag">VOICE</span><p id="voice">博士，VOIDIA 随时待命。</p></div>
+    </aside>
+  </div>
+
+  <!-- 二级页面：由 pages.js 渲染；首页（终端）始终保留在下层，切页不丢对话状态 -->
+  <section id="page" class="page" aria-live="polite">
+    <header class="page-head">
+      <button id="page-back" class="page-back" type="button" title="返回首页（Esc）"><span aria-hidden="true"></span>返回</button>
+      <div class="page-title"><b id="page-title"></b><small id="page-sub"></small></div>
+      <span class="spacer"></span>
+      <div id="page-tools" class="page-tools"></div>
+    </header>
+    <div id="page-body" class="page-body"></div>
+    <div id="page-toast" class="page-toast hidden"><span class="voice-tag">VOIDIA</span><p></p></div>
+  </section>
+
+  <!-- 本地确认带：删除/取消等破坏性操作先在这里确认，再发 / 命令 -->
+  <div id="confirm" class="hidden" role="alertdialog" aria-labelledby="confirm-title">
+    <div class="card">
+      <div class="hazard" aria-hidden="true"></div>
+      <div class="card-head">
+        <span id="confirm-title" class="card-title"></span>
+        <span class="card-hint"><kbd>Enter</kbd> 确认　<kbd>Esc</kbd> 取消</span>
+      </div>
+      <div id="confirm-body" class="card-reason"></div>
+      <div class="card-actions">
+        <button id="confirm-no" class="btn no"><span class="x" aria-hidden="true"></span>取消</button>
+        <button id="confirm-yes" class="btn yes"><span class="v" aria-hidden="true"></span>确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 审批：全宽确认带 -->
+  <div id="approval" class="hidden" role="alertdialog" aria-labelledby="appr-title">
+    <div class="card">
+      <div class="hazard" aria-hidden="true"></div>
+      <div class="card-head">
+        <span id="appr-title" class="card-title">需要你批准一次操作</span>
+        <span class="card-hint"><kbd>Y</kbd> 允许　<kbd>N</kbd> 拒绝</span>
+      </div>
+      <div id="appr-tool" class="card-tool"></div>
+      <ul id="appr-caps"></ul>
+      <div id="appr-reason" class="card-reason"></div>
+      <div class="card-actions">
+        <button id="appr-no" class="btn no"><span class="x" aria-hidden="true"></span>拒绝</button>
+        <button id="appr-yes" class="btn yes"><span class="v" aria-hidden="true"></span>允许本次</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="workbench/markdown.js"></script>
+  <script src="renderer.js"></script>
+  <script src="pages.js"></script>
+</body>
+</html>

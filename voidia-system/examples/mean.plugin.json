@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "apiVersion": "1.0.0",
+    "id": "sample-mean",
+    "name": "样本均值",
+    "version": "1.0.0",
+    "description": "对一组有限数值计算算术平均值，返回样本量和均值。",
+    "entryPoint": "index.ts",
+    "toolName": "voidia_ext_sample_mean",
+    "capabilities": [
+      "compute"
+    ]
+  },
+  "indexTs": "export function createPluginTool() {\n  return {\n    name: 'voidia_ext_sample_mean',\n    description: '计算样本均值',\n    parameters: {\n      type: 'object',\n      properties: { values: { type: 'array', items: { type: 'number' }, minItems: 1 } },\n      required: ['values'],\n    },\n    execute({ values }: { values: number[] }) {\n      if (!Array.isArray(values) || !values.length || !values.every(Number.isFinite)) throw Error('请输入一组有限数值')\n      const mean = values.reduce((sum, n) => sum + n / values.length, 0)\n      if (!Number.isFinite(mean)) throw Error('超出数值范围')\n      return { count: values.length, mean }\n    },\n  }\n}",
+  "indexTestTs": "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\nimport { createPluginTool } from './index.ts'\nconst tool = createPluginTool()\ntest('均值', () => assert.deepEqual(tool.execute({ values: [1, 2, 3] }), { count: 3, mean: 2 }))\ntest('空输入', () => assert.throws(() => tool.execute({ values: [] })))"
+}

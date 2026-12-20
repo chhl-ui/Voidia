@@ -1,0 +1,20 @@
+[
+  {
+    "file": "page.png",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "animationWaitMs": 0,
+    "issues": [],
+    "lint": [
+      {
+        "rule": "boxedGroups",
+        "label": "用边框或静态阴影分组过多（请改用留白或微明度面块分层，避免单屏多块各自加框/投影或框里套框）",
+        "count": 1,
+        "examples": [
+          "div.frame「静态图 点击单张查看 · 实际尺寸」（首屏 3 块各自加框或静态阴影）"
+        ]
+      }
+    ]
+  }
+]

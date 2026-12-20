@@ -1,0 +1,43 @@
+{
+  "nativeViewport": "1440x900",
+  "candidates": [
+    {
+      "id": "baseline",
+      "name": "现状 · 玻璃盒总览",
+      "source": "../baseline/wb-02-overview.png",
+      "kind": "image",
+      "baseline": true,
+      "concept": "VOIDIA 瑞士主义 × 构成主义纸张工作台：左目录栏、中央 12 栏海报舞台、右侧伴随对话。",
+      "typography": "Helvetica Neue / Segoe UI Variable · 特粗无衬线 + JetBrains Mono",
+      "palette": ["#f2efe7", "#141311", "#d92b2b", "#e3a018"],
+      "traits": ["136px 目录柱", "右侧对话舱", "12 栏非对称卡片", "暖纸与信号红"]
+    },
+    {
+      "id": "a-mission-deck",
+      "name": "A · 任务甲板",
+      "source": "a-mission-deck.html",
+      "concept": "把今天要落地的判断组织成一张飞行任务甲板：一眼看到主任务、证据链和下一个可批准的动作。",
+      "typography": "Bahnschrift Condensed · 压缩特粗显示 + Cascadia Mono",
+      "palette": ["#dbe5df", "#0d1a1d", "#f05a28", "#0d6b64"],
+      "traits": ["九模块顶栏", "任务飞行条带", "验收表盘", "深色领航日志"]
+    },
+    {
+      "id": "b-evidence-dossier",
+      "name": "B · 证据卷宗",
+      "source": "b-evidence-dossier.html",
+      "concept": "把任务做成一份可验收的研究卷宗：结论、证据、交付件各有位置，验收是在卷宗上署名。",
+      "typography": "Georgia / SimSun · 衬线正文 + 等宽索引",
+      "palette": ["#f7f1e2", "#201d17", "#2145a8", "#dce3f4"],
+      "traits": ["目录 / 正文 / 页边批注", "证据链折页", "待验收印章", "签署验收"]
+    },
+    {
+      "id": "c-duet",
+      "name": "C · 双仪同席",
+      "source": "c-duet.html",
+      "concept": "VOIDIA 与普瑞赛斯同席：左侧任务与证据，右侧独立对话，中间是一条共享长期记忆的接缝。",
+      "typography": "Trebuchet MS · 人文无衬线 + Cascadia Mono",
+      "palette": ["#160f1d", "#24172f", "#f2ae3d", "#f4e7d2"],
+      "traits": ["双人格同屏", "共享记忆接缝", "深紫 + 米白", "圆润胶囊"]
+    }
+  ]
+}

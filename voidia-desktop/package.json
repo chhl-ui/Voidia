@@ -1,0 +1,42 @@
+{
+  "name": "voidia-desktop",
+  "version": "0.0.1",
+  "description": "空想 (Voidia) 桌面终端（Electron 壳，经 Windows 命名管道对接 voidia-system 所有者通道）",
+  "main": "out/main/index.js",
+  "scripts": {
+    "test": "node --test test/projects.test.cjs test/motion.test.cjs test/pixel-ui.test.cjs test/protocol-contract.test.cjs test/owner-v2-client.test.cjs test/markdown.test.cjs test/tool-deck.test.cjs test/persona-channels-ui.test.cjs test/workspace-fs.test.cjs test/desktop-shell.test.cjs test/workbench-senses-files.test.cjs test/evolution-ui.test.cjs test/mcp-and-attachments.test.cjs test/protocol-drift.test.cjs test/ipc-validate.test.mjs test/main-pure.test.mjs test/renderer-motion.test.mjs test/whiteboard.test.mjs test/chat-text.test.mjs test/canvas-engine.test.mjs test/overview.test.mjs test/suggestions.test.mjs",
+    "test:desktop": "npm run build && node scripts/check-workspace.cjs",
+    "prestart": "npm run build",
+    "start": "electron .",
+    "smoke": "node smoke.cjs",
+    "preview": "electron dev/mock-main.cjs",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "protocol:sync": "node scripts/extract-protocol-types.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "private": true,
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.2.3",
+    "electron-vite": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@silurus/ooxml": "0.91.2",
+    "@silurus/ooxml-legacy-office": "0.91.2",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

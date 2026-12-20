@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>VOIDIA · 工作台</title>
+<link rel="stylesheet" href="workbench.css">
+</head>
+<!--
+  玻璃盒工作台（ADR-14）：左侧状态面板 + 右侧伴随对话，确定性直操走 owner/mutate，
+  状态同步走 state/patch。普瑞赛斯态柔化为沉浸对话 + 顶部任务胶囊。
+  结构：#boot 开场 → .tb 标题栏 → .shell（.rail 导航 / .stage 面板 / .companion 对话）→ 浮层。
+-->
+<body data-view="voidia" data-link="connecting" data-phase="idle" data-booting>
+  <div class="ambient" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i><i class="grid"></i></div>
+
+  <!-- ============================================================ 开场 -->
+  <div id="boot" aria-live="polite">
+    <canvas id="boot-fx"></canvas>
+    <div class="boot-scan"></div>
+    <div class="boot-box">
+      <svg class="boot-frame" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="f-outer" x="1" y="1" width="398" height="258" rx="0" pathLength="1" />
+        <path class="f-tick" d="M1 40 V1 H48 M352 1 H399 V40 M399 220 V259 H352 M48 259 H1 V220" pathLength="1" />
+      </svg>
+      <svg class="boot-sigil" viewBox="0 0 120 120" aria-hidden="true">
+        <path class="s1" d="M60 6 L114 60 L60 114 L6 60 Z" pathLength="1" />
+        <path class="s2" d="M60 28 L92 60 L60 92 L28 60 Z" pathLength="1" />
+        <path class="s3" d="M60 48 L72 60 L60 72 L48 60 Z" pathLength="1" />
+        <path class="s4" d="M60 0 V22 M60 98 V120 M0 60 H22 M98 60 H120" pathLength="1" />
+      </svg>
+      <div class="boot-word" id="boot-word" data-final="VOIDIA">····</div>
+      <div class="boot-sub">PRIMITIVE RHODES ISLAND TERMINAL SERVICE · SWISS GRID</div>
+      <ol class="boot-log" id="boot-log"></ol>
+      <div class="boot-progress"><i id="boot-bar"></i><span id="boot-pct">00</span></div>
+      <div class="boot-skip">点击或按 <kbd>Esc</kbd> 跳过</div>
+    </div>
+  </div>
+
+  <!-- ============================================================ 标题栏 -->
+  <header class="tb">
+    <div class="brand">
+      <svg class="brand-sigil" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 L23 12 L12 23 L1 12 Z M12 6 L18 12 L12 18 L6 12 Z" /></svg>
+      <b>VOIDIA</b><span class="brand-sub">SWISS·GRID</span>
+    </div>
+    <div class="persona" role="radiogroup" aria-label="人格视图">
+      <i class="persona-thumb" aria-hidden="true"></i>
+      <button type="button" role="radio" data-persona="voidia" aria-checked="true"><b>VOIDIA</b><small>战术台</small></button>
+      <button type="button" role="radio" data-persona="priestess" aria-checked="false"><b>普瑞赛斯</b><small>沉浸</small></button>
+    </div>
+    <button type="button" class="capsule" id="capsule" title="任务胶囊：点击展开工作台">
+      <i class="cap-dot"></i><span id="capsule-text">暂无绑定任务</span><small id="capsule-meta"></small>
+    </button>
+    <span class="tb-spacer"></span>
+    <div class="tb-status">
+      <span class="chip link" id="link-chip" title="所有者通道"><i></i><b>接入中</b></span>
+      <span class="chip phase" id="phase-chip"><i></i><b>待命</b></span>
+      <button type="button" class="chip model-chip" id="model-chip" title="点击切换模型后端或思考强度"><b>DeepSeek 1M</b><small>HIGH</small></button>
+      <button type="button" class="chip mode" id="mode-chip" title="沙箱档位（点击打开运行控制）">档位 —</button>
+      <time class="clock" id="clock">--:--</time>
+    </div>
+  </header>
+
+  <!-- ============================================================ 主体 -->
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="工作台面板">
+      <div class="rail-items" id="rail-items"></div>
+      <button type="button" class="rail-toggle" id="rail-toggle" title="折叠 / 展开目录栏">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        <span>收起目录</span>
+      </button>
+    </nav>
+
+    <main class="stage" id="stage">
+      <header class="stage-head">
+        <div class="stage-title"><h1 id="panel-title">总览</h1><small id="panel-sub">OVERVIEW</small></div>
+        <span class="stage-spacer"></span>
+        <div class="stage-tools" id="panel-tools"></div>
+        <button type="button" class="ghost refresh" id="panel-refresh" title="刷新（F5）"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg></button>
+        <button type="button" class="ghost drawer-close" id="drawer-close" title="收起（Esc）"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+      </header>
+      <div class="panel" id="panel"></div>
+    </main>
+
+    <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="拖拽调节对话区宽度" title="拖拽调节对话区宽度 · 双击重置比例"><i></i></div>
+
+    <aside class="companion" id="companion">
+      <div class="drop-veil hidden" id="drop-veil" aria-hidden="true">
+        <div class="drop-veil-card">
+          <b>松手附加到本轮对话</b>
+          <small>外部文件自动归档至 .voidia-inbox，工作区内文件原路径引用</small>
+        </div>
+      </div>
+      <header class="comp-head">
+        <div class="comp-title">
+          <span class="avatar" aria-hidden="true"><i></i></span>
+          <div><b id="comp-name">VOIDIA</b><small id="comp-session">会话 —</small></div>
+        </div>
+        <span class="tb-spacer"></span>
+        <button type="button" class="ghost" id="btn-focus" title="聚焦对话 / 展开工作台（Ctrl+\）"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></svg></button>
+        <button type="button" class="ghost" id="btn-new" title="新会话（/new）"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+      </header>
+      <div class="stream" id="stream" tabindex="-1">
+        <div class="stream-empty" id="stream-empty">
+          <div class="se-mark" aria-hidden="true"></div>
+          <b id="greet">欢迎回来，博士</b>
+          <p>左侧面板直接操作状态（零 Token、即时落库），右侧与 VOIDIA 对话。<br>输入 <kbd>/</kbd> 打开命令，<kbd>Shift</kbd>+<kbd>Enter</kbd> 换行，面板里的「引用」会把对象钉进下一条消息。</p>
+        </div>
+      </div>
+      <button type="button" class="jump hidden" id="jump">有新消息 ↓</button>
+      <footer class="composer-wrap">
+        <ul class="palette hidden" id="palette" role="listbox"></ul>
+        <div class="composer-toolbar">
+          <div class="model-anchor">
+            <button type="button" class="tb-ctl" id="model-btn" title="切换模型后端与路由">
+              <i class="m-dot"></i>
+              <span id="model-btn-label">DeepSeek 官方</span>
+              <small id="model-btn-sub">deepseek-chat</small>
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="model-pop hidden" id="model-popover" role="dialog" aria-label="模型与后端选择">
+              <div class="mp-head"><b>模型后端与路由</b><small id="model-pop-ctx">1M 上下文</small></div>
+              <div class="mp-sec">
+                <small>后端预设（切换后需重启服务生效）</small>
+                <div class="mp-profiles" id="mp-profiles"></div>
+              </div>
+              <div class="mp-sec hidden" id="mp-hybrid-sec">
+                <small>云端 / 本地混合路由（免重启热切）</small>
+                <div class="mp-hybrid-modes" id="mp-hybrid-modes"></div>
+                <div class="mp-hybrid-status" id="mp-hybrid-status"></div>
+              </div>
+              <div class="mp-sec" id="mp-routes-sec">
+                <small>官方模型路由（下一轮热切生效）</small>
+                <div class="mp-routes" id="mp-routes"></div>
+              </div>
+              <div class="mp-foot" id="mp-foot">
+                <span class="mute" id="mp-restart-hint">当前预设已生效</span>
+                <button type="button" class="btn primary" id="mp-restart-btn">重启服务生效</button>
+              </div>
+            </div>
+          </div>
+          <div class="effort-bar" id="effort-bar" role="radiogroup" aria-label="思考强度">
+            <span class="effort-lbl">思考</span>
+            <button type="button" role="radio" data-effort="off" aria-checked="false" title="关闭思考（最快响应）">OFF</button>
+            <button type="button" role="radio" data-effort="low" aria-checked="false" title="轻量思考">LOW</button>
+            <button type="button" role="radio" data-effort="high" aria-checked="true" title="深度思考（默认平衡）">HIGH</button>
+            <button type="button" role="radio" data-effort="max" aria-checked="false" title="极限思考（最高推理深度）">MAX</button>
+          </div>
+        </div>
+        <div class="pins hidden" id="pins"></div>
+        <div class="attachments hidden" id="attachments"></div>
+        <div class="vision-hint hidden" id="vision-hint"></div>
+        <div class="composer">
+          <button type="button" class="attach-btn" id="btn-attach" title="附加文件或图片（也可直接拖入或 Ctrl+V 贴图）" aria-label="附加文件">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+          </button>
+          <textarea id="input" rows="1" placeholder="向 VOIDIA 下达指令…（可拖入文件或 Ctrl+V 贴图）" autocomplete="off" spellcheck="false"></textarea>
+          <button type="button" class="send" id="send" title="Enter 发送"><svg viewBox="0 0 24 24"><path d="M4 12h14M13 6l6 6-6 6" /></svg></button>
+        </div>
+        <div class="composer-meta"><span id="hint">Enter 发送 · Shift+Enter 换行 · 拖入文件 / Ctrl+V 贴图 · / 命令</span><span id="count"></span></div>
+      </footer>
+    </aside>
+  </div>
+
+  <!-- ============================================================ 浮层 -->
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="scrim hidden" id="scrim"></div>
+
+  <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <header><b id="modal-title"></b><small id="modal-sub"></small></header>
+      <div class="modal-body" id="modal-body"></div>
+      <footer><span class="modal-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 取消</span><span class="tb-spacer"></span>
+        <button type="button" class="btn" id="modal-no">取消</button>
+        <button type="button" class="btn primary" id="modal-yes">确认</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="approval hidden" id="approval" role="alertdialog" aria-labelledby="appr-title">
+    <div class="appr-card">
+      <div class="appr-stripe" aria-hidden="true"></div>
+      <header><span class="appr-icon" aria-hidden="true">!</span><div><b id="appr-title">需要您批准一次操作</b><small>模型请求越过授权边界 · <kbd>Y</kbd> 允许 · <kbd>N</kbd> 拒绝</small></div></header>
+      <div class="appr-tool" id="appr-tool"></div>
+      <ul class="appr-caps" id="appr-caps"></ul>
+      <div class="appr-reason" id="appr-reason"></div>
+      <footer>
+        <button type="button" class="btn danger-ghost" id="appr-no">拒绝</button>
+        <button type="button" class="btn primary" id="appr-yes">允许本次</button>
+      </footer>
+    </div>
+  </div>
+
+  <script src="markdown.js"></script>
+  <script src="tool-deck.js"></script>
+  <script src="core.js"></script>
+  <script src="boot.js"></script>
+  <script src="panels.js"></script>
+  <script src="app.js"></script>
+  <script src="motion.js"></script>
+</body>
+</html>
