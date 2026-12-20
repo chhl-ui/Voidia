@@ -166,7 +166,7 @@ export function Overview({data,active,error,current,sessionId,canCreate,phase,br
           <span><Icon name="bill" size={15}/>今日费用<Icon name="down" size={14}/></span>
           <b>{Number.isFinite(cost) ? '$'+cost.toFixed(cost && cost<.1 ? 4 : 2) : '—'}</b>
         </button>
-        <button onClick={()=>navigate('sentinel')} title={data.health?.__error?.message}><span><Icon name="sentinel" size={15}/>系统健康</span><b>{state && <i className={state==='healthy'?'online':''}/>}{healthLabels[state] || state || '—'}</b></button>
+        <button onClick={()=>navigate('health')} title={data.health?.__error?.message}><span><Icon name="sentinel" size={15}/>系统健康</span><b>{state && <i className={state==='healthy'?'online':''}/>}{healthLabels[state] || state || '—'}</b></button>
       </div>
       {usage && (data.cost?.activity ? <TokenHeatmap activity={data.cost.activity}/> :
         <p className="muted">{data.cost?.__error?.message || (data.cost ? '暂无用量记录。' : '正在读取用量…')}</p>)}

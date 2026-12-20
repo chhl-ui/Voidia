@@ -17,6 +17,7 @@ export type SentinelSubTab = 'health' | 'evolution' | 'devices'
 export function resolvePageRoute(raw: string): { page: Page; memoryTab?: MemorySubTab; sentinelTab?: SentinelSubTab } | null {
   if (raw === 'kb' || raw === 'intents') return { page:'memory', memoryTab:raw }
   if (raw === 'proactive') return { page: 'memory', memoryTab: 'proactive' }
+  if (raw === 'health') return { page: 'sentinel', sentinelTab: 'health' }
   if (raw === 'evolution') return { page: 'sentinel', sentinelTab: 'evolution' }
   if (raw === 'devices') return { page: 'sentinel', sentinelTab: 'devices' }
   if (Object.hasOwn(pages, raw)) return { page: raw as Page }
