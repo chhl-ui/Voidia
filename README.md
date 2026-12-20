@@ -1,93 +1,126 @@
-# 空想 (Voidia) 干净导出包
+# 空想 (Voidia)
 
-本目录是从本机仓库抽取并完成全量重命名（中文名 **空想** / 英文名 **Voidia**）的**干净、无个人数据**完整源码与运行骨架快照（核心引擎 + 桌面端 + 数据根占位 + 工作区占位）。
+本地优先的个人综合智能工作系统。核心引擎与桌面端分离，自有数据根与工作区，模型提供方可替换，不绑定特定云服务。
 
-- 源核心仓：`prts-system` @ `3680756`（`main`）
-- 源桌面仓：`prts-desktop` @ `56c2bd7`（`refactor/field-grid-react`）
-- 导出日期：2026-12-20
-- 重命名范围：全仓目录、文件名、环境变量（`VOIDIA_*`）、工具名（`voidia_*`）、配置名（`voidia.config.json`）、前端接口（`window.voidia`）与界面品牌均已改为 **空想 / Voidia**（仅 `package.json` 中指向原外部 GitHub 仓库的 URL 保留原字面量）。
+- **中文名**：空想
+- **英文名**：Voidia
+- **协议**：Apache License 2.0（见 `voidia-system/LICENSE`、`voidia-desktop/LICENSE`）
+- **状态说明**：本仓库是干净的代码与目录骨架，不包含任何个人记忆、历史会话、人格设定正文、API 密钥或已安装插件。
 
-## 目录结构
+---
+
+## 仓库结构
 
 ```text
 Voidia/
-├── README.md                 # 本说明
-├── voidia-system/              # 受保护核心与运行时源码（纯 TypeScript + node:sqlite）
-│   ├── src/                  # 账本、审计、权限守卫、沙箱、记忆/人格/情感/演进等核心模块
-│   ├── test/                 # 单元/集成测试套件
-│   ├── scripts/              # 验证与运维脚本
-│   ├── examples/             # 官方示例插件与组合包清单（mean / measure / zemax-readonly）
-│   ├── tools/zemax-control/  # 可选光学仿真控制源码（无镜头文件与本机运行时）
-│   ├── docs/persona/         # [已占位] 人格设定模板与入库说明
-│   ├── voidia.config.example.json
-│   └── voidia-chat.cmd         # 终端启动器（已改为相对路径默认值）
-├── voidia-desktop/             # Electron + React 桌面端源码（经命名管道对接所有者通道）
-│   ├── src/                  # React 工作台源码
-│   ├── renderer/             # 主题资产与旧版对照渲染层
-│   ├── test/                 # 桌面端测试
-│   └── voidia-desktop.cmd      # 桌面启动器（已改为相对路径默认值）
-├── voidia-data/                # [干净骨架] 运行时数据根占位（无真实 SQLite / 记忆 / 人格 / 密钥 / 会话）
-│   ├── README.md             # 数据根与全部 SQLite 存储说明
-│   ├── voidia.config.example.json
-│   ├── model-profile.example.json
-│   ├── persona/README.md     # 人格数据占位说明
-│   ├── memory/README.md      # 记忆、知识库与状态数据占位说明
-│   ├── plugins/README.md     # 内置/扩展/组合插件与 MCP 占位说明
-│   ├── plugin-packages/      # 组合插件快照目录占位
-│   ├── plugins-staging/      # 扩展插件待审目录占位
-│   ├── secrets/README.md     # API 密钥配置占位说明
-│   ├── native-sessions/      # 原生会话目录占位
-│   ├── computer-use/         # 可选 Windows 键鼠自动化占位
-│   ├── zemax-adapter/        # 可选光学适配数据占位
-│   └── logs/                 # 运行日志目录占位
-└── voidia-workspace/           # [干净骨架] 默认工作区占位（无个人项目文件）
-    └── README.md
+├── voidia-system/        # 核心与运行时（TypeScript + Node 24 原生类型剥离 + node:sqlite）
+├── voidia-desktop/       # 桌面端（Electron + React，经 Windows 命名管道连所有者通道）
+├── voidia-data/          # 运行时数据根骨架与配置模板（仅占位说明，不存真实数据）
+├── voidia-workspace/     # 默认工作区骨架（与数据根隔离，供任务读写）
+└── README.md
 ```
 
-## 已剔除与已占位的内容
+```mermaid
+flowchart LR
+  UI["voidia-desktop<br/>Electron + React"] <-->|"Windows 命名管道<br/>Owner Protocol v2"| CORE["voidia-system<br/>Native Engine v2"]
+  CLI["voidia-chat.cmd<br/>命令行入口"] --> CORE
+  CORE --> DATA[("voidia-data<br/>*.sqlite · 哈希链")]
+  CORE --> WS["voidia-workspace<br/>沙箱工作目录"]
+```
 
-| 类别 | 处理方式 |
+---
+
+## 核心组成
+
+### 1. 护栏层（`voidia-system/src/`）
+
+- **任务账本（K1）与审计链（K4）**：`ledger/`、`audit/`、`chain/`。事件表只追加且各自维护哈希链，状态投影与事件写入在同一事务内完成。
+- **同步权限守卫（K2a）**：`authority/`。`Authority.guard(call)` 同步直查 SQLite，覆盖 `fs.read` / `fs.write` / `fs.delete` / `net`。模型侧与所有者通道严格隔离，模型只能创建 `draft` 任务，不能自行批准或绑定会话。
+- **分级停止与进程外守护（K3）**：`stop/`、`supervisor/`。支持进程内停止控制器与 Windows Job Object 守护进程，控制管道每次启动换新 token。
+- **启动完整性（K5）与运行沙箱（U3）**：`integrity/`、`sandbox/`。启动时校验受保护链与回放状态，异常处理为拒绝读写启动（`read-only`）；沙箱支持 Windows `AppContainer` 与 `local` ACL。
+
+### 2. 认知与工作机制层（`voidia-system/src/`）
+
+- **长期记忆与检索**：`memory/`、`kb/`。写入、巩固、检索、纠错与遗忘；知识库支持页段引用并标记外部来源污点。
+- **双人格与情感状态**：`persona/`、`emotion/`、`proactive/`、`reminders/`。独立会话频道共享同一套记忆库；空库不内置默认人设，由使用者自行审定写入。
+- **技能与演进**：`skills/`、`evolve/`。技能库与元资产图支持隔离测试、人工审批、启停与回退；情景记录默认标记 `private`。
+- **长任务探索、接力与撤销**：`exploration/`、`execution/`。主会话限定深度为 1 的分支探索、检查点接力与工作区快照撤销；并支持专才编队与共享黑板协作。
+- **工具、插件与交付自检**：`artifacts/`、`spill/`、`cost/`、`archive/`。内置 11 组可选工具开关、纯计算扩展插件与 `voidia-package/1` 组合插件（CLI / MCP / Skill），详见 [`voidia-system/docs/guides/native-plugins.md`](voidia-system/docs/guides/native-plugins.md)。
+
+### 3. 桌面端（`voidia-desktop/`）
+
+- 基于 Electron 与 React 构建，渲染层只通过 preload 暴露的 `window.voidia` 通信，不直接引入核心模块。
+- 支持「工作区 / 并排 / 对话」三种布局、项目与会话管理、演进与插件管理、无限白板（`Ctrl+B`）、本地文件预览与编辑（`Ctrl+3`）、神经画布（`Ctrl+M`）与快捷检索（`Ctrl+K`）。
+- 详细说明见 [`voidia-desktop/README.md`](voidia-desktop/README.md)。
+
+---
+
+## 快速开始
+
+### 环境要求
+
+- **Node.js 24+**（依赖原生 TypeScript 类型剥离与内置 `node:sqlite`）
+- **Windows 10/11**（完整支持命名管道、Job Object 守护与 AppContainer 沙箱；其他平台仅适用于无桌面外壳的进程内运行）
+
+### 1. 安装依赖
+
+```cmd
+cd voidia-system
+npm ci
+
+cd ..\voidia-desktop
+npm ci
+```
+
+### 2. 配置模型与密钥
+
+密钥与配置模板均在 `voidia-data/` 下，详见 [`voidia-data/secrets/README.md`](voidia-data/secrets/README.md)：
+
+- **云端 DeepSeek**：在 `voidia-system/` 运行 `npm run secret:set`（写入 Windows 凭据管理器），或在 `voidia-data/secrets/deepseek.key` 填入纯文本 API Key。
+- **本地模型预设**：如需切换后端（如 `strata`），将 [`voidia-data/model-profile.example.json`](voidia-data/model-profile.example.json) 复制为 `voidia-data/model-profile.json`。
+- **运行时配置**：如需覆写默认参数或禁用内置工具组，将 [`voidia-data/voidia.config.example.json`](voidia-data/voidia.config.example.json) 复制为 `voidia-data/voidia.config.json`。
+
+### 3. 启动
+
+- **命令行模式**：双击或运行 [`voidia-system/voidia-chat.cmd`](voidia-system/voidia-chat.cmd)
+- **桌面端模式**：双击或运行 [`voidia-desktop/voidia-desktop.cmd`](voidia-desktop/voidia-desktop.cmd)（会自动探测并拉起后台服务，首次运行会执行 `npm run build`）
+
+两个启动器默认使用相对本仓库根目录的 `voidia-system/`、`voidia-data/`、`voidia-workspace/`，也可在启动前通过环境变量 `VOIDIA_SYSTEM_DIR`、`VOIDIA_DATA_ROOT`、`VOIDIA_WORKSPACE` 覆盖。
+
+---
+
+## 占位目录说明
+
+仓库不预置个人数据，首次启动会在 `voidia-data/` 下自动创建空的 SQLite 库。填入自有数据前请先查阅对应说明：
+
+| 目录 | 说明 |
 | --- | --- |
-| Git 历史与构建缓存 | 未包含 `.git/`、`node_modules/`、`out/`、`dist/`、`__pycache__/` |
-| 本地工作痕迹 | 未包含 `.rivet/`、`.agents/`、`.scratch/`、`.screenshots/`、`.shots/`、`.rhinelab-build/`、`docs/handoffs/`、`docs/TODO.md`、`*.log` |
-| 记忆、会话与业务库 | 未包含任何 `*.sqlite`、`native-sessions/`、`dsh-home/`、`core.sqlite`、`memory.sqlite`、`kb.sqlite`、`emotion.sqlite`、`episodes.sqlite`、`skills.sqlite` 等，改放占位说明 |
-| 人格设定正文 | 已剔除 `persona.sqlite`，并将 `voidia-system/docs/persona/priestess/{core,style}.txt` 与 `docs/archive/prompt-priestess-persona-2026-11-05.md` 替换为占位模板 |
-| 密钥与凭据 | 未包含 `secrets/*.key` 或任何真实令牌 |
-| 已装插件与外部运行时 | 未包含 `plugin-packages/`、`plugins-staging/`、`mcp-servers.json`、`computer-use/` 二进制、`zemax-adapter/` 镜头与运行时 |
-| 个人工作区 | 未包含任何个人项目文件 |
-| 本机默认路径 | `voidia-chat.cmd` / `voidia-desktop.cmd` 已改为相对本包根目录（`%~dp0..`）；`src/runtime/native/zemax-readonly.ts` 中的默认用户名回退已清空 |
+| [`voidia-data/README.md`](voidia-data/README.md) | 全部 SQLite 存储清单与哈希链校验规则 |
+| [`voidia-data/persona/README.md`](voidia-data/persona/README.md) | 人格库占位说明与 `PersonaStore.define()` 写入方法 |
+| [`voidia-data/memory/README.md`](voidia-data/memory/README.md) | 记忆、知识库、情感、情景与探索库说明 |
+| [`voidia-data/plugins/README.md`](voidia-data/plugins/README.md) | 内置工具开关、扩展插件、组合包与共享 MCP 配置 |
+| [`voidia-data/plugin-packages/README.md`](voidia-data/plugin-packages/README.md) | 已批准组合包快照目录（勿手改） |
+| [`voidia-data/plugins-staging/README.md`](voidia-data/plugins-staging/README.md) | 扩展插件待审暂存目录 |
+| [`voidia-data/secrets/README.md`](voidia-data/secrets/README.md) | API 密钥配置与安全说明 |
+| [`voidia-data/native-sessions/README.md`](voidia-data/native-sessions/README.md) | 原生会话落盘目录 |
+| [`voidia-data/computer-use/README.md`](voidia-data/computer-use/README.md) | 可选 Windows 键鼠自动化组件安装入口 |
+| [`voidia-data/zemax-adapter/README.md`](voidia-data/zemax-adapter/README.md) | 可选外部光学仿真适配说明 |
+| [`voidia-workspace/README.md`](voidia-workspace/README.md) | 默认工作区与沙箱边界 |
 
-## 保留的示例（非个人数据）
+人格文本占位模板位于 [`voidia-system/docs/persona/README.md`](voidia-system/docs/persona/README.md)。
 
-- `voidia-system/examples/mean.plugin.json`：纯计算扩展插件官方示例（被测试套件引用）
-- `voidia-system/examples/measure.package.json`：本地 Node CLI + MCP + Skill 组合包示例（被测试套件引用）
+仓库保留了 3 份非个人示例清单（被核心测试套件引用）与可选光学桥接源码：
+
+- `voidia-system/examples/mean.plugin.json`：纯计算扩展插件示例
+- `voidia-system/examples/measure.package.json`：本地 Node CLI + MCP + Skill 组合包示例
 - `voidia-system/examples/zemax-readonly.package.json`：只读工具依赖 Skill 清单示例
-- `voidia-system/tools/zemax-control/`：可选 Zemax ZOS-API 守护进程与薄 CLI 源码（不含授权环境与镜头文件，测试套件会引用）
+- `voidia-system/tools/zemax-control/`：可选 Zemax ZOS-API 守护进程与薄 CLI 源码（不含授权环境与镜头文件）
 
-## 首次使用步骤
+---
 
-环境要求：**Node.js 24+**（Windows 推荐，桌面端通过命名管道连接核心服务）。
+## 验证
 
-1. **安装依赖**
-   ```cmd
-   cd voidia-system
-   npm ci
-
-   cd ..\voidia-desktop
-   npm ci
-   ```
-2. **配置模型与密钥**（详见 `voidia-data/secrets/README.md`）
-   - 云端 DeepSeek：在 `voidia-system/` 运行 `npm run secret:set`，或在 `voidia-data/secrets/deepseek.key` 填入 API Key。
-   - 如需自定义配置：将 `voidia-data/voidia.config.example.json` 复制为 `voidia-data/voidia.config.json`；需要切换模型预设时将 `model-profile.example.json` 复制为 `model-profile.json`。
-3. **（可选）写入自定义人格**
-   - 详见 `voidia-data/persona/README.md` 与 `voidia-system/docs/persona/README.md`。不写入也可直接启动（空库返回空前缀，不编造默认人设）。
-4. **（可选）安装插件 / 组合包 / MCP**
-   - 详见 `voidia-data/plugins/README.md` 与 `voidia-system/docs/guides/native-plugins.md`。
-5. **启动**
-   - 仅命令行：双击 `voidia-system\voidia-chat.cmd`
-   - 完整桌面端：双击 `voidia-desktop\voidia-desktop.cmd`（会自动检查并拉起后台服务，首次会执行 `npm run build`）
-
-## 验证命令（可选）
+安装依赖后可在各自目录执行：
 
 ```cmd
 cd voidia-system
@@ -99,4 +132,20 @@ npm run typecheck
 npm test
 ```
 
-> 说明：如本机开启了嵌套 ConPTY 或缺少 AppContainer 环境，请仅运行单元/构建检查，或按 `voidia-system/README.md` 中的分层测试说明执行。
+> **验证边界声明**：本仓库已完成全量命名替换（`PRTS` → `Voidia`），并在无 `node_modules` 状态下核对过 JSON 解析、入口脚本 `node --check`（12/12）及 `DEFAULT_VOIDIA_CONFIG` 导入。`voidia-system` 与 `voidia-desktop` 的完整 `npm ci`、`typecheck` 与测试套件尚未在重命名后的本仓库内重跑；嵌套 ConPTY 或缺少 AppContainer 的环境请仅跑单元测试与构建检查。
+
+---
+
+## 延伸阅读
+
+- 核心说明：[`voidia-system/README.md`](voidia-system/README.md)
+- 桌面说明：[`voidia-desktop/README.md`](voidia-desktop/README.md)
+- 插件指南：[`voidia-system/docs/guides/native-plugins.md`](voidia-system/docs/guides/native-plugins.md)
+- 联网与检索：[`voidia-system/docs/guides/web-access.md`](voidia-system/docs/guides/web-access.md)
+- 沙箱与所有者通道：[`voidia-system/docs/guides/sandbox-and-owner-channel.md`](voidia-system/docs/guides/sandbox-and-owner-channel.md)
+- Native 引擎架构：[`voidia-system/docs/guides/native-engine-default-switch.md`](voidia-system/docs/guides/native-engine-default-switch.md)
+- 编队协作：[`voidia-system/docs/guides/agent-orchestration-collaboration-2026-12-19.md`](voidia-system/docs/guides/agent-orchestration-collaboration-2026-12-19.md)
+
+## 许可
+
+Apache License 2.0。`voidia-system/package.json` 的 `repository.url` 保留原上游仓库地址用于溯源。
