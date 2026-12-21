@@ -9,7 +9,15 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const SYSTEM_DIR = process.env.VOIDIA_SYSTEM_DIR || 'C:\\prts-system'
+function resolveSystemDir() {
+  const env = process.env.VOIDIA_SYSTEM_DIR || process.env.PRTS_SYSTEM_DIR
+  if (env) return env
+  const sibling = path.resolve(__dirname, '..', '..', 'voidia-system')
+  if (fs.existsSync(sibling)) return sibling
+  return fs.existsSync('C:\\voidia-system') ? 'C:\\voidia-system' : 'C:\\prts-system'
+}
+
+const SYSTEM_DIR = resolveSystemDir()
 const PROTO = path.join(SYSTEM_DIR, 'src', 'runtime', 'owner-protocol.ts')
 const ROOT = path.join(__dirname, '..')
 

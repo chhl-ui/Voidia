@@ -164,6 +164,7 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
           setData(d=>({...d,model:{...d.model,reasoningEffort:p.data.reasoningEffort}}))
         } else if (p.op === 'model.route' || p.op === 'model.connect') {
           pending.current.delete('model')
+          setLoading(!!pending.current.size)
           setData(d=>({...d, model:{...d.model, model:p.data.model, routing:p.data.routing}}))
         } else notify(p.receipt || '已更新')
         schedule()

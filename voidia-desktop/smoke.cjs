@@ -7,9 +7,19 @@
  */
 'use strict'
 
+const fs = require('node:fs')
+const path = require('node:path')
 const { connectOwnerV2 } = require('./owner-v2-client.cjs')
 
-const dataRoot = process.env.VOIDIA_DATA_ROOT || 'C:\\prts-data'
+function resolveDataRoot() {
+  const env = process.env.VOIDIA_DATA_ROOT || process.env.PRTS_DATA_ROOT
+  if (env) return env
+  const sibling = path.resolve(__dirname, '..', 'voidia-data')
+  if (fs.existsSync(sibling)) return sibling
+  return fs.existsSync('C:\\voidia-data') ? 'C:\\voidia-data' : 'C:\\prts-data'
+}
+
+const dataRoot = resolveDataRoot()
 const promptText = process.argv[2] || '用一句话回答：你在线吗'
 const TIMEOUT_MS = 120000
 

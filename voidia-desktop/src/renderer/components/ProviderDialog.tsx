@@ -66,12 +66,13 @@ export function ProviderDialog({ provider, sessionId, mutate, disabled, close }:
         </label>
         <label>接口地址
           <input name="baseUrl" type="url" required maxLength={512} placeholder="https://api.example.com/v1" spellCheck={false}/>
-          <small>使用 HTTPS，本机回环地址也可用 HTTP。</small>
+          <small>非回环地址（含局域网）须使用 HTTPS，本机回环地址可用 HTTP。</small>
         </label>
         <div className="provider-fields">
           <label>模型 ID<input name="model" required maxLength={160} placeholder="服务商提供的模型 ID" spellCheck={false}/></label>
           <label>上下文窗口<input name="contextWindow" type="number" required min={4096} max={10000000} defaultValue={32768}/></label>
         </div>
+        <small>实际生效上限受当前引擎上下文窗口配置约束（默认 1M）。</small>
       </>}
       <label>API Key
         <input name="apiKey" type="password" autoComplete="new-password" required={!!provider} maxLength={4096}

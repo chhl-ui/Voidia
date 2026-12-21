@@ -181,7 +181,7 @@ export function ComposerChoices({ sessionId, model, catalog, refreshProjects, di
             <button type="button" title={p.name+' · '+p.model+' · '+p.baseUrl} disabled={disabled}
               aria-pressed={active?.id===p.id} onClick={()=>select(p)}>
               <Icon name="model" size={17}/><span><b className="truncate">{p.model}</b>
-                <small className="truncate">{p.name} · {p.needsKey?'需输入密钥':new URL(p.baseUrl).host}</small></span>
+                <small className="truncate">{p.name} · {p.needsKey?'需输入密钥':(URL.parse(p.baseUrl)?.host ?? p.baseUrl)}</small></span>
               {active?.id===p.id && <Icon name="check" size={16}/>}
             </button>
             <button className="icon-btn" type="button" disabled={disabled} aria-label={'更新密钥 '+p.name} title="更新密钥并使用" onClick={()=>openDialog(p)}>

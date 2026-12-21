@@ -430,7 +430,8 @@ app.whenReady().then(() => {
       toRenderer('voidia:push', { type: 'owner/mutate.result', id, op, ok: false, error: { code: 'unavailable', message: '未接入服务端' } })
       return
     }
-    log(`⇒ owner/mutate ${op} ${JSON.stringify(args ?? {}).slice(0, 120)}`)
+    // Mutation arguments may include provider credentials. Log only the operation.
+    log(`⇒ owner/mutate ${op}`)
     channel.mutate(id, op, args && typeof args === 'object' ? args : undefined)
   })
   ipcMain.on('voidia:abort', () => {
