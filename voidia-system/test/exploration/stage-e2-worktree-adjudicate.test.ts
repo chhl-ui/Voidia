@@ -45,8 +45,8 @@ function initGitWorkspace(ws: string): void {
   mkdirSync(join(ws, 'src'), { recursive: true })
   writeFileSync(join(ws, 'src', 'app.mjs'), 'export const val = 1\n', 'utf8')
   git(ws, ['init'])
-  git(ws, ['config', 'user.email', 'test@voidia.local'])
-  git(ws, ['config', 'user.name', 'VOIDIA Test'])
+  git(ws, ['config', 'user.email', 'test@prts.local'])
+  git(ws, ['config', 'user.name', 'Voidia Test'])
   git(ws, ['add', '-A'])
   git(ws, ['commit', '-m', 'init'])
 }
@@ -374,15 +374,15 @@ test('E2-2 & E2-3: Clean-Room 多分支交叉盲验隔离屏障、矩阵排序�
 test('E2-4: Pool E 冻结集完整性、gitInit 夹具与 E05–E08 初始测试必败验证', () => {
   // 1) 三池 60 题无任何退化
   const arenaRep = verifyThreePoolArenaIntegrity({
-    pilotPath: 'C:/voidia-system/bench/task-e2e-pilot-frozen.json',
-    batch2Path: 'C:/voidia-system/bench/task-e2e-batch2-frozen.json',
-    batch3Path: 'C:/voidia-system/bench/task-e2e-batch3-frozen.json',
-    poolCSealedPath: 'C:/voidia-system/bench/sealed/task-e2e-pool-c-sealed.json',
+    pilotPath: 'C:/prts-system/bench/task-e2e-pilot-frozen.json',
+    batch2Path: 'C:/prts-system/bench/task-e2e-batch2-frozen.json',
+    batch3Path: 'C:/prts-system/bench/task-e2e-batch3-frozen.json',
+    poolCSealedPath: 'C:/prts-system/bench/sealed/task-e2e-pool-c-sealed.json',
   })
   assert.equal(arenaRep.ok, true, arenaRep.problems.join('; '))
 
   // 2) Pool E 哈希锁与 4+4+2 分布验证
-  const ds = loadFrozenDataset('C:/voidia-system/bench/exploration-ab-frozen.json')
+  const ds = loadFrozenDataset('C:/prts-system/bench/exploration-ab-frozen.json')
   assert.equal(ds.isDeclarative, true)
   assert.equal(ds.tasks.size, 10)
   const counts = new Map<string, number>()

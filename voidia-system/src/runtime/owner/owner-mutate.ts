@@ -54,6 +54,7 @@ import {
 
 import { classifyCaughtError, mutateError, optionalStr, requireBool, requireStr, resolveRevision } from './owner-mutate-args.ts'
 import type { OwnerMutateAgentRegistry, OwnerMutateDeps, OwnerMutatePatch } from './owner-mutate-types.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export type { OwnerMutateAgentRegistry, OwnerMutateDeps, OwnerMutatePatch } from './owner-mutate-types.ts'
 
@@ -308,7 +309,7 @@ export function createOwnerMutate(
           if (deps.priestessNotes === undefined) throw mutateError('unavailable', '普瑞赛斯留言库未配置')
           const active = deps.persona?.activePreset()
             ?? optionalStr(args, 'activePersona')
-            ?? 'voidia'
+            ?? 'prts'
           const noteId = optionalStr(args, 'noteId')
           const res = deps.priestessNotes.unlockForPersona(active, noteId)
           if (!res.unlocked) {
@@ -568,7 +569,7 @@ export function createOwnerMutate(
           const cur = agent?.model?.current?.()
           const provider = cur?.provider ?? 'deepseek-official'
           const model = cur?.model
-            ?? (activeProfile.model !== '' ? activeProfile.model : (process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash'))
+            ?? (activeProfile.model !== '' ? activeProfile.model : (readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash'))
           agent?.model?.select?.({ provider, model, reasoningEffort: effort })
           const routing = deps.routeController?.snapshot(sid)
           const payload = {
@@ -612,7 +613,7 @@ export function createOwnerMutate(
           let targetModel = modelArg
             ?? (nextProfile.model !== ''
               ? nextProfile.model
-              : (cur?.model ?? (process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash')))
+              : (cur?.model ?? (readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash')))
           const targetEffort = (effortArg ?? cur?.reasoningEffort ?? 'high') as EffortLevel
           // A custom provider is a per-session override. Explicitly choosing the active
           // built-in profile (e.g. /model deepseek) must leave that override rather than

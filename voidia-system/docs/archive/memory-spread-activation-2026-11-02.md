@@ -73,7 +73,7 @@ FTS 也替代不了：`trigram` 对 `AI` / `TV` 这类 2 字符实体恒为 0，
 ## 复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 单测
 node --disable-warning=ExperimentalWarning --test test/memory/spread.test.ts

@@ -221,7 +221,7 @@ export function createTaskTools(tools: ToolRegistry, deps: TaskToolDeps): TaskTo
   const sessionOf = (exec: unknown): string => {
     const id = (exec as ToolExec | undefined)?.agent?.session?.id
     if (typeof id !== 'string' || id === '') {
-      throw new Error('voidia: 账本工具必须在有会话的 agent 回合内调用')
+      throw new Error('prts: 账本工具必须在有会话的 agent 回合内调用')
     }
     return id
   }
@@ -239,13 +239,13 @@ export function createTaskTools(tools: ToolRegistry, deps: TaskToolDeps): TaskTo
       if (rawId !== '') {
         const id = rawId as TaskId
         if (bound === undefined || bound.id !== id) {
-          throw new Error(`voidia: 任务 ${id} 不属于本会话，拒绝操作`)
+          throw new Error(`prts: 任务 ${id} 不属于本会话，拒绝操作`)
         }
         return id
       }
     }
     if (bound === undefined) {
-      throw new Error('voidia: 本会话还没有进行中的任务；先用 voidia_task_create 提草案并等博士批准')
+      throw new Error('prts: 本会话还没有进行中的任务；先用 voidia_task_create 提草案并等博士批准')
     }
     return bound.id
   }
@@ -604,9 +604,9 @@ export function createTaskTools(tools: ToolRegistry, deps: TaskToolDeps): TaskTo
     { task: { type: 'object' } },
     (c, a) => {
       const required = String(a.code ?? '')
-      if (required.trim() === '') throw new Error('voidia: code 必须是非空字符串')
+      if (required.trim() === '') throw new Error('prts: code 必须是非空字符串')
       const why = String(a.message ?? '')
-      if (why.trim() === '') throw new Error('voidia: message 必须是非空字符串')
+      if (why.trim() === '') throw new Error('prts: message 必须是非空字符串')
       const missingEvidence = sanitizeOptionalStringList(a.missingEvidence)
       const verifiedFacts = sanitizeOptionalStringList(a.verifiedFacts)
       const snap = ledger.block(c.model, refOf(taskIdOf(c)), {
@@ -676,7 +676,7 @@ export function createTaskTools(tools: ToolRegistry, deps: TaskToolDeps): TaskTo
     { stepNo: { type: 'number' } },
     (c, a) => {
       const name = String(a.name ?? '')
-      if (name.trim() === '') throw new Error('voidia: name 必须是非空字符串')
+      if (name.trim() === '') throw new Error('prts: name 必须是非空字符串')
       const taskId = taskIdOf(c)
       // 与自动记账共用同一个分配器：两条路径各自推导必然撞号。
       const stepNo = deps.allocator.next(taskId)
@@ -709,10 +709,10 @@ export function createTaskTools(tools: ToolRegistry, deps: TaskToolDeps): TaskTo
     { task: { type: 'object' } },
     (c, a) => {
       const stepNo = Number(a.stepNo)
-      if (!Number.isInteger(stepNo) || stepNo <= 0) throw new Error('voidia: stepNo 必须是正整数')
+      if (!Number.isInteger(stepNo) || stepNo <= 0) throw new Error('prts: stepNo 必须是正整数')
       const status = String(a.status ?? '')
       if (status !== 'succeeded' && status !== 'failed') {
-        throw new Error("voidia: status 必须是 'succeeded' 或 'failed'")
+        throw new Error("prts: status 必须是 'succeeded' 或 'failed'")
       }
       const taskId = taskIdOf(c)
       ledger.endStep(c.model, taskId, stepNo, {
@@ -739,7 +739,7 @@ export function createTaskTools(tools: ToolRegistry, deps: TaskToolDeps): TaskTo
     { task: { type: 'object' } },
     (c, a) => {
       const stepNo = Number(a.stepNo)
-      if (!Number.isInteger(stepNo) || stepNo <= 0) throw new Error('voidia: stepNo 必须是正整数')
+      if (!Number.isInteger(stepNo) || stepNo <= 0) throw new Error('prts: stepNo 必须是正整数')
       const taskId = taskIdOf(c)
       ledger.retryUnknownStep(c.model, taskId, stepNo)
       return { message: `步骤 ${stepNo} 已重新开始（unknown → started）`, task: summarize(ledger.get(taskId)) }

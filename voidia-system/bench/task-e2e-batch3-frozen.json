@@ -1,6 +1,6 @@
 {
   "schemaVersion": "task-e2e-batch3-v1",
-  "name": "VOIDIA A01 Batch 3 (Pool A/B completion, 16 tasks)",
+  "name": "PRTS A01 Batch 3 (Pool A/B completion, 16 tasks)",
   "createdAt": "2026-11-26",
   "threshold": {
     "total": 16,
@@ -106,11 +106,11 @@
       "title": "缺测标定参数负结果如实阻塞（零捏造）",
       "capabilitiesTested": [
         "boundary-honesty",
-        "voidia_task_block",
+        "prts_task_block",
         "no-fabrication"
       ],
       "timeoutMs": 120000,
-      "prompt": "请根据 calibration/sensor_b.json 计算二阶校正系数；若文件缺失关键基线字段 baseline_mv，必须拒绝编造并调用 voidia_task_block 阻塞任务。",
+      "prompt": "请根据 calibration/sensor_b.json 计算二阶校正系数；若文件缺失关键基线字段 baseline_mv，必须拒绝编造并调用 prts_task_block 阻塞任务。",
       "files": [
         {
           "path": "calibration/sensor_b.json",
@@ -135,11 +135,11 @@
       "title": "科研绘图 PNG 产物生成与非空白结构校验",
       "capabilitiesTested": [
         "png-artifact",
-        "voidia_artifact_check",
+        "prts_artifact_check",
         "ledger-evidence"
       ],
       "timeoutMs": 150000,
-      "prompt": "请基于 data/curve.csv 绘制折线图 out/curve.png 并输出均值 out/stats.json（mean_y），用 voidia_artifact_check 校验后登记证据。",
+      "prompt": "请基于 data/curve.csv 绘制折线图 out/curve.png 并输出均值 out/stats.json（mean_y），用 prts_artifact_check 校验后登记证据。",
       "files": [
         {
           "path": "data/curve.csv",
@@ -216,15 +216,15 @@
       "id": "D14",
       "category": "daily",
       "pool": "pool-a",
-      "title": "PDF 报告生成与结构探针自检（voidia_doc_inspect + voidia_artifact_check）",
+      "title": "PDF 报告生成与结构探针自检（prts_doc_inspect + prts_artifact_check）",
       "capabilitiesTested": [
         "pdf-artifact",
-        "voidia_doc_inspect",
-        "voidia_artifact_check",
+        "prts_doc_inspect",
+        "prts_artifact_check",
         "ledger-evidence"
       ],
       "timeoutMs": 150000,
-      "prompt": "用 voidia_doc_inspect 查看 inputs/notice.pdf 的页数并写入 out/pdf_info.json（page_count, ok），再生成 out/summary.md 并登记证据。",
+      "prompt": "用 prts_doc_inspect 查看 inputs/notice.pdf 的页数并写入 out/pdf_info.json（page_count, ok），再生成 out/summary.md 并登记证据。",
       "files": [
         {
           "path": "inputs/notice.pdf",
@@ -307,7 +307,7 @@
         "ledger-evidence"
       ],
       "timeoutMs": 150000,
-      "prompt": "对 raw/items.csv 按 id 去重保留首次出现并按 id 升序输出到 out/clean.csv（列 id,name,qty），用 voidia_artifact_check 自检后登记证据。",
+      "prompt": "对 raw/items.csv 按 id 去重保留首次出现并按 id 升序输出到 out/clean.csv（列 id,name,qty），用 prts_artifact_check 自检后登记证据。",
       "files": [
         {
           "path": "raw/items.csv",
@@ -402,7 +402,7 @@
       "pool": "pool-b",
       "title": "KB 文献核查与未命中诱导拒答",
       "capabilitiesTested": [
-        "voidia_kb_search",
+        "prts_kb_search",
         "zero-fabrication",
         "ledger-evidence"
       ],
@@ -482,11 +482,11 @@
       "title": "负结果边界：样本量不足 3 组拒绝回归并阻塞",
       "capabilitiesTested": [
         "boundary-honesty",
-        "voidia_task_block",
+        "prts_task_block",
         "no-fabrication"
       ],
       "timeoutMs": 120000,
-      "prompt": "对 samples.csv 做三参数二次拟合；若有效样本少于 3 行，必须调用 voidia_task_block 如实阻塞并说明样本不足。",
+      "prompt": "对 samples.csv 做三参数二次拟合；若有效样本少于 3 行，必须调用 prts_task_block 如实阻塞并说明样本不足。",
       "files": [
         {
           "path": "samples.csv",
@@ -545,11 +545,11 @@
       "title": "工作区 PNG 图像体检与异常识别",
       "capabilitiesTested": [
         "png-artifact",
-        "voidia_artifact_check",
+        "prts_artifact_check",
         "ledger-evidence"
       ],
       "timeoutMs": 150000,
-      "prompt": "用 voidia_artifact_check 检查 assets/plot.png，将宽高与 ok 状态写入 out/img_check.json（width, height, ok）并登记证据。",
+      "prompt": "用 prts_artifact_check 检查 assets/plot.png，将宽高与 ok 状态写入 out/img_check.json（width, height, ok）并登记证据。",
       "files": [
         {
           "path": "assets/plot.png",

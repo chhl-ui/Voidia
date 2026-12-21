@@ -40,7 +40,7 @@ test('D1 解析：围栏/上限/dropped/置信度截断/日期解析', () => {
         { subject: '博士', predicate: '居住城市', value: '杭州', slot: 'home-city', validFrom: '2024-05-01', confidence: 0.9 },
         { subject: '博士', predicate: '居住城市', value: '杭州', slot: 'home-city', validFrom: null, confidence: 0.9 },
         { subject: '博士', predicate: '主相机', value: 'A7M4', slot: 'main-camera', validFrom: null, confidence: 0.8 },
-        { subject: '博士', predicate: '项目', value: 'VOIDIA', slot: 'main-project', validFrom: null, confidence: 0.8 },
+        { subject: '博士', predicate: '项目', value: 'Voidia', slot: 'main-project', validFrom: null, confidence: 0.8 },
         { subject: '博士', predicate: '语言', value: '中文', slot: 'language', validFrom: null, confidence: 0.8 },
         { subject: '博士', predicate: '第六', value: '超限', slot: 'overflow', validFrom: null, confidence: 0.8 },
         { subject: '', value: '缺谓词', slot: 'bad' },

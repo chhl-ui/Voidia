@@ -32,6 +32,7 @@ import {
   type WakeReason,
 } from '../cognition/wake-clock.ts'
 import type { DisposeRegistry } from './disposables.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 function envNum(name: string, fallback: number): number {
   const raw = Number(process.env[name] ?? '')
@@ -73,8 +74,8 @@ export function wireWakeClock(input: {
     disposables,
   } = input
 
-  const clockStaleMs = resolveClockStaleMs(process.env.VOIDIA_CLOCK_STALE_HOURS)
-  const clockModel = process.env.VOIDIA_CLOCK_MODEL ?? process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash'
+  const clockStaleMs = resolveClockStaleMs(readVoidiaEnv(process.env, 'VOIDIA_CLOCK_STALE_HOURS'))
+  const clockModel = readVoidiaEnv(process.env, 'VOIDIA_CLOCK_MODEL') ?? readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash'
   const clockTools = clockToolPolicy(process.env, clockRegisteredTools)
   const clockToolState = createClockToolState()
   const clockSetup = clockTools === undefined
@@ -88,9 +89,9 @@ export function wireWakeClock(input: {
     + '然后用一到两句话把这件事告诉博士，不要展开分析。'
 
   const clockDisabled = input.proactiveEnabled === false
-    || process.env.VOIDIA_CLOCK === 'off'
-    || (process.env.VOIDIA_CLOCK !== 'on' && process.env.NODE_TEST_CONTEXT !== undefined)
-  const clockSilentLimit = parseSilentLimit(process.env.VOIDIA_CLOCK_SILENT_LIMIT)
+    || readVoidiaEnv(process.env, 'VOIDIA_CLOCK') === 'off'
+    || (readVoidiaEnv(process.env, 'VOIDIA_CLOCK') !== 'on' && process.env.NODE_TEST_CONTEXT !== undefined)
+  const clockSilentLimit = parseSilentLimit(readVoidiaEnv(process.env, 'VOIDIA_CLOCK_SILENT_LIMIT'))
 
   const clock: WakeClock | undefined =
     (memory === undefined || clockDisabled) ? undefined : attachWakeClock({
@@ -191,8 +192,8 @@ export function wireWakeClock(input: {
         }),
       }),
       intervalMs: envNum('VOIDIA_CLOCK_INTERVAL_MS', 60_000),
-      minGapMs: parseMinGapMs(process.env.VOIDIA_CLOCK_MIN_GAP_MS),
-      dailyCap: parseDailyCap(process.env.VOIDIA_CLOCK_DAILY_CAP),
+      minGapMs: parseMinGapMs(readVoidiaEnv(process.env, 'VOIDIA_CLOCK_MIN_GAP_MS')),
+      dailyCap: parseDailyCap(readVoidiaEnv(process.env, 'VOIDIA_CLOCK_DAILY_CAP')),
       lastOwnerTurnAtMs: () => memory.lastOwnerTurnAtMs(),
       silentLimit: clockSilentLimit,
     })

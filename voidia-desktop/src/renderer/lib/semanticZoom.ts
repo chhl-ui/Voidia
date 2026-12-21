@@ -249,7 +249,7 @@ export function projectPriestessMarginNotes(
   showPriestessNotes: boolean,
 ): PriestessMarginNoteView[] {
   if (!showPriestessNotes || !proactiveData || proactiveData.__error) return []
-  const activePersona = String(proactiveData.activePersona ?? 'voidia').toLowerCase()
+  const activePersona = String(proactiveData.activePersona ?? 'prts').toLowerCase()
   const isUnlockedPersona = activePersona === 'priestess'
   const unlockedMap = new Map<string, string>()
   if (isUnlockedPersona && Array.isArray(proactiveData.unlockedNotes)) {

@@ -16,6 +16,7 @@ import {
   type ModelBackendStatus,
 } from '../providers/model-probe.ts'
 import { isLocalLoopbackBaseUrl } from '../providers/anthropic-sse-compat.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 function normalizeForPrefixCheck(targetPath: string): string {
   let resolved = resolve(targetPath)
@@ -27,7 +28,7 @@ function normalizeForPrefixCheck(targetPath: string): string {
 }
 
 /**
- * M0 guard: refuse writing to production data root (`C:\voidia-data` by default)
+ * M0 guard: refuse writing to production data root (`C:\prts-data` by default)
  * when running under `NODE_TEST_CONTEXT` or `VOIDIA_TEST_GUARD=1`, unless
  * `VOIDIA_ALLOW_PROD_DATA_IN_TEST=1` is explicitly set.
  */
@@ -36,16 +37,19 @@ export function assertSafeDataRoot(
   opts: { env?: NodeJS.ProcessEnv } = {},
 ): void {
   const env = opts.env ?? process.env
-  const inTestContext = env.NODE_TEST_CONTEXT !== undefined || env.VOIDIA_TEST_GUARD === '1'
-  if (!inTestContext || env.VOIDIA_ALLOW_PROD_DATA_IN_TEST === '1') return
-  const prodRoot = env.VOIDIA_PROD_DATA_ROOT?.trim() || 'C:\\voidia-data'
-  const normProd = normalizeForPrefixCheck(prodRoot)
+  const inTestContext = env.NODE_TEST_CONTEXT !== undefined || readVoidiaEnv(env, 'VOIDIA_TEST_GUARD') === '1'
+  if (!inTestContext || readVoidiaEnv(env, 'VOIDIA_ALLOW_PROD_DATA_IN_TEST') === '1') return
+  const explicitProd = readVoidiaEnv(env, 'VOIDIA_PROD_DATA_ROOT')?.trim()
+  const prodRoots = explicitProd ? [explicitProd] : ['C:\\voidia-data', 'C:\\prts-data']
   const normTarget = normalizeForPrefixCheck(dataRoot)
-  if (normTarget === normProd || normTarget.startsWith(`${normProd}${sep}`)) {
-    throw new Error(
-      `[voidia] 拒绝在测试上下文中写入生产数据目录：dataRoot="${dataRoot}" 命中受保护生产根 "${prodRoot}"。`
-      + '请改用 os.tmpdir() 独立临时目录，或显式设置 VOIDIA_ALLOW_PROD_DATA_IN_TEST=1。',
-    )
+  for (const prodRoot of prodRoots) {
+    const normProd = normalizeForPrefixCheck(prodRoot)
+    if (normTarget === normProd || normTarget.startsWith(`${normProd}${sep}`)) {
+      throw new Error(
+        `[voidia] 拒绝在测试上下文中写入生产数据目录：dataRoot="${dataRoot}" 命中受保护生产根 "${prodRoot}"。`
+        + '请改用 os.tmpdir() 独立临时目录，或显式设置 VOIDIA_ALLOW_PROD_DATA_IN_TEST=1。',
+      )
+    }
   }
 }
 
@@ -66,12 +70,12 @@ export interface NativePreflightResult {
 export async function runNativePreflight(o: NativePreflightOptions): Promise<NativePreflightResult> {
   assertSafeDataRoot(o.dataRoot)
   const backend: 'local' | 'appcontainer' =
-    process.env.VOIDIA_SANDBOX_BACKEND === 'appcontainer' ? 'appcontainer' : 'local'
+    readVoidiaEnv(process.env, 'VOIDIA_SANDBOX_BACKEND') === 'appcontainer' ? 'appcontainer' : 'local'
 
   let persona: PersonaStore | undefined
   try {
     mkdirSync(o.dataRoot, { recursive: true })
-    persona = PersonaStore.open(process.env.VOIDIA_PERSONA_DB ?? join(o.dataRoot, 'persona.sqlite'))
+    persona = PersonaStore.open(readVoidiaEnv(process.env, 'VOIDIA_PERSONA_DB') ?? join(o.dataRoot, 'persona.sqlite'))
     const chain = persona.verifyChain()
     if (!chain.ok) {
       console.error(`[voidia] persona chain broken at seq ${chain.brokenAtSeq} — 回落到默认系统前缀`)
@@ -88,18 +92,18 @@ export async function runNativePreflight(o: NativePreflightOptions): Promise<Nat
 
   const modelProbe = (): Promise<ModelBackendStatus> => probeModelBackend()
   const skipProbe =
-    process.env.VOIDIA_SKIP_MODEL_PROBE === '1'
+    readVoidiaEnv(process.env, 'VOIDIA_SKIP_MODEL_PROBE') === '1'
     || process.env.NODE_TEST_CONTEXT !== undefined
-    || (!isLocalLoopbackBaseUrl(process.env.DEEPSEEK_BASE_URL) && process.env.VOIDIA_LOCAL_BACKEND_STARTING !== '1')
+    || (!isLocalLoopbackBaseUrl(process.env.DEEPSEEK_BASE_URL) && readVoidiaEnv(process.env, 'VOIDIA_LOCAL_BACKEND_STARTING') !== '1')
   const startupProbe: ModelBackendStatus = skipProbe
     ? { ok: true, skipped: true, baseUrl: process.env.DEEPSEEK_BASE_URL ?? '', detail: 'skipped' }
     : await modelProbe()
 
   const probeWarning = startupProbeWarning(startupProbe)
-  if (process.env.VOIDIA_LOCAL_BACKEND_STARTING === '1' && !startupProbe.skipped && !startupProbe.ok) {
+  if (readVoidiaEnv(process.env, 'VOIDIA_LOCAL_BACKEND_STARTING') === '1' && !startupProbe.skipped && !startupProbe.ok) {
     console.error(
-      `[voidia] 本地模型后端加载中（${startupProbe.baseUrl ?? 'local'}，已由 VOIDIA 拉起）：`
-      + '就绪前发出的第一条消息会等它加载完成；VOIDIA 退出时模型随之停止。',
+      `[voidia] 本地模型后端加载中（${startupProbe.baseUrl ?? 'local'}，已由 Voidia 拉起）：`
+      + '就绪前发出的第一条消息会等它加载完成；Voidia 退出时模型随之停止。',
     )
   } else if (probeWarning !== null) {
     console.error(probeWarning)

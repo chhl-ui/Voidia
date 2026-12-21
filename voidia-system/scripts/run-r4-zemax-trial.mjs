@@ -39,13 +39,13 @@ import {
 import { argValue, commandResult, killTree, sleep } from './lib/run-support.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const DESKTOP = 'C:/voidia-desktop'
+const DESKTOP = 'C:/prts-desktop'
 const ELECTRON = join(DESKTOP, 'node_modules', 'electron', 'dist', 'electron.exe')
-const SECRET_FILE = 'C:/voidia-data/secrets/deepseek.key'
-const PROD_DATA = 'C:/voidia-data'
+const SECRET_FILE = 'C:/prts-data/secrets/deepseek.key'
+const PROD_DATA = 'C:/prts-data'
 const MANIFEST_PATH = join(ROOT, 'bench', 'zemax', 'trusted-install.json')
 const EXAMPLE_CONFIG = join(ROOT, 'bench', 'zemax', 'zemax-readonly.config.example.json')
-const DEFAULT_OUT_ROOT = 'C:/voidia-benchmark/b1-remediation-20261215/r4-runs'
+const DEFAULT_OUT_ROOT = 'C:/prts-benchmark/b1-remediation-20261215/r4-runs'
 const BUDGET = { maxAttempts: 32, electronTimeoutMs: 300_000 }
 const PREFLIGHT_MARKER = 'VOIDIA_R4_PREFLIGHT_OK'
 const CASE = argValue('case', 'positive')
@@ -55,7 +55,7 @@ const MODEL_AUDIT_OUT = argValue('model-audit-out', '')
 const LENSES = {
   'b1-2-singlet': {
     id: 'b1-2-singlet', descriptor: 'flat-convex',
-    path: 'C:/voidia-data/zemax-adapter/lens/2-Singlet.zmx',
+    path: 'C:/prts-data/zemax-adapter/lens/2-Singlet.zmx',
     baseline: join(ROOT, 'bench', 'zemax', 'b1-2-singlet.baseline.json'),
   },
   'r3-thick-biconvex': {
@@ -280,7 +280,7 @@ async function main() {
 
     copyFileSync(join(PROD_DATA, 'skills.sqlite'), join(dataRoot, 'skills.sqlite'))
     copyFileSync(join(PROD_DATA, 'model-profile.json'), join(dataRoot, 'model-profile.json'))
-    writeFileSync(join(dataRoot, 'voidia.config.json'), JSON.stringify({
+    writeFileSync(join(dataRoot, 'prts.config.json'), JSON.stringify({
       sandbox: { backend: 'appcontainer' }, engine: { maxAttempts: BUDGET.maxAttempts },
     }, null, 2) + '\n', 'utf8')
     let ownerConfigWritten = false

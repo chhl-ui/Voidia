@@ -2,7 +2,7 @@
 /**
  * R0 收口 · 把历史 B1 证据根目录锁定为仅 SYSTEM / Administrators / 当前用户可读。
  *
- * - 固定目标：C:/voidia-benchmark/b1-optical-20261215（不接受任意路径，避免误伤）。
+ * - 固定目标：C:/prts-benchmark/b1-optical-20261215（不接受任意路径，避免误伤）。
  * - 只改 ACL：根目录断继承，授予三个 SID (OI)(CI)F；子项原本全部是继承 ACE，自动跟随。
  * - 不写任何历史日志 / SQLite；结构化读回逐项校验后把报告写 --report=<file>。
  * - 已处于锁定状态时为只读幂等返回。

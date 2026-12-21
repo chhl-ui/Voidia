@@ -29,7 +29,7 @@ export interface WhiteboardSynapseProps {
   kb?: any
   proactive?: any
   continuity?: any
-  view?: 'voidia' | 'priestess'
+  view?: 'prts' | 'priestess'
   featureFlags?: { showPriestessNotes: boolean; enableMacroStarMap: boolean }
   onOpenArtifactMicro?: (payload: { relPath: string; nodeId: string; startLine?: number; endLine?: number }) => void
   onSelectClusterSession?: (sessionId: string) => void

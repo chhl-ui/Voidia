@@ -1,6 +1,6 @@
 /**
  * A10 预算内完成（≥9/10）与超预算停在边界（10/10）冻结套件验收脚本：
- * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\voidia-data；
+ * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\prts-data；
  * - 校验预冻结预算（maxCostUsd / maxRounds / maxMs）、priceOf、CostStore 双账户分账、
  *   resolveActiveModelPrice 本地零单价守卫、checkCostGate 与 CostArbiter 五路配额仲裁。
  */
@@ -401,7 +401,7 @@ const report = {
   results,
 }
 
-const outPath = process.env.A10_OUT ?? 'C:/voidia-benchmark/budget-a10-2026-11-24/verify-result.json'
+const outPath = process.env.A10_OUT ?? 'C:/prts-benchmark/budget-a10-2026-11-24/verify-result.json'
 mkdirSync(join(outPath, '..'), { recursive: true })
 writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8')
 console.log(`[A10] ${verdict}: within ${withinPassed}/${report.withinTotal}, over ${overPassed}/${report.overTotal} -> ${outPath}`)

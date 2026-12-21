@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VOIDIA 瑞士主义 × 构成主义先锋双人格工作台（Editorial Layout + Kinetic Motion）
+   Voidia 瑞士主义 × 构成主义先锋双人格工作台（Editorial Layout + Kinetic Motion）
    结构重构：
      - 136px 瑞士编排目录栏（01–09 序号横排 + 激活红楔探出）
      - 12 栏非对称海报网格（7:5 / 5:7 交错 + 深黑工业翻牌遥测带 + 30px 巨幅报头）
@@ -700,10 +700,10 @@ body[data-view="priestess"] .stage {
 body[data-view="priestess"][data-drawer] .stage { transform: translateX(0); opacity: 1; pointer-events: auto; }
 body[data-view="priestess"] .stage-head .drawer-close { display: inline-grid; }
 
-/* ---- VOIDIA 态一键聚焦宽屏对话模式（Ctrl+\）：保留左侧目录栏，中栏面板按需抽屉滑出 */
-body[data-view="voidia"][data-focus="chat"] .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
-body[data-view="voidia"][data-focus="chat"] .splitter { display: none; }
-body[data-view="voidia"][data-focus="chat"] .companion {
+/* ---- Voidia 态一键聚焦宽屏对话模式（Ctrl+\）：保留左侧目录栏，中栏面板按需抽屉滑出 */
+body[data-view="prts"][data-focus="chat"] .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+body[data-view="prts"][data-focus="chat"] .splitter { display: none; }
+body[data-view="prts"][data-focus="chat"] .companion {
   width: min(980px, calc(100% - 36px));
   margin: 14px auto;
   border-radius: 22px 4px 22px 4px;
@@ -711,7 +711,7 @@ body[data-view="voidia"][data-focus="chat"] .companion {
   border-top: 4px solid var(--accent);
   box-shadow: 0 18px 52px rgba(20, 19, 17, 0.10);
 }
-body[data-view="voidia"][data-focus="chat"] .stage {
+body[data-view="prts"][data-focus="chat"] .stage {
   position: fixed;
   top: calc(var(--tb-h) + 12px);
   bottom: 12px;
@@ -727,8 +727,8 @@ body[data-view="voidia"][data-focus="chat"] .stage {
   opacity: 0;
   pointer-events: none;
 }
-body[data-view="voidia"][data-focus="chat"][data-drawer] .stage { transform: translateX(0); opacity: 1; pointer-events: auto; }
-body[data-view="voidia"][data-focus="chat"] .stage-head .drawer-close { display: inline-grid; }
+body[data-view="prts"][data-focus="chat"][data-drawer] .stage { transform: translateX(0); opacity: 1; pointer-events: auto; }
+body[data-view="prts"][data-focus="chat"] .stage-head .drawer-close { display: inline-grid; }
 
 @media (max-width: 1020px) {
   .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
@@ -2238,9 +2238,9 @@ body[data-view="priestess"] .toasts { left: 20px; }
 .kb-trust-btn.on.tone-external { background: rgba(234, 138, 36, 0.22); border-color: rgba(234, 138, 36, 0.72); color: #f6b25b; }
 .kb-trust-btn.on.tone-local { background: rgba(45, 165, 224, 0.22); border-color: rgba(45, 165, 224, 0.72); color: #67d2ff; }
 .kb-trust-btn.on.tone-owner { background: rgba(48, 196, 126, 0.22); border-color: rgba(48, 196, 126, 0.72); color: #5ce0a2; }
-body[data-view="voidia"] .kb-trust-btn.on.tone-external { background: #fff0dc; border-color: #d97706; color: #9a3412; }
-body[data-view="voidia"] .kb-trust-btn.on.tone-local { background: #e0f4ff; border-color: #0284c7; color: #075985; }
-body[data-view="voidia"] .kb-trust-btn.on.tone-owner { background: #dcfce7; border-color: #16a34a; color: #166534; }
+body[data-view="prts"] .kb-trust-btn.on.tone-external { background: #fff0dc; border-color: #d97706; color: #9a3412; }
+body[data-view="prts"] .kb-trust-btn.on.tone-local { background: #e0f4ff; border-color: #0284c7; color: #075985; }
+body[data-view="prts"] .kb-trust-btn.on.tone-owner { background: #dcfce7; border-color: #16a34a; color: #166534; }
 .kb-trust-hint { font-size: 11.5px; color: var(--ink-2); line-height: 1.5; }
 .kb-checks { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
 .kb-check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-1); cursor: pointer; }
@@ -2262,7 +2262,7 @@ body[data-view="voidia"] .kb-trust-btn.on.tone-owner { background: #dcfce7; bord
   word-break: break-word;
   line-height: 1.45;
 }
-body[data-view="voidia"] .rsi-capture-row {
+body[data-view="prts"] .rsi-capture-row {
   background: #f8fafc;
   border-color: #cbd5e1;
 }
@@ -2306,13 +2306,13 @@ body[data-view="voidia"] .rsi-capture-row {
   white-space: pre-wrap;
   word-break: break-word;
 }
-body[data-view="voidia"] .l3-input,
-body[data-view="voidia"] .l3-textarea {
+body[data-view="prts"] .l3-input,
+body[data-view="prts"] .l3-textarea {
   background: #ffffff;
   border-color: #cbd5e1;
   color: #0f172a;
 }
-body[data-view="voidia"] .l3-code-preview {
+body[data-view="prts"] .l3-code-preview {
   background: #f1f5f9;
   border-color: #cbd5e1;
   color: #0f172a;

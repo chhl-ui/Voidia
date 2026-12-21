@@ -1,6 +1,6 @@
 /**
  * Shared process/CLI plumbing for the standalone trial runners.
- * Behaviour helpers only: no VOIDIA authority or evidence policy lives here.
+ * Behaviour helpers only: no Voidia authority or evidence policy lives here.
  */
 import { spawnSync } from 'node:child_process'
 

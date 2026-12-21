@@ -10,7 +10,7 @@
 `exportArchive` 搬了 `memory.sqlite`（记忆）、`core.sqlite`（任务历史）和 DSH profile 的
 `cordis.patch.yml`（人设文本快照），**唯独没有 `persona.sqlite`**。而运行时的人格前缀取的
 是 `PersonaStore.renderPrefix()`（`src/runtime/start.ts` 用它覆盖 DSH 的 personaPrefix），
-不是 profile 文件。也就是说：一旦博士用 `voidia persona` 定义过预设，导出→全新安装会丢人格，
+不是 profile 文件。也就是说：一旦博士用 `prts persona` 定义过预设，导出→全新安装会丢人格，
 而归档自己的核对完全看不出来——它只核对它搬了的东西。
 
 当前真实数据根里 `persona.sqlite` 三张表都是 0 行，所以这个洞还没被踩到。
@@ -22,10 +22,10 @@
 文件落地复用 `manifest.sha256` 的既有复制循环，不需要额外路径。
 
 测试 `test/cli/archive-persona.test.ts` 钉住：定义并激活一个人格预设 → 导出 → 导入全新
-dataRoot → `activePreset()` 与 `get('voidia').core` 一致。改前实测红
+dataRoot → `activePreset()` 与 `get('prts').core` 一致。改前实测红
 （`全新安装目录里必须有 persona.sqlite`）。
 
-## 真实数据实测（`C:/voidia-data`，1.4 MB）
+## 真实数据实测（`C:/prts-data`，1.4 MB）
 
 | 项 | 结果 |
 |---|---|

@@ -4,7 +4,7 @@
  * - E3-2: PolicyBundle.exploration 7 字段 L0 不可变边界裁剪 + ExplorationRunner 消费 localMaxConcurrent 与 autoPruneOnLoop
  * - E3-3: evaluateDualPoolParetoGate（Pool A/B 防误触发 <= +10% + Pool E 增益）+ runDualPoolPolicyEvolutionCycle (Gen 0 -> canary -> Gen 1 active)
  * - E3-4: diagnoseExplorationDeep 与 `voidia evolve diagnose --deep`（反事实 L1/L2 提案 + 红线 #7 私有对话零泄露 + CostArbiter 预算熔断）
- * - E3-5: `c:\voidia-desktop` 探索协作面板与协议词表静态/语法校验
+ * - E3-5: `c:\prts-desktop` 探索协作面板与协议词表静态/语法校验
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -498,11 +498,11 @@ test('E3-4: diagnoseExplorationDeep 与 `voidia evolve diagnose --deep`（隐私
     epStore.close()
   }
 
-  // CLI 集成：voidia evolve diagnose --deep --propose --json
+  // CLI 集成：prts evolve diagnose --deep --propose --json
   const cli = spawnSync(
     process.execPath,
     ['--disable-warning=ExperimentalWarning', 'src/cli/voidia.ts', 'evolve', 'diagnose', '--data-root', dataRoot, '--deep', '--propose', '--json'],
-    { cwd: 'C:/voidia-system', encoding: 'utf8', timeout: 20_000 },
+    { cwd: 'C:/prts-system', encoding: 'utf8', timeout: 20_000 },
   )
   assert.equal(cli.status, 0, cli.stderr)
   const parsed = JSON.parse(cli.stdout) as { deep: boolean; report: { deepRunCount: number; skippedPrivateRuns: number }; proposedAssetIds: string[] }
@@ -515,7 +515,7 @@ test('E3-4: diagnoseExplorationDeep 与 `voidia evolve diagnose --deep`（隐私
 })
 
 test('E3-5: c:\\voidia-desktop 玻璃盒探索协作面板语法与协议同构校验', () => {
-  const desktopRoot = 'C:/voidia-desktop'
+  const desktopRoot = 'C:/prts-desktop'
   assert.equal(existsSync(join(desktopRoot, 'renderer/workbench/panels.js')), true)
 
   const jsFiles = [
@@ -637,7 +637,7 @@ test('E3-6: loadBaselineFromReport 支持 Pool E A/B 报告且 `voidia evolve ru
       '--domains', 'pilot-research,pool-e-research',
       '--json',
     ],
-    { cwd: 'C:/voidia-system', encoding: 'utf8', timeout: 20_000 },
+    { cwd: 'C:/prts-system', encoding: 'utf8', timeout: 20_000 },
   )
   assert.equal(propCli.status, 0, propCli.stderr)
   const proposed = JSON.parse(propCli.stdout) as { assetId: string }
@@ -657,7 +657,7 @@ test('E3-6: loadBaselineFromReport 支持 Pool E A/B 报告且 `voidia evolve ru
       '--frozen-holdout', 'bench/sealed/task-e2e-pool-c-sealed.json',
       '--backend', 'scripted',
     ],
-    { cwd: 'C:/voidia-system', encoding: 'utf8', timeout: 20_000 },
+    { cwd: 'C:/prts-system', encoding: 'utf8', timeout: 20_000 },
   )
   assert.equal(sealedCli.status, 2)
   assert.match(sealedCli.stderr, /sealed Pool C/)
@@ -679,9 +679,9 @@ test('E3-6: loadBaselineFromReport 支持 Pool E A/B 报告且 `voidia evolve ru
     sourceRefs: asset.sourceRefs,
   }
   const candSig = createHash('sha1').update(JSON.stringify(candProposal)).digest('hex').slice(0, 12)
-  const pilotDs = loadFrozenDataset('C:/voidia-system/bench/task-e2e-pilot-frozen.json')
-  const exploreDs = loadFrozenDataset('C:/voidia-system/bench/exploration-ab-frozen.json')
-  const holdDs = loadFrozenDataset('C:/voidia-system/bench/task-e2e-batch2-frozen.json')
+  const pilotDs = loadFrozenDataset('C:/prts-system/bench/task-e2e-pilot-frozen.json')
+  const exploreDs = loadFrozenDataset('C:/prts-system/bench/exploration-ab-frozen.json')
+  const holdDs = loadFrozenDataset('C:/prts-system/bench/task-e2e-batch2-frozen.json')
 
   const putCache = (sha: string, taskId: string, res: Record<string, unknown>) => {
     const key = createHash('sha1')
@@ -716,7 +716,7 @@ test('E3-6: loadBaselineFromReport 支持 Pool E A/B 报告且 `voidia evolve ru
       '--out', receiptPath,
       '--json',
     ],
-    { cwd: 'C:/voidia-system', encoding: 'utf8', timeout: 20_000 },
+    { cwd: 'C:/prts-system', encoding: 'utf8', timeout: 20_000 },
   )
   assert.equal(runCli.status, 0, `${runCli.stderr}\n${runCli.stdout}`)
   const out = JSON.parse(runCli.stdout) as { status: string; phase: string; dualGate: { passed: boolean }; holdoutPassRate: number }

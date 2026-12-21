@@ -20,7 +20,7 @@
  */
 
 /** runner 自身失败时写在 stderr 的前缀。 */
-export const RUNNER_FAILURE_PREFIX = 'voidia runner:'
+export const RUNNER_FAILURE_PREFIX = 'prts runner:'
 
 /** runner 的 sysexits：64 用法错误、70 内部错误。 */
 export const RUNNER_EXIT_USAGE = 64

@@ -24,7 +24,7 @@ import type {
   TimelineEventRow,
 } from './types.ts'
 
-const DEFAULT_SCOPE = 'voidia'
+const DEFAULT_SCOPE = 'prts'
 const MAX_ENTITIES_PER_TURN = 6
 const MAX_FTS_ENTITIES = 3
 const GENERIC_SUBJECTS = new Set(['我', '博士', '用户', 'user', 'assistant', 'system', 'i'])

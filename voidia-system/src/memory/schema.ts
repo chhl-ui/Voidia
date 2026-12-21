@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS mem_bodies (
 
 CREATE TABLE IF NOT EXISTS mem_turns (
   turn_id        TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   session_id     TEXT NOT NULL,
   turn_index     INTEGER NOT NULL,
   external_id    TEXT,
@@ -53,7 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_turns_origin  ON mem_turns(origin, deleted_at_ms)
 
 CREATE TABLE IF NOT EXISTS mem_facts (
   fact_id            TEXT PRIMARY KEY,
-  scope              TEXT NOT NULL DEFAULT 'voidia',
+  scope              TEXT NOT NULL DEFAULT 'prts',
   subject            TEXT NOT NULL,
   predicate          TEXT NOT NULL,
   identity_key       TEXT,
@@ -97,7 +97,7 @@ CREATE INDEX IF NOT EXISTS idx_facts_scope ON mem_facts(scope, deleted_at_ms, re
 
 CREATE TABLE IF NOT EXISTS mem_summaries (
   summary_id     TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   origin         TEXT NOT NULL DEFAULT 'live',
   subject_kind   TEXT NOT NULL,
   subject_id     TEXT NOT NULL,
@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS mem_summaries (
 
 CREATE TABLE IF NOT EXISTS mem_topics (
   topic          TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   entry_count    INTEGER NOT NULL,
   last_seen_ms   INTEGER,
   source_kind    TEXT NOT NULL
@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS mem_topics (
 
 CREATE TABLE IF NOT EXISTS mem_deletions (
   deletion_id     TEXT PRIMARY KEY,
-  scope           TEXT NOT NULL DEFAULT 'voidia',
+  scope           TEXT NOT NULL DEFAULT 'prts',
   target_json     TEXT NOT NULL,
   derivatives_json TEXT NOT NULL,
   state           TEXT NOT NULL,
@@ -142,7 +142,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts_facts USING fts5(body, tokenize='trig
 -- 补发时才能如实告知「原定 X，现在补发」。
 CREATE TABLE IF NOT EXISTS mem_intents (
   intent_id       TEXT PRIMARY KEY,
-  scope           TEXT NOT NULL DEFAULT 'voidia',
+  scope           TEXT NOT NULL DEFAULT 'prts',
   condition_raw   TEXT NOT NULL,
   action          TEXT NOT NULL,
   fire_at_ms      INTEGER NOT NULL,
@@ -162,7 +162,7 @@ CREATE INDEX IF NOT EXISTS idx_mem_intents_due ON mem_intents(status, fire_at_ms
 
 CREATE TABLE IF NOT EXISTS mem_sessions (
   session_id     TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   origin         TEXT NOT NULL,
   body           TEXT NOT NULL,
   turn_count     INTEGER NOT NULL DEFAULT 0,
@@ -174,7 +174,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts_sessions USING fts5(body, tokenize='t
 
 CREATE TABLE IF NOT EXISTS mem_profiles (
   profile_id         TEXT PRIMARY KEY,
-  scope              TEXT NOT NULL DEFAULT 'voidia',
+  scope              TEXT NOT NULL DEFAULT 'prts',
   -- 与 mem_facts / mem_turns 一致：基准数据不得进生产检索（设计稿 §6.4）。
   -- 旧库靠 ensureProfileOriginColumn 迁移，新库直接有这个列。
   origin             TEXT NOT NULL DEFAULT 'live',
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS mem_consolidation (
 
 CREATE TABLE IF NOT EXISTS mem_entities (
   entity_key     TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   name           TEXT NOT NULL,
   kind           TEXT NOT NULL,
   mention_count  INTEGER NOT NULL DEFAULT 0,
@@ -277,7 +277,7 @@ CREATE INDEX IF NOT EXISTS idx_mentions_turn ON mem_mentions(turn_id);
 
 CREATE TABLE IF NOT EXISTS mem_policy_rules (
   rule_id            TEXT PRIMARY KEY,
-  scope              TEXT NOT NULL DEFAULT 'voidia',
+  scope              TEXT NOT NULL DEFAULT 'prts',
   origin             TEXT NOT NULL DEFAULT 'live' CHECK (origin IN ('live','benchmark')),
   domain             TEXT NOT NULL,
   rule_text          TEXT NOT NULL,
@@ -299,7 +299,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts_policy_rules USING fts5(body, tokeniz
 
 CREATE TABLE IF NOT EXISTS mem_timeline_events (
   event_id        TEXT PRIMARY KEY,
-  scope           TEXT NOT NULL DEFAULT 'voidia',
+  scope           TEXT NOT NULL DEFAULT 'prts',
   origin          TEXT NOT NULL DEFAULT 'live' CHECK (origin IN ('live','benchmark')),
   entity_key      TEXT NOT NULL,
   event_summary   TEXT NOT NULL,
@@ -319,7 +319,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts_timeline USING fts5(body, tokenize='t
 
 CREATE TABLE IF NOT EXISTS mem_world_states (
   state_id           TEXT PRIMARY KEY,
-  scope              TEXT NOT NULL DEFAULT 'voidia',
+  scope              TEXT NOT NULL DEFAULT 'prts',
   origin             TEXT NOT NULL DEFAULT 'live' CHECK (origin IN ('live','benchmark')),
   subject            TEXT NOT NULL,
   slot_key           TEXT NOT NULL,
@@ -344,7 +344,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts_world_states USING fts5(body, tokeniz
 -- ---- M2 热层观察账本（Observational Memory）：链外派生投影 + FTS5 trigram ----
 CREATE TABLE IF NOT EXISTS mem_observations (
   obs_id            TEXT PRIMARY KEY,
-  scope             TEXT NOT NULL DEFAULT 'voidia',
+  scope             TEXT NOT NULL DEFAULT 'prts',
   origin            TEXT NOT NULL DEFAULT 'live' CHECK (origin IN ('live','benchmark')),
   persona_scope     TEXT NOT NULL DEFAULT 'shared' CHECK (length(trim(persona_scope)) > 0),
   tier              TEXT NOT NULL DEFAULT 'active' CHECK (tier IN ('active','reflected','archived')),
@@ -652,7 +652,7 @@ function ensureFtsIndexed(db: DatabaseSync): void {
 /**
  * M2-3 通用人格域平滑迁移：
  * SQLite 不支持 `ALTER TABLE DROP CONSTRAINT`，旧库 `mem_observations.persona_scope` 带有
- * 硬编码 `CHECK (persona_scope IN ('shared','voidia','priestess'))`。
+ * 硬编码 `CHECK (persona_scope IN ('shared','prts','priestess'))`。
  * 本迁移幂等检查表 DDL，若命中旧硬编码约束，则在单事务内原子重建表并严格保留 `rowid`
  * （确保与 `mem_fts_observations(rowid)` 100% 原位对齐）与全部历史行。
  */
@@ -661,14 +661,14 @@ function ensureGenericPersonaScopeCheck(db: DatabaseSync): void {
     `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'mem_observations'`,
   ).get() as { sql?: string } | undefined
   const sql = meta?.sql ?? ''
-  if (!/IN\s*\(\s*'shared'\s*,\s*'voidia'\s*,\s*'priestess'\s*\)/i.test(sql)) return
+  if (!/IN\s*\(\s*'shared'\s*,\s*'prts'\s*,\s*'priestess'\s*\)/i.test(sql)) return
 
   db.exec('BEGIN IMMEDIATE')
   try {
     db.exec(`
       CREATE TABLE mem_observations_m2_new (
         obs_id            TEXT PRIMARY KEY,
-        scope             TEXT NOT NULL DEFAULT 'voidia',
+        scope             TEXT NOT NULL DEFAULT 'prts',
         origin            TEXT NOT NULL DEFAULT 'live' CHECK (origin IN ('live','benchmark')),
         persona_scope     TEXT NOT NULL DEFAULT 'shared' CHECK (length(trim(persona_scope)) > 0),
         tier              TEXT NOT NULL DEFAULT 'active' CHECK (tier IN ('active','reflected','archived')),

@@ -132,7 +132,7 @@ function createMockServer(options = {}) {
         }
         case 'domain.query': {
           if (msg.what === 'persona') {
-            ok({ what: 'persona', data: { active: 'voidia', presets: ['voidia', 'priestess'], channels: { voidia: 's-main' }, currentSessionId: 's-main' } })
+            ok({ what: 'persona', data: { active: 'prts', presets: ['prts', 'priestess'], channels: { prts: 's-main' }, currentSessionId: 's-main' } })
           } else if (msg.what === 'tasks') {
             ok({ what: 'tasks', data: { currentSessionId: 's-main', boundTaskId: 't1', tasks: [{ id: 't1', phase: 'active', revision: 1, title: '归档核对', sessionId: 's-main' }] } })
           } else if (msg.what === 'skills') {

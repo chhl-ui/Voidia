@@ -1,5 +1,5 @@
 ---
-name: VOIDIA FIELD GRID
+name: Voidia FIELD GRID
 description: 冷灰白点阵工作台——黑体中文、点阵数字与图标、唯一橙色强调色、全部按帧跳变
 colors:
   bg: "#eef0f0"
@@ -77,7 +77,7 @@ components:
     rounded: "{rounded.none}"
 ---
 
-# Design System — VOIDIA FIELD GRID（点阵工作台）
+# Design System — Voidia FIELD GRID（点阵工作台）
 
 ## Overview
 
@@ -123,7 +123,7 @@ components:
 ## Layout
 
 - **窗口**：默认 1440×900、最小 960×600；顶部 64px overlay 与标题栏系统按钮区域保留右侧 150px 内边距。整页不滚动，只有 `.panel-scroll` 与 `.stream` 滚动。
-- **顶栏 64px**：品牌徽标 + `VOIDIA` / `FIELD GRID / 点阵工作台` → 十个模块 tab（3×5 点阵序号 + 中文名）→ `X-RAY`、VOIDIA / 普瑞赛斯切换、链路、阶段、时钟。当前 tab：浅墨底 + 3px 橙色底线，序号转橙。
+- **顶栏 64px**：品牌徽标 + `Voidia` / `FIELD GRID / 点阵工作台` → 十个模块 tab（3×5 点阵序号 + 中文名）→ `X-RAY`、Voidia / 普瑞赛斯切换、链路、阶段、时钟。当前 tab：浅墨底 + 3px 橙色底线，序号转橙。
 - **主壳层**：`.shell` 为 `minmax(0,1fr) 10px var(--comms-w)`；默认 `--comms-w: clamp(400px, 32vw, 500px)`（1440 宽下实测 461px），可拖分隔线或键盘 ←/→ 改宽，双击/Home/Enter 复位；`Ctrl+\` 或对话头部展开按钮切 `.chat-max`。宽度存 `voidia.grid.commsWidth`。
 - **舞台头 88px**：左侧点阵面板序号（橙色）+ 中文标题 + 英文副题；右侧是面板工具与常驻 20 格帧加载条。`.stage` 是 `inline-size` 容器，`820px` / `650px` 两档容器查询折叠总览列、任务与文件双列。
 - **总览**：焦点任务卡（左侧标题/目标/NEXT/直操，右侧 `LAST COMPLETED STEP` 橙色点阵数字与 5 格点位）→ 四个统计块（数字点阵 / 路由 / 沙箱 / 今日费用点阵）→ `TOKEN ACTIVITY` 点阵柱图 + `CONTINUITY` → `TASK QUEUE` + `RUNTIME` → `RECEIPTS`。柱图取 `cost.activity.days` 最近 16 个活跃日，10 行圆点，空列保留未点亮底点。

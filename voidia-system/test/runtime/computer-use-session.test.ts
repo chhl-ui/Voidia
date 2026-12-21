@@ -92,7 +92,7 @@ test('CU6 single-use observations, screenshot attachment and bounded pointer coo
   const point = { ...target, x: 0, y: 0 }
   await assert.rejects(run('click', point), /screenshot/)
   const shot = await run('screenshot', target)
-  assert.match(shot, /\[voidia:image id=att-12345678901234567890/)
+  assert.match(shot, /\[prts:image id=att-12345678901234567890/)
   assert.doesNotMatch(shot, /iVBOR/)
   await assert.rejects(run('click', { ...point, x: 1 }), /bounds/)
   await run('click', point)

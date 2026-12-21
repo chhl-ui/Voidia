@@ -64,13 +64,13 @@ test('M2 模型调用失败不推进游标（下次重跑同一批）', async ()
   try {
     seed(m, 5)
     const db = openDb(m)
-    const before = readConsolidationCursor(db, 'voidia:profile')
+    const before = readConsolidationCursor(db, 'prts:profile')
 
     const r = await consolidateProfiles(db, { generator: failingGen(), maxTurns: 100 })
     assert.equal(r.stopped, 'failed', '应报 failed')
     assert.equal(r.profiles, 0)
     assert.equal(r.failed, 5)
-    assert.equal(readConsolidationCursor(db, 'voidia:profile'), before, '失败的批次不能让游标前进')
+    assert.equal(readConsolidationCursor(db, 'prts:profile'), before, '失败的批次不能让游标前进')
 
     // 换好的生成器重跑，同一批 turn 应被重新处理
     const r2 = await consolidateProfiles(db, { generator: fakeGen(2), maxTurns: 100 })
@@ -88,9 +88,9 @@ test('M3 模型游标与规则巩固的游标互相独立', async () => {
     seed(m, 6)
     const db = openDb(m)
 
-    // 规则巩固先把 'voidia' 游标推到末尾
+    // 规则巩固先把 'prts' 游标推到末尾
     runConsolidation(db, { maxTurns: 100 })
-    const ruleCursor = readConsolidationCursor(db, 'voidia')
+    const ruleCursor = readConsolidationCursor(db, 'prts')
     assert.ok(ruleCursor > 0)
 
     // 模型巩固用自己的 scope，不该被规则游标挡住
@@ -98,7 +98,7 @@ test('M3 模型游标与规则巩固的游标互相独立', async () => {
     assert.equal(r.turns, 6, `模型游标应独立，实际处理 ${r.turns} 条`)
     // 注意不能断言两个游标的**值**不等——它们恰好都会停在最后一行的 rowid 上，
     // 那不代表独立。独立性由「规则已经跑到末尾、模型仍能处理 6 条」证明。
-    assert.ok(readConsolidationCursor(db, 'voidia:profile') > 0, '模型游标应存在')
+    assert.ok(readConsolidationCursor(db, 'prts:profile') > 0, '模型游标应存在')
   } finally {
     t.cleanup(m)
   }

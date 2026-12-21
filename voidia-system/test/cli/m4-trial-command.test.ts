@@ -25,9 +25,9 @@ test('B3-CLI1 trial m4 空根只读；start 幂等；miss 记录样本；m4 报�
     const empty = capture(() => trialCommand(['m4', '--data-root', root, '--scorecard', scorecard, '--json']))
     assert.equal(empty.value, 0)
     assert.equal(existsSync(root), false, 'm4 报表不得创建数据根')
-    const emptyReport = JSON.parse(empty.out.join('\n')) as { trial: { started: boolean }; toolFrequency: { voidiaTools: unknown[] } }
+    const emptyReport = JSON.parse(empty.out.join('\n')) as { trial: { started: boolean }; toolFrequency: { prtsTools: unknown[] } }
     assert.equal(emptyReport.trial.started, false)
-    assert.equal(emptyReport.toolFrequency.voidiaTools.length, 45)
+    assert.equal(emptyReport.toolFrequency.prtsTools.length, 45)
 
     const started = capture(() => trialCommand(['start', '--data-root', root, '--trial-id', 'cli-b3', '--note', 'CLI测试', '--json']))
     assert.equal(started.value, 0)

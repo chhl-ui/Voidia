@@ -350,7 +350,7 @@ export class PersonaStore {
    * 渲染给 DSH 用的前缀：核心 + 换行 + 风格。
    *
    * 空库返回空串——**不编一段默认人设**。人格内容按架构需求 §10 第 7 条需博士审定，
-   * 这里凭空补一句「你是 VOIDIA」等于绕过审定把内容塞进系统提示。
+   * 这里凭空补一句「你是 Voidia」等于绕过审定把内容塞进系统提示。
    */
   renderPrefix(presetName?: string): string {
     const target = presetName === undefined ? this.activePreset() : normalizePreset(presetName)

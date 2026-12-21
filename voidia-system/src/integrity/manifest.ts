@@ -10,7 +10,7 @@ export interface ProtectedSpec {
 }
 
 export interface Manifest {
-  format: 'voidia-protected/1'
+  format: 'voidia-protected/1' | 'prts-protected/1'
   entries: { id: string; package: string; version: string; treeSha256: string }[]
   trees: { name: string; path: string; treeSha256: string }[]
 }

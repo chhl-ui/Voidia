@@ -66,7 +66,7 @@ describe('observations & reflector (M2 热层观察账本、L4 级联与后台�
       const t0 = store.recordTurn({ actor: 'owner', sessionId: 's-r', turnIndex: 0, speaker: 'user', text: 'A' })
       const p0Id = store.recordObservation({
         entityKey: '红线',
-        summary: 'P0 核心约束：生产测试严禁写 C:\\voidia-data',
+        summary: 'P0 核心约束：生产测试严禁写 C:\\prts-data',
         priority: 'P0',
         eventDateMs: Date.parse('2026-11-01T00:00:00Z'),
         sourceTurnIds: [t0],

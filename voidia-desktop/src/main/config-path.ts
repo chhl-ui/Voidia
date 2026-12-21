@@ -1,9 +1,8 @@
 /**
- * 强类型配置（voidia.config.json）路径选择（§5.3）。
+ * 强类型配置（voidia.config.json，兼容旧 prts.config.json）路径选择（§5.3）。
  *
- * 强类型配置是可选 JSON：优先用调用方给出的存在文件，其次 <dataRoot>\voidia.config.json。
- * 旧的 C:\voidia-system\config\voidia.yml 已退役（PIXEL-13）；这里永远不会回落到它——
- * 若继续把 voidia.yml 交给 supervisor，chat:serve 会在启动早期因找不到配置退出，UI 永远接不上。
+ * 强类型配置是可选 JSON：优先用调用方给出的存在文件（VOIDIA_CONFIG* 优先，回退 PRTS_CONFIG*），
+ * 其次 <dataRoot>\voidia.config.json，再回退 <dataRoot>\prts.config.json。
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -11,6 +10,8 @@ import * as path from 'node:path'
 export interface ConfigPickEnv {
   VOIDIA_CONFIG?: string
   VOIDIA_CONFIG_PATH?: string
+  PRTS_CONFIG?: string
+  PRTS_CONFIG_PATH?: string
 }
 
 /** 按优先级挑第一个「非空且存在」的配置路径；都不存在返回 ''。 */
@@ -19,7 +20,14 @@ export function pickConfigPath(
   dataRoot: string,
   exists: (p: string) => boolean = fs.existsSync,
 ): string {
-  return [env.VOIDIA_CONFIG, env.VOIDIA_CONFIG_PATH, path.join(dataRoot, 'voidia.config.json')]
+  return [
+    env.VOIDIA_CONFIG,
+    env.VOIDIA_CONFIG_PATH,
+    env.PRTS_CONFIG,
+    env.PRTS_CONFIG_PATH,
+    path.join(dataRoot, 'voidia.config.json'),
+    path.join(dataRoot, 'prts.config.json'),
+  ]
     .map((p) => (typeof p === 'string' ? p.trim() : ''))
     .find((p) => p !== '' && exists(p)) || ''
 }

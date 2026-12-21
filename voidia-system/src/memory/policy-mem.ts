@@ -27,7 +27,7 @@ import type {
   SourceTrust,
 } from './types.ts'
 
-const DEFAULT_SCOPE = 'voidia'
+const DEFAULT_SCOPE = 'prts'
 const PREFERENCE_KEYWORD_RE =
   /偏好|喜欢|不喜欢|讨厌|习惯|要求|规范|风格|原则|规则|约束|禁忌|避免|prefer|like|dislike|habit|style|workflow|always|never|avoid|rule|policy/i
 

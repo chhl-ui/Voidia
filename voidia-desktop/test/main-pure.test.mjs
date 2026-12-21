@@ -107,7 +107,7 @@ test('EP2 isAlive：当前进程为真，pid ≤ 0 与非法值一律当死', ()
 
 test('EP3 requestSupervisorStop 经命名管道发 S2 stop 并等 stopped 回执，超时/缺失返回 false', async t => {
   const mkPipe = (tag) => process.platform === 'win32'
-    ? '\\\\.\\pipe\\voidia-' + tag + '-' + randomUUID()
+    ? '\\\\.\\pipe\\prts-' + tag + '-' + randomUUID()
     : path.join(TMP, tag + '-' + randomUUID() + '.sock')
   const pipe = mkPipe('stop')
   let received = ''
@@ -138,9 +138,10 @@ test('EP3 requestSupervisorStop 经命名管道发 S2 stop 并等 stopped 回执
   assert.equal(await endpoint.requestSupervisorStop(mkPipe('missing'), 300), false)
 })
 
-test('CP1 配置路径选择：VOIDIA_CONFIG > VOIDIA_CONFIG_PATH > <dataRoot>/voidia.config.json，不回落退役 voidia.yml', () => {
+test('CP1 配置路径选择：VOIDIA_CONFIG > VOIDIA_CONFIG_PATH > PRTS_CONFIG > PRTS_CONFIG_PATH > voidia.config.json > prts.config.json，不回落退役 prts.yml', () => {
   const { pickConfigPath } = configPath
-  const defaultPath = path.join('C:/data', 'voidia.config.json')
+  const primaryPath = path.join('C:/data', 'voidia.config.json')
+  const legacyPath = path.join('C:/data', 'prts.config.json')
 
   const seen = []
   assert.equal(pickConfigPath({ VOIDIA_CONFIG: ' C:/a.json ', VOIDIA_CONFIG_PATH: 'C:/b.json' }, 'C:/data', (p) => { seen.push(p); return true }), 'C:/a.json')
@@ -150,15 +151,19 @@ test('CP1 配置路径选择：VOIDIA_CONFIG > VOIDIA_CONFIG_PATH > <dataRoot>/v
   assert.equal(pickConfigPath({ VOIDIA_CONFIG: '   ', VOIDIA_CONFIG_PATH: 'C:/b.json' }, 'C:/data', (p) => { seen2.push(p); return p === 'C:/b.json' }), 'C:/b.json')
   assert.deepEqual(seen2, ['C:/b.json'])
 
+  const seenLegacy = []
+  assert.equal(pickConfigPath({ PRTS_CONFIG: 'C:/old.json' }, 'C:/data', (p) => { seenLegacy.push(p); return p === 'C:/old.json' }), 'C:/old.json')
+  assert.deepEqual(seenLegacy, ['C:/old.json'])
+
   const all = []
-  pickConfigPath({ VOIDIA_CONFIG: 'C:/missing.json' }, 'C:/data', (p) => { all.push(p); return p === defaultPath })
-  assert.deepEqual(all, ['C:/missing.json', defaultPath])
+  pickConfigPath({ VOIDIA_CONFIG: 'C:/missing.json' }, 'C:/data', (p) => { all.push(p); return p === legacyPath })
+  assert.deepEqual(all, ['C:/missing.json', primaryPath, legacyPath])
 
   const third = []
   assert.equal(pickConfigPath({}, 'C:/data', (p) => { third.push(p); return false }), '')
-  assert.deepEqual(third, [defaultPath])
+  assert.deepEqual(third, [primaryPath, legacyPath])
 
-  const candidates = [...seen, ...seen2, ...third]
+  const candidates = [...seen, ...seen2, ...seenLegacy, ...third]
   assert.equal(candidates.some((p) => p.endsWith('.yml') || p.endsWith('.yaml')), false)
 })
 

@@ -1,5 +1,5 @@
 {
-  "format": "voidia-ledger/1",
+  "format": "prts-ledger/1",
   "events": [
     {
       "seq": 1,

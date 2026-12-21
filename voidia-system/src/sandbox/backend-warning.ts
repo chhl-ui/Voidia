@@ -3,7 +3,7 @@
  *
  * `local` 后端是**只限写、不限读**：DSH 的 `dsh-sandbox-windows-acl` 用
  * WRITE_RESTRICTED token 拦写，读侧没有任何机制。实测（2026-11-14）：
- * 默认后端下模型 shell 读 `C:\voidia-data\secrets\deepseek.key` 成功（len=35），
+ * 默认后端下模型 shell 读 `C:\prts-data\secrets\deepseek.key` 成功（len=35），
  * 读数据根里的 canary 也成功；shell 是 Low IL，只挡住它连所有者命名管道（E10），
  * 不挡读文件。
  *

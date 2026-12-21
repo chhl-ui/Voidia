@@ -23,7 +23,7 @@ async function setup(t: TestContext, maxAttempts = 32) {
   const workspace = tmp.db('ws')
   mkdirSync(workspace)
   const opts = { workspace, dataRoot: tmp.db('data'), sandboxBackend: 'local' as const,
-    voidiaConfig: parseVoidiaConfig({ engine: { maxAttempts } }) }
+    prtsConfig: parseVoidiaConfig({ engine: { maxAttempts } }) }
   let host = createNativeHost(opts)
   t.after(async () => { try { await host.dispose() } finally { tmp.cleanup() } })
   const open = async () => {

@@ -145,7 +145,7 @@ describe('observer (M1 统一写入编译器与双时态)', () => {
         occurredAtMs: Date.parse('2025-01-01T09:00:00Z'),
       },
     ])
-    assert.match(enPrompt, /You are VOIDIA's memory compiler/)
+    assert.match(enPrompt, /You are Voidia's memory compiler/)
     assert.match(enPrompt, /Preference evolution fidelity/)
     assert.doesNotMatch(enPrompt, /博士|领域槽名/)
   })
@@ -170,7 +170,7 @@ describe('observer (M1 统一写入编译器与双时态)', () => {
         actor: 'owner',
         subject: '博士',
         predicate: '工作目录',
-        object: 'C:\\voidia-workspace',
+        object: 'C:\\prts-workspace',
         slot: '主工作目录',
         provenance: 'stated',
         confirmationBasis: 'owner-stated',

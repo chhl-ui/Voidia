@@ -40,7 +40,7 @@
   `src/runtime/start.ts`：
 
   ```sh
-  VOIDIA_EMBED=1 VOIDIA_EMBED_BACKEND=openai VOIDIA_EMBED_URL=http://127.0.0.1:11435
+  PRTS_EMBED=1 PRTS_EMBED_BACKEND=openai PRTS_EMBED_URL=http://127.0.0.1:11435
   ```
 
   默认仍是 `ollama`，既有行为不变。

@@ -1,11 +1,11 @@
 # 孤儿提交考古与处置（2026-11-14）
 
-`.scratch/voidia-verify-20261113.bundle` 里那个不属于任何分支的提交，处置结论如下。
+`.scratch/prts-verify-20261113.bundle` 里那个不属于任何分支的提交，处置结论如下。
 
 ## 一、取证
 
 ```
-$ git bundle list-heads .scratch/voidia-verify-20261113.bundle
+$ git bundle list-heads .scratch/prts-verify-20261113.bundle
 c2a695ac… refs/backup/dropped-embedding
 245442f9… refs/heads/main
 67209610… refs/original/refs/heads/main
@@ -96,7 +96,7 @@ git format-patch -1 c2a695ac --stdout > "/c/Users/Administrator/Desktop/参考�
 # 2. 确认 patch 可被 git apply --check 解析（在临时目录验证，不动仓库）
 ```
 
-归档完成后，`.scratch/voidia-verify-20261113.bundle` **可以删**。依据：
+归档完成后，`.scratch/prts-verify-20261113.bundle` **可以删**。依据：
 
 - 里面唯一不可替代的内容就是这个提交的 objects；归档成 patch 后文本可读、可 apply
 - bundle 里其余 4 个 ref 都指向当前仓库已有的历史（`refs/heads/main` 与两个远程 ref 都在线，

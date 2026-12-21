@@ -41,8 +41,8 @@ function setupUndoEnv(t: ReturnType<typeof makeTmp>, opts?: { initGit?: boolean 
   writeFileSync(join(workspace, 'target.txt'), 'v0-original\n', 'utf8')
   if (opts?.initGit) {
     execFileSync('git', ['init', '-b', 'main'], { cwd: workspace, stdio: 'pipe' })
-    execFileSync('git', ['config', 'user.email', 'test@voidia.local'], { cwd: workspace, stdio: 'pipe' })
-    execFileSync('git', ['config', 'user.name', 'VOIDIA Test'], { cwd: workspace, stdio: 'pipe' })
+    execFileSync('git', ['config', 'user.email', 'test@prts.local'], { cwd: workspace, stdio: 'pipe' })
+    execFileSync('git', ['config', 'user.name', 'Voidia Test'], { cwd: workspace, stdio: 'pipe' })
     execFileSync('git', ['add', '.'], { cwd: workspace, stdio: 'pipe' })
     execFileSync('git', ['commit', '-m', 'init'], { cwd: workspace, stdio: 'pipe' })
   }

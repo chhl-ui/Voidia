@@ -12,8 +12,8 @@ import { createHybridRouter } from '../../src/runtime/providers/hybrid-router.ts
 import { DEFAULT_VOIDIA_CONFIG, type VoidiaConfig } from '../../src/runtime/config/voidia-config.ts'
 import { makeTmp } from '../support/tmp.ts'
 
-function rig(dataRoot: string, voidiaConfig?: VoidiaConfig) {
-  const host = createNativeHost({ dataRoot, workspace: dataRoot, sandboxBackend: 'local', credentials: { DEEPSEEK_API_KEY: 'original-key' }, ...(voidiaConfig === undefined ? {} : { voidiaConfig }) })
+function rig(dataRoot: string, prtsConfig?: VoidiaConfig) {
+  const host = createNativeHost({ dataRoot, workspace: dataRoot, sandboxBackend: 'local', credentials: { DEEPSEEK_API_KEY: 'original-key' }, ...(prtsConfig === undefined ? {} : { prtsConfig }) })
   const get = host.ctx.get as (name: string) => unknown
   const modelProviders = (get('credentials') as { modelProviders: ModelProviders }).modelProviders
   const endpoints = resolveRouteEndpoints({ primaryIsLocal: false, env: {} })

@@ -63,6 +63,7 @@ import type { BackgroundActorPool } from '../workers/background-actors.ts'
 import type { ModelBackendHealthSnapshot } from '../providers/model-probe.ts'
 import type { McpRuntimeHandle } from '../boot/mcp-wiring.ts'
 import { listMcpPresets, readMcpConfig } from '../guards/mcp-registry.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 /** `ctx.get('agents')` 的公开面（`list()` 给 live 会话，`get()` 拿会话对象）。 */
 export interface QueryAgentRegistry {
@@ -583,7 +584,7 @@ export function createOwnerQuery(deps: OwnerQueryDeps): (req: QueryRequest) => P
         const agent = deps.agents?.get?.(sid)
         const currentSel = agent?.model?.current?.()
         const model = currentSel?.model
-          ?? (activeProfile.model !== '' ? activeProfile.model : (process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash'))
+          ?? (activeProfile.model !== '' ? activeProfile.model : (readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash'))
         const routing = deps.routeController?.snapshot(sid)
         const backendHealth = deps.modelBackendHealth?.()
         const providers = deps.modelProviders?.list()

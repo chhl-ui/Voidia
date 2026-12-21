@@ -178,7 +178,7 @@ test('NM8 M1-4 安全封边：MCP 三档 OS 沙箱物理拒读 dataRoot、S2 整
       callId: 'img-1', name: 'mcp__strict_srv__return_image', arguments: {},
     })
     assert.equal(imgRes.isError, false)
-    assert.match(imgRes.content, /\[voidia:image id=att-[a-f0-9]{20} mime=image\/png dims=1x1/)
+    assert.match(imgRes.content, /\[prts:image id=att-[a-f0-9]{20} mime=image\/png dims=1x1/)
     assert.doesNotMatch(imgRes.content, /iVBORw0KGgo/)
 
     // S2 整树强杀：派生孙子进程后经 jobs.kill 一次全树回收零孤儿

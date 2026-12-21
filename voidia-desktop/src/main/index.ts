@@ -46,7 +46,20 @@ import {
 } from './workspace-fs.ts'
 import { createDesktopShell, DEFAULT_HOTKEY } from './desktop-shell.ts'
 
-const DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
+function readEnvCompat(name: string): string | undefined {
+  const legacy = name.startsWith('VOIDIA_') ? `PRTS_${name.slice(7)}` : undefined
+  if (Object.hasOwn(process.env, name) && process.env[name] !== undefined) return process.env[name]
+  if (legacy && Object.hasOwn(process.env, legacy) && process.env[legacy] !== undefined) return process.env[legacy]
+  return undefined
+}
+function defaultDir(kind: 'system' | 'data' | 'workspace'): string {
+  const sibling = path.resolve(__dirname, '../../..', `voidia-${kind}`)
+  if (fs.existsSync(sibling)) return sibling
+  const primary = `C:\\voidia-${kind}`
+  return fs.existsSync(primary) ? primary : `C:\\prts-${kind}`
+}
+
+const DATA_ROOT = readEnvCompat('VOIDIA_DATA_ROOT') || defaultDir('data')
 /** 界面主题：themes/<名>.css；未知名字由 renderer/theme.js 回落到默认主题。 */
 /**
  * chat:serve 的启动参数，与 `voidia-desktop.cmd` 的四个 `set` 逐项对齐。
@@ -54,22 +67,21 @@ const DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
  * 为什么要在这里再写一份：`.cmd` 里的 `set` 只作用于它自己的进程，用 `start` 开的新窗口
  * 继承的是 **Electron** 的环境——重启 IPC 自己拉 serve 时，那四行传不过来。
  */
-const VOIDIA_SYSTEM_DIR = process.env.VOIDIA_SYSTEM_DIR || 'C:\\voidia-system'
-const VOIDIA_DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
-const VOIDIA_WORKSPACE = process.env.VOIDIA_WORKSPACE || 'C:\\voidia-workspace'
+const VOIDIA_SYSTEM_DIR = readEnvCompat('VOIDIA_SYSTEM_DIR') || defaultDir('system')
+const VOIDIA_DATA_ROOT = readEnvCompat('VOIDIA_DATA_ROOT') || defaultDir('data')
+const VOIDIA_WORKSPACE = readEnvCompat('VOIDIA_WORKSPACE') || defaultDir('workspace')
 /**
- * 强类型配置是可选 JSON：优先用调用方给出的存在文件，其次 <dataRoot>\voidia.config.json。
- * 旧的 C:\voidia-system\config\voidia.yml 已不存在；若继续把它交给 supervisor，会被转成
- * VOIDIA_CONFIG_PATH，chat:serve 在启动早期因找不到配置退出，Owner v2 UI 永远接不上。
+ * 强类型配置是可选 JSON：优先用调用方给出的存在文件（VOIDIA_* 优先，回退 PRTS_*），
+ * 其次 <dataRoot>\voidia.config.json，再回退 <dataRoot>\prts.config.json。
  */
 const VOIDIA_CONFIG = pickConfigPath(process.env, VOIDIA_DATA_ROOT)
-const VOIDIA_SANDBOX_BACKEND = process.env.VOIDIA_SANDBOX_BACKEND || 'appcontainer'
+const VOIDIA_SANDBOX_BACKEND = readEnvCompat('VOIDIA_SANDBOX_BACKEND') || 'appcontainer'
 /**
  * 默认放行 Firecrawl、arXiv 与 Crossref。DuckDuckGo 和直接读取的站点仍需按域授权。
  */
-const VOIDIA_NET_ALLOW = process.env.VOIDIA_NET_ALLOW || 'api.firecrawl.dev,export.arxiv.org,api.crossref.org'
+const VOIDIA_NET_ALLOW = readEnvCompat('VOIDIA_NET_ALLOW') || 'api.firecrawl.dev,export.arxiv.org,api.crossref.org'
 
-const THEME = process.argv.find((a) => a.startsWith('--theme='))?.slice('--theme='.length) || process.env.VOIDIA_THEME || 'pixel'
+const THEME = process.argv.find((a) => a.startsWith('--theme='))?.slice('--theme='.length) || readEnvCompat('VOIDIA_THEME') || 'pixel'
 /**
  * `pixel` 是默认主题的兼容名称，实际加载 src/renderer 的 React 构建产物。
  * `glass` / 旧主题仅作为冻结回归入口，不再默认加载；它们共用同一个 preload 与管道协议。
@@ -82,7 +94,7 @@ import { chromeFor } from './theme-chrome.ts'
 const SHOT = process.argv.find((a) => a.startsWith('--shot='))?.slice('--shot='.length)
 const AUTO_PROMPT = process.argv.find((a) => a.startsWith('--autoprompt='))?.slice('--autoprompt='.length)
 const IS_AUTOMATED = SHOT !== undefined || AUTO_PROMPT !== undefined
-const GLOBAL_HOTKEY = process.env.VOIDIA_GLOBAL_HOTKEY || DEFAULT_HOTKEY
+const GLOBAL_HOTKEY = readEnvCompat('VOIDIA_GLOBAL_HOTKEY') || DEFAULT_HOTKEY
 
 /** @type {BrowserWindow | null} */
 let win = null
@@ -175,7 +187,7 @@ async function connectLoop() {
 if (SHOT !== undefined) app.setPath('userData', path.join(os.tmpdir(), `voidia-desktop-shot-${process.pid}`))
 // 单实例：服务端只接受一个客户端，第二个窗口只会被 busy 拒绝；改为把已有窗口提到前台
 if (!app.requestSingleInstanceLock()) {
-  log('已有 VOIDIA 窗口在运行，切换到该窗口')
+  log('已有 Voidia 窗口在运行，切换到该窗口')
   app.exit(0)
 }
 app.on('second-instance', () => {
@@ -198,14 +210,16 @@ app.whenReady().then(() => {
   }
   const winState = loadWindowState({ filePath: windowStatePath(app.getPath('userData')), defaults: DEFAULT_WIN, shot: SHOT !== undefined, screen })
   const overlayHeight = IS_PIXEL ? 48 : IS_WORKBENCH ? 44 : 38
+  const appIconPath = path.join(__dirname, process.platform === 'win32' ? '../../assets/voidia.ico' : '../../assets/voidia.png')
   win = new BrowserWindow({
     width: winState.width,
     height: winState.height,
     ...(winState.x !== undefined && winState.y !== undefined ? { x: winState.x, y: winState.y } : {}),
+    ...(fs.existsSync(appIconPath) ? { icon: appIconPath } : {}),
     minWidth: DEFAULT_WIN.minWidth,
     minHeight: DEFAULT_WIN.minHeight,
     backgroundColor: IS_PIXEL ? '#ffffff' : IS_WORKBENCH ? '#F4F2EC' : '#07080A',
-    title: '空想 (Voidia)',
+    title: 'Voidia',
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...chromeFor(THEME), height: overlayHeight },
     webPreferences: {
@@ -575,7 +589,7 @@ app.whenReady().then(() => {
     log('⇒ abort')
     channel?.abort()
   })
-  /** 标题栏系统按钮底色随人格视图切换（VOIDIA 战术台 / 普瑞赛斯沉浸）。 */
+  /** 标题栏系统按钮底色随人格视图切换（Voidia 战术台 / 普瑞赛斯沉浸）。 */
   ipcMain.on('voidia:chrome', (_e, c) => {
     const chrome = validateChromePayload(c)
     if (chrome === null) return

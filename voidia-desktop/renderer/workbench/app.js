@@ -41,7 +41,7 @@
         available: 'yes',
       }
       seedChannelSessions(S.persona.channels)
-      if (S.persona.active === 'voidia' || S.persona.active === 'priestess') {
+      if (S.persona.active === 'prts' || S.persona.active === 'priestess') {
         const hasMessages = document.querySelector('#stream .msg.user, #stream .msg.assistant') !== null
         setView(S.persona.active, {
           silent: true,
@@ -227,7 +227,7 @@
         return
 
       case 'desktop-action':
-        if (push.action === 'switch-persona' && (push.preset === 'voidia' || push.preset === 'priestess')) {
+        if (push.action === 'switch-persona' && (push.preset === 'prts' || push.preset === 'priestess')) {
           void switchPersona(push.preset)
         } else if (push.action === 'open-panel' && typeof push.panel === 'string') {
           panels.open(push.panel)
@@ -277,12 +277,12 @@
 
     if (e.ctrlKey && e.shiftKey && (e.key === 'p' || e.key === 'P')) {
       e.preventDefault()
-      void switchPersona(S.view === 'voidia' ? 'priestess' : 'voidia')
+      void switchPersona(S.view === 'prts' ? 'priestess' : 'prts')
       return
     }
 
     if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key === '\\') {
-      if (S.view === 'voidia') { e.preventDefault(); toggleFocusChat() }
+      if (S.view === 'prts') { e.preventDefault(); toggleFocusChat() }
       return
     }
 

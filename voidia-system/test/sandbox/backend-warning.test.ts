@@ -14,16 +14,16 @@ import { makeTmp } from '../support/tmp.ts'
 const WIN = process.platform === 'win32'
 
 test('BW1 local：警告点名数据根与 appcontainer 出口', () => {
-  const w = readIsolationWarning('local', 'C:\\voidia-data')
+  const w = readIsolationWarning('local', 'C:\\prts-data')
   assert.ok(w !== undefined, 'local 必须有警告')
   assert.match(w, /没有读隔离/)
-  assert.ok(w.includes('C:\\voidia-data'), `警告应带数据根：${w}`)
+  assert.ok(w.includes('C:\\prts-data'), `警告应带数据根：${w}`)
   assert.match(w, /appcontainer/)
   assert.match(w, /密钥|secrets/, '要让人知道密钥在同一片可读范围里')
 })
 
 test('BW2 appcontainer：不产生警告', () => {
-  assert.equal(readIsolationWarning('appcontainer', 'C:\\voidia-data'), undefined)
+  assert.equal(readIsolationWarning('appcontainer', 'C:\\prts-data'), undefined)
 })
 
 test('BW3 接线：local 启动真的打出这条警告', { skip: !WIN, timeout: 180000 }, async () => {

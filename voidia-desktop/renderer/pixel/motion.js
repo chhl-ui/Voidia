@@ -1,5 +1,5 @@
 /**
- * VOIDIA · DOT GRID — 帧驱动动效与点阵原语。
+ * Voidia · DOT GRID — 帧驱动动效与点阵原语。
  *
  * 约束（2026-12-16 冷灰白重构）：
  * - 所有动效都按离散帧改写 DOM / clip-path，不使用 CSS transition / animation；
@@ -10,7 +10,7 @@
   'use strict'
   const api = factory()
   if (typeof module === 'object' && module.exports) module.exports = api
-  if (root) root.VOIDIAMotion = api
+  if (root) root.VoidiaMotion = api
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict'
 

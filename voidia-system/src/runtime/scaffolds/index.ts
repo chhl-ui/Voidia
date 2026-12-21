@@ -5,7 +5,7 @@
  *   K5 启动完整性、U3 OS 沙箱、L0 local-only 隐私硬闸、`src/engine/` 声明式编译与 Actor、
  *   `src/memory/` + `src/persona/` + `src/emotion/` 持久化状态机——绝不随模型升级退场。
  * - **可卸载代际拐杖（本目录）**：为当前一代模型补齐执行纪律、认知诚实、防空转与状态感知的
- *   提示层脚手架。每个拐杖都带有明确的退出判据，可通过 `voidia.config.json` 的 `scaffolds.enabled: false`
+ *   提示层脚手架。每个拐杖都带有明确的退出判据，可通过 `prts.config.json` 的 `scaffolds.enabled: false`
  *   或应急环境变量 `VOIDIA_SCAFFOLDS=off` 一键关闭，用于下一代更强模型的无拐杖对照组实验。
  */
 import type { VoidiaScaffoldsConfig } from '../config/voidia-config.ts'

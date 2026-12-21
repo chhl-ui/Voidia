@@ -1,5 +1,5 @@
 /**
- * `AppContainerSandboxProvider`：把 VOIDIA 的 shell 执行接到 Windows AppContainer 上（零外部依赖）。
+ * `AppContainerSandboxProvider`：把 Voidia 的 shell 执行接到 Windows AppContainer 上（零外部依赖）。
  *
  * 真正的包装逻辑在 `confine.ts`（纯函数、可独立测试）。这里加三件事：
  * 1. 提前响应取消信号；
@@ -10,6 +10,7 @@
  */
 import { formatUnknownError } from '../core/error-text.ts'
 import { confineArgv, type ConfinedArgv } from './confine.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 export type { ConfinedArgv }
 
@@ -31,18 +32,18 @@ export class SandboxUnavailableError extends Error {
 }
 
 /** AppContainer 沙箱 profile 名：provider、workspace-acl 修法的容器 SID 派生共用此名。 */
-export const VOIDIA_APPCONTAINER_PROFILE = 'VOIDIA.Sandbox'
+export const VOIDIA_APPCONTAINER_PROFILE = 'Voidia.Sandbox'
 
 /**
  * 解析「本次进程该用的 AppContainer profile 名」。
  *
  * 解析顺序：
  * 1. `VOIDIA_APPCONTAINER_PROFILE_NAME` 非空白 → 用它的 trim 结果；
- * 2. 否则 `NODE_TEST_CONTEXT` 非空 → `VOIDIA.Sandbox.Test-<pid>`（避免并发测试互踩）；
- * 3. 否则仍是 `VOIDIA.Sandbox`。
+ * 2. 否则 `NODE_TEST_CONTEXT` 非空 → `Voidia.Sandbox.Test-<pid>`（避免并发测试互踩）；
+ * 3. 否则仍是 `Voidia.Sandbox`。
  */
 export function appContainerProfileName(env: Record<string, string | undefined> = process.env): string {
-  const override = env.VOIDIA_APPCONTAINER_PROFILE_NAME?.trim()
+  const override = readVoidiaEnv(env, 'VOIDIA_APPCONTAINER_PROFILE_NAME')?.trim()
   if (override) return override
   if (env.NODE_TEST_CONTEXT?.trim()) return `${VOIDIA_APPCONTAINER_PROFILE}.Test-${process.pid}`
   return VOIDIA_APPCONTAINER_PROFILE

@@ -3,7 +3,7 @@
  *
  * 为什么要有这一层：DSH 的 `compactIfNeeded` 在 `requestHeader` / `routedTarget`
  * 为空时静默 `return null`（`dsh-compaction-basic/lib/index.js:932-935`）——既不压缩
- * 也不报告。VOIDIA 的取向是「信息不足必须可见」（`compaction-policy.ts` 头注释），
+ * 也不报告。Voidia 的取向是「信息不足必须可见」（`compaction-policy.ts` 头注释），
  * 所以这里把同一时刻的决策写下来：`compact` 而实际没压，就是那处静默跳过的指纹。
  *
  * 为什么用模型真实窗口而不是 `DSH_CONTEXT_WINDOW`：后者是**注入预算**的配置窗口

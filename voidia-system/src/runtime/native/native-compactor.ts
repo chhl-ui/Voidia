@@ -21,11 +21,12 @@ import type { SequencedHistoryEntry } from '../context/native-compiler-pipeline.
 import type { NativeLlmRequest, NativeStreamChunk } from './actor-session.ts'
 import { extractText } from './llm-transport.ts'
 import { estimateNativeTokens, messageChars, stablePrefix, tokensForChars } from './native-history.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export type SummaryEntry = Extract<Entry, { kind: 'summary' }>
 
 export function resolveNativeCompactEnabled(
-  raw: string | undefined = process.env.VOIDIA_NATIVE_COMPACT,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_NATIVE_COMPACT'),
 ): boolean {
   const norm = (raw ?? '').trim().toLowerCase()
   return norm !== 'off' && norm !== '0' && norm !== 'false'
@@ -33,7 +34,7 @@ export function resolveNativeCompactEnabled(
 
 function resolveKeepRecentTokens(
   contextWindow: number,
-  raw: string | undefined = process.env.VOIDIA_COMPACT_KEEP_RECENT_TOKENS,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_COMPACT_KEEP_RECENT_TOKENS'),
 ): number {
   if (raw !== undefined && raw.trim() !== '') {
     const parsed = Number(raw)
@@ -43,7 +44,7 @@ function resolveKeepRecentTokens(
 }
 
 const COMPACTION_SYSTEM_PROMPT = [
-  '你是 VOIDIA 的上下文压缩器。请将已滑出的历史对话压缩为一份高密度、忠实原意的纯文本结构化摘要（控制在 600 字以内）。',
+  '你是 Voidia 的上下文压缩器。请将已滑出的历史对话压缩为一份高密度、忠实原意的纯文本结构化摘要（控制在 600 字以内）。',
   '必须保留：',
   '1. 用户在开头或过程中提出的所有硬性约束、编号、规则、口令、格式要求与边界条件（原样保留关键数值/代号）；',
   '2. 关键事实、文件路径、已确认结论与已完成步骤；',
@@ -293,7 +294,7 @@ export class NativeCompactor {
     const enabled = this.#deps.enabled?.() ?? resolveNativeCompactEnabled()
     const ratio = this.#deps.thresholdRatio !== undefined
       ? this.#deps.thresholdRatio()
-      : resolveThresholdRatio(process.env.VOIDIA_COMPACT_RATIO).ratio
+      : resolveThresholdRatio(readVoidiaEnv(process.env, 'VOIDIA_COMPACT_RATIO')).ratio
     const budget = this.#deps.budget?.() ?? resolveCompactionBudget()
     const safetyMargin = contextWindow !== undefined
       ? headroomForWindow(contextWindow, budget)

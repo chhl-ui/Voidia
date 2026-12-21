@@ -56,10 +56,10 @@ test('NM1 零 DSH 运行时探针：无启用 MCP 时懒跳过 SDK；启用真�
           workspace: ${JSON.stringify(workspace)},
           mode: 'normal',
         });
-        const voidiaToolCount = app.toolNames.filter((n) => n.startsWith('voidia_')).length;
+        const prtsToolCount = app.toolNames.filter((n) => n.startsWith('voidia_')).length;
         const result = {
           engine: app.engine,
-          voidiaToolCount,
+          prtsToolCount,
           mcpToolNames: app.mcpToolNames,
           dshLoaded: [...dsh].sort(),
           mcpSdkLoaded: [...mcpSdk].sort(),
@@ -80,7 +80,7 @@ test('NM1 零 DSH 运行时探针：无启用 MCP 时懒跳过 SDK；启用真�
       const lastLine = res.stdout.trim().split(/\r?\n/).at(-1) ?? ''
       return JSON.parse(lastLine) as {
         engine: string
-        voidiaToolCount: number
+        prtsToolCount: number
         mcpToolNames: string[]
         dshLoaded: string[]
         mcpSdkLoaded: string[]
@@ -96,7 +96,7 @@ test('NM1 零 DSH 运行时探针：无启用 MCP 时懒跳过 SDK；启用真�
 
     const idleOut = runProbe(idleData, idleWs)
     assert.equal(idleOut.engine, 'native')
-    assert.equal(idleOut.voidiaToolCount, 45)
+    assert.equal(idleOut.prtsToolCount, 45)
     assert.deepEqual(idleOut.dshLoaded, [])
     assert.deepEqual(idleOut.mcpSdkLoaded, [], '无启用 MCP Server 时应懒加载跳过 @modelcontextprotocol/sdk')
     assert.deepEqual(idleOut.mcpToolNames, [])
@@ -122,7 +122,7 @@ test('NM1 零 DSH 运行时探针：无启用 MCP 时懒跳过 SDK；启用真�
 
     const activeOut = runProbe(activeData, activeWs)
     assert.equal(activeOut.engine, 'native')
-    assert.equal(activeOut.voidiaToolCount, 45)
+    assert.equal(activeOut.prtsToolCount, 45)
     assert.deepEqual(activeOut.dshLoaded, [], `连接真实 MCP 后仍必须零 DSH，实得：${activeOut.dshLoaded.join(', ')}`)
     assert.ok(activeOut.mcpSdkLoaded.length > 0, '启用 MCP 后应加载 @modelcontextprotocol/sdk')
     assert.ok(activeOut.mcpToolNames.includes('mcp__demo__read_info'))

@@ -1,13 +1,13 @@
 /**
- * VOIDIA 首版验收（Charter A01–A12）一键总控脚本（`npm run verify:charter`）。
+ * Voidia 首版验收（Charter A01–A12）一键总控脚本（`npm run verify:charter`）。
  *
  * 职责：
- * 1. 依次运行全部离线隔离工程冻结验收套件（零写入 `C:\voidia-data`）：
+ * 1. 依次运行全部离线隔离工程冻结验收套件（零写入 `C:\prts-data`）：
  *    `A02`（检索定位 50 题 `--no-model`）、`A03`、`A06`、`A07`、`A09`、`A10`、`A11`。
  *    任何一项失败则整体 exit 1。
- * 2. 只读核查 `C:/voidia-benchmark/` 下已落盘的模型真机验收回执（`A02-50`、`A04`、`A05`）。
+ * 2. 只读核查 `C:/prts-benchmark/` 下已落盘的模型真机验收回执（`A02-50`、`A04`、`A05`）。
  * 3. 输出 `A01–A12` 首版验收全景成绩单（严格区分「工程冻结实测 PASS / Wave 2 冻结 / 待真实试用」），
- *    默认写入 `C:/voidia-benchmark/charter-scorecard-2026-11-24.json`。
+ *    默认写入 `C:/prts-benchmark/charter-scorecard-2026-11-24.json`。
  *    VOIDIA_CHARTER_OUT_DIR 指定全新的成绩目录，VOIDIA_CHARTER_PAPERS 可指定相同冻结摘要的 PDF 目录。
  */
 import { spawnSync } from 'node:child_process'
@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path'
 import { charterFiles } from './charter-files.ts'
 
 const ROOT = resolve(import.meta.dirname, '..')
-const BENCH_ROOT = 'C:/voidia-benchmark'
+const BENCH_ROOT = 'C:/prts-benchmark'
 const fresh = process.env.VOIDIA_CHARTER_OUT_DIR
 const files = charterFiles(BENCH_ROOT, fresh)
 const SCORECARD_OUT = files.scorecard

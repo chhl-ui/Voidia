@@ -20,8 +20,8 @@ import { loadApiKey } from '../src/cli/secret.ts'
 import { Ledger } from '../src/ledger/index.ts'
 import { buildCleanRoomBrief, parseCleanRoomVerdict } from '../src/runtime/workers/clean-room-verifier.ts'
 
-const FROZEN_PATH = resolve(process.env.A04_FROZEN ?? 'C:/voidia-system/bench/research-a04-frozen.json')
-const OUT_DIR = resolve(process.env.A04_OUT_DIR ?? 'C:/voidia-benchmark/research-a04-2026-11-24')
+const FROZEN_PATH = resolve(process.env.A04_FROZEN ?? 'C:/prts-system/bench/research-a04-frozen.json')
+const OUT_DIR = resolve(process.env.A04_OUT_DIR ?? 'C:/prts-benchmark/research-a04-2026-11-24')
 const USE_LOCAL = process.env.A04_LOCAL === '1'
 const BASE_URL = (
   process.env.A04_BASE_URL ?? (USE_LOCAL ? 'http://127.0.0.1:18080/v1' : 'https://api.deepseek.com/v1')
@@ -30,8 +30,8 @@ const MODEL = process.env.A04_MODEL ?? (USE_LOCAL ? 'qwen4-35b-a3b' : 'deepseek-
 const API_KEY = USE_LOCAL
   ? 'llama-local'
   : (loadApiKey({
-    target: 'VOIDIA/DeepSeek',
-    keyFile: 'C:/voidia-data/secrets/deepseek.key',
+    target: 'Voidia/DeepSeek',
+    keyFile: 'C:/prts-data/secrets/deepseek.key',
     envName: 'DEEPSEEK_API_KEY',
   }).key ?? '')
 if (!USE_LOCAL && API_KEY === '') {

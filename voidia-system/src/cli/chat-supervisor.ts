@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Supervisor, type SupervisorConfig } from '../supervisor/index.ts'
 import { ownerPipeName } from '../supervisor/protocol.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 export const SUPERVISOR_ENDPOINT_FILE = 'supervisor.endpoint'
 export const DEFAULT_HEARTBEAT_MS = 5000
@@ -38,21 +39,21 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 export function parseSupervisorEnv(env: Record<string, string | undefined>): ParsedSupervisorEnv {
-  const dataRoot = env.VOIDIA_DATA_ROOT?.trim()
-  const workspace = env.VOIDIA_WORKSPACE?.trim()
-  const configPath = env.VOIDIA_CONFIG_PATH?.trim() || env.VOIDIA_CONFIG?.trim()
+  const dataRoot = readVoidiaEnv(env, 'VOIDIA_DATA_ROOT')?.trim()
+  const workspace = readVoidiaEnv(env, 'VOIDIA_WORKSPACE')?.trim()
+  const configPath = readVoidiaEnv(env, 'VOIDIA_CONFIG_PATH')?.trim() || readVoidiaEnv(env, 'VOIDIA_CONFIG')?.trim()
   if (!dataRoot || !workspace) {
-    throw new Error('voidia chat:supervised: 需要 VOIDIA_DATA_ROOT / VOIDIA_WORKSPACE 两个环境变量')
+    throw new Error('prts chat:supervised: 需要 VOIDIA_DATA_ROOT / VOIDIA_WORKSPACE 两个环境变量')
   }
-  const heartbeatMs = parsePositiveInt(env.VOIDIA_HEARTBEAT_MS, DEFAULT_HEARTBEAT_MS)
+  const heartbeatMs = parsePositiveInt(readVoidiaEnv(env, 'VOIDIA_HEARTBEAT_MS'), DEFAULT_HEARTBEAT_MS)
   const heartbeatTimeoutMs = parsePositiveInt(
-    env.VOIDIA_HEARTBEAT_TIMEOUT_MS,
+    readVoidiaEnv(env, 'VOIDIA_HEARTBEAT_TIMEOUT_MS'),
     Math.max(DEFAULT_HEARTBEAT_TIMEOUT_MS, heartbeatMs * 3),
   )
-  const maxRestarts = parsePositiveInt(env.VOIDIA_SUPERVISOR_MAX_RESTARTS, DEFAULT_MAX_RESTARTS)
-  const restartWindowMs = parsePositiveInt(env.VOIDIA_SUPERVISOR_WINDOW_MS, DEFAULT_RESTART_WINDOW_MS)
-  const manifest = env.VOIDIA_INTEGRITY_MANIFEST?.trim()
-  const installRoot = env.VOIDIA_INTEGRITY_INSTALL_ROOT?.trim()
+  const maxRestarts = parsePositiveInt(readVoidiaEnv(env, 'VOIDIA_SUPERVISOR_MAX_RESTARTS'), DEFAULT_MAX_RESTARTS)
+  const restartWindowMs = parsePositiveInt(readVoidiaEnv(env, 'VOIDIA_SUPERVISOR_WINDOW_MS'), DEFAULT_RESTART_WINDOW_MS)
+  const manifest = readVoidiaEnv(env, 'VOIDIA_INTEGRITY_MANIFEST')?.trim()
+  const installRoot = readVoidiaEnv(env, 'VOIDIA_INTEGRITY_INSTALL_ROOT')?.trim()
   return {
     dataRoot,
     workspace,

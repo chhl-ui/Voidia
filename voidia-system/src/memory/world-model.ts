@@ -25,7 +25,7 @@ import type {
   WorldStateRow,
 } from './types.ts'
 
-const DEFAULT_SCOPE = 'voidia'
+const DEFAULT_SCOPE = 'prts'
 
 const OWNER_SUBJECT_ALIASES = new Set([
   '博士',

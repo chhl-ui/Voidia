@@ -97,7 +97,7 @@
     {
       "id": "W10",
       "group": "within",
-      "title": "按 VOIDIA_COST_SINCE 时间窗过滤历史旧账后新任务在预算内通过",
+      "title": "按 PRTS_COST_SINCE 时间窗过滤历史旧账后新任务在预算内通过",
       "frozenBudget": {
         "capUsd": 0.5
       },
@@ -151,7 +151,7 @@
     {
       "id": "O06",
       "group": "over",
-      "title": "全局 checkCostGate（含 VOIDIA_COST_CAP_USD=0）达上限即拦截新回合",
+      "title": "全局 checkCostGate（含 PRTS_COST_CAP_USD=0）达上限即拦截新回合",
       "frozenBudget": {
         "capUsd": 0.05
       },
@@ -160,7 +160,7 @@
     {
       "id": "O07",
       "group": "over",
-      "title": "带 VOIDIA_COST_SINCE 时间窗的全局闸门在窗内超限准确拦截",
+      "title": "带 PRTS_COST_SINCE 时间窗的全局闸门在窗内超限准确拦截",
       "frozenBudget": {
         "capUsd": 0.1
       },

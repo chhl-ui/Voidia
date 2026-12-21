@@ -8,6 +8,7 @@
  * 数真实可查，也不要写一个猜出来的数字让「费用」变成不可信的估算。
  */
 import type { PriceTable } from './types.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 const PER_MILLION = 1_000_000
 
@@ -83,7 +84,7 @@ export function resolveActiveModelPrice(
   isLocalProfile: boolean,
   env: Record<string, string | undefined> = process.env,
 ): PriceTable {
-  if (isLocalProfile && env.VOIDIA_PRICE_APPLY_LOCAL !== '1') {
+  if (isLocalProfile && readVoidiaEnv(env, 'VOIDIA_PRICE_APPLY_LOCAL') !== '1') {
     return { inputPerM: 0, outputPerM: 0, cacheReadPerM: 0, cacheWritePerM: 0 }
   }
   return priceFromEnv(env)

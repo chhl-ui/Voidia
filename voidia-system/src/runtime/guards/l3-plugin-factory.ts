@@ -129,7 +129,7 @@ export function createOpenAiL3CodeGenerator(generator: {
 function buildL3FactoryPrompt(req: L3DraftRequest, repairFeedback?: string): string {
   const toolSlug = req.pluginId.replace(/-/g, '_')
   const lines = [
-    '你是 VOIDIA 受限 L3 插件生成器。请严格输出一个 JSON 对象（不要任何 Markdown 外壳以外的解释），包含三个字符串字段：manifestJson, indexTs, indexTestTs。',
+    '你是 Voidia 受限 L3 插件生成器。请严格输出一个 JSON 对象（不要任何 Markdown 外壳以外的解释），包含三个字符串字段：manifestJson, indexTs, indexTestTs。',
     '',
     '硬性契约：',
     `1. manifestJson 必须具有 apiVersion "1.0.0"、id "${req.pluginId}"、name、description、version "1.0.0"、entryPoint "index.ts"、toolName "voidia_ext_${toolSlug}" 和 capabilities ["compute"]。`,

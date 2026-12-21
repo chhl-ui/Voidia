@@ -12,6 +12,7 @@ import { applyMcpPreset, listMcpPresets, removeMcpServer, toggleMcpServer } from
 import type { RouteMode } from '../../runtime/providers/route-controller.ts'
 import type { WakeClock } from '../../runtime/cognition/wake-clock.ts'
 import type { ChatDeps } from '../chat-types.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 /** `/sandbox` 三档别名 → 上游 `dsh-sandbox-policy` 的 SandboxMode；中文档名与界面一致。 */
 const SANDBOX_MODE_ALIAS: Record<string, 'read-only' | 'workspace-write' | 'danger-full-access'> = {
@@ -120,7 +121,7 @@ export async function runModel(deps: ChatDeps, arg: string): Promise<void> {
   try {
     const next = writeProfile(deps.dataRoot, arg)
     deps.out(`[voidia] 已切换模型预设：${next.label}（窗口 ${next.contextWindow}）\n`)
-    deps.out('[voidia] 需要重启当前入口（chat:serve 或 voidia chat）才生效——provider 与上下文窗口都是启动期定的。\n')
+    deps.out('[voidia] 需要重启当前入口（chat:serve 或 prts chat）才生效——provider 与上下文窗口都是启动期定的。\n')
   } catch (error) {
     deps.out(`[voidia] ${formatUnknownError(error)}\n`)
     deps.out('[voidia] 用法：/model <预设名>\n')
@@ -144,7 +145,7 @@ export async function runEffort(
   const cur = agent.model?.current?.()
   const currentEffort = cur?.reasoningEffort ?? 'high'
   if (arg === '') {
-    deps.out(`[voidia] 当前思考强度：${currentEffort}（模型：${cur?.model ?? (process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash')}）\n`)
+    deps.out(`[voidia] 当前思考强度：${currentEffort}（模型：${cur?.model ?? (readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash')}）\n`)
     deps.out('[voidia] 用法：/effort <off|low|high|max>（热切，下一轮生效）\n')
     deps.onIdle?.()
     return
@@ -162,7 +163,7 @@ export async function runEffort(
   }
   agent.model.select({
     provider: cur?.provider ?? 'deepseek-official',
-    model: cur?.model ?? (process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash'),
+    model: cur?.model ?? (readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash'),
     reasoningEffort: target,
   })
   deps.out(`[voidia] 已切换思考强度：${target}（下一轮生效）\n`)

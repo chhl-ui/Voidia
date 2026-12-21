@@ -35,7 +35,7 @@ test('L3 config 的 maxOutputChars 200000 真的生效（不 patch 时）', { sk
     mkdirSync(dataRoot, { recursive: true })
     mkdirSync(workspace, { recursive: true })
 
-    // 不 patch persistent-pwsh：验证 config/voidia.yml 的 200000 生效。
+    // 不 patch persistent-pwsh：验证 config/prts.yml 的 200000 生效。
     // 10 万字符在默认 16000 下会被截到约 16200，在 200000 下应完整通过。
     app = await startRuntime({ dataRoot, workspace, mode: 'normal', patches: disableLlm })
 
@@ -121,7 +121,7 @@ test('L1 真实 runtime：超阈值工具结果落盘（钩子确实被调用）
     mkdirSync(workspace, { recursive: true })
 
     // 显式固定上游上限为默认值 16000：这条测的是「上游先截断、spill 只能存到截断处」
-    // 这个事实。config/voidia.yml 现在配的是 200000，不显式固定就测不到这条。
+    // 这个事实。config/prts.yml 现在配的是 200000，不显式固定就测不到这条。
     app = await startRuntime({ dataRoot, workspace, mode: 'normal',
       patches: [...disableLlm, { id: 'persistent-pwsh', config: { maxOutputChars: 16_000 } }],
     })

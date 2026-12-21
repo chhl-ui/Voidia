@@ -75,7 +75,7 @@
     serverPhase: 'idle',
     busy: false,
     approval: null,
-    view: 'voidia',
+    view: 'prts',
     persona: { active: null, presets: [], channels: {}, available: 'unknown' },
     sandbox: null,
     model: {
@@ -214,7 +214,7 @@
 
   // ================================================================ 布局引擎（分栏拖拽 / 聚焦对话 / 折叠侧栏）
 
-  const LAYOUT_KEY = 'voidia.workbench.layout.v1'
+  const LAYOUT_KEY = 'prts.workbench.layout.v1'
 
   function loadLayout() {
     try {
@@ -319,7 +319,7 @@
   let activeDeck = null
   const toolEntries = new Map() // callId -> { deck, itemEl, segEl, data, startedAtMs }
 
-  const TD = window.VOIDIAToolDeck ?? {
+  const TD = window.PRTSToolDeck ?? {
     KIND_META: { other: { label: '工具', code: 'TL', tone: 'other', icon: 'M12 5v14M5 12h14' } },
     inferKind: () => 'other',
     fmtDuration: (ms) => (typeof ms === 'number' ? `${Math.round(ms)}ms` : ''),
@@ -355,9 +355,9 @@
     return node
   }
 
-  // ---- 双人格独立频道消息流槽位（VOIDIA 战术台 / 普瑞赛斯 沉浸各自持有独立 DOM 与会话）
+  // ---- 双人格独立频道消息流槽位（Voidia 战术台 / 普瑞赛斯 沉浸各自持有独立 DOM 与会话）
   const channelStreams = {
-    voidia: { nodes: null, sessionId: null, scrollTop: 0, hydratedSid: null },
+    prts: { nodes: null, sessionId: null, scrollTop: 0, hydratedSid: null },
     priestess: { nodes: null, sessionId: null, scrollTop: 0, hydratedSid: null },
   }
 
@@ -367,8 +367,8 @@
       h('div.se-mark', { 'aria-hidden': 'true' }),
       h('b', { id: 'greet' }, isP ? '你回来了，博士' : '欢迎回来，博士'),
       isP
-        ? h('p', '普瑞赛斯独立沉浸频道 · 长期记忆与 VOIDIA 共享，当前对话流完全独立。', h('br'), '点击顶部任务胶囊或按 ', h('kbd', 'Ctrl+1..9'), ' 可随时抽屉呼出工作台。')
-        : h('p', '左侧面板直接操作状态（零 Token、即时落库），右侧与 VOIDIA 对话。', h('br'), '输入 ', h('kbd', '/'), ' 打开命令，', h('kbd', 'Shift'), '+', h('kbd', 'Enter'), ' 换行，面板里的「引用」会把对象钉进下一条消息。'),
+        ? h('p', '普瑞赛斯独立沉浸频道 · 长期记忆与 Voidia 共享，当前对话流完全独立。', h('br'), '点击顶部任务胶囊或按 ', h('kbd', 'Ctrl+1..9'), ' 可随时抽屉呼出工作台。')
+        : h('p', '左侧面板直接操作状态（零 Token、即时落库），右侧与 Voidia 对话。', h('br'), '输入 ', h('kbd', '/'), ' 打开命令，', h('kbd', 'Shift'), '+', h('kbd', 'Enter'), ' 换行，面板里的「引用」会把对象钉进下一条消息。'),
     )
   }
 
@@ -452,7 +452,7 @@
   function seedChannelSessions(channels) {
     if (!channels || typeof channels !== 'object') return
     S.persona.channels = { ...S.persona.channels, ...channels }
-    for (const k of ['voidia', 'priestess']) {
+    for (const k of ['prts', 'priestess']) {
       if (typeof channels[k] === 'string' && channels[k] !== '') {
         channelStreams[k].sessionId = channels[k]
       }
@@ -460,16 +460,16 @@
   }
 
   // ---- 富文本 Markdown（由 markdown.js 提供：GFM 表格 / 代码块高亮+复制 / 原生 MathML / 嵌套列表）
-  const renderMd = (src) => window.VOIDIAMarkdown
-    ? window.VOIDIAMarkdown.renderMarkdown(src)
+  const renderMd = (src) => window.VoidiaMarkdown
+    ? window.VoidiaMarkdown.renderMarkdown(src)
     : String(src ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-  const highlightCodeHtml = (code, lang) => window.VOIDIAMarkdown?.highlightCode
-    ? window.VOIDIAMarkdown.highlightCode(code, lang)
+  const highlightCodeHtml = (code, lang) => window.VoidiaMarkdown?.highlightCode
+    ? window.VoidiaMarkdown.highlightCode(code, lang)
     : String(code ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
   function msg(role, text, attachments = []) {
-    const who = role === 'user' ? '博士' : S.view === 'priestess' ? '普瑞赛斯' : 'VOIDIA'
+    const who = role === 'user' ? '博士' : S.view === 'priestess' ? '普瑞赛斯' : 'Voidia'
     const body = h('div.md')
     let attBox = null
     if (role === 'user' && Array.isArray(attachments) && attachments.length > 0) {
@@ -921,7 +921,7 @@
         if (t.role === 'user') body.textContent = t.text
         else body.innerHTML = renderMd(t.text)
         box.append(h(`div.tr-turn.${t.role}`,
-          h('div.tr-meta', h('b', t.role === 'user' ? '博士' : 'VOIDIA'), t.occurredAtMs ? h('time', fmtTime(t.occurredAtMs)) : null),
+          h('div.tr-meta', h('b', t.role === 'user' ? '博士' : 'Voidia'), t.occurredAtMs ? h('time', fmtTime(t.occurredAtMs)) : null),
           body,
         ))
       }
@@ -1347,20 +1347,20 @@
   // ================================================================ 人格视图
 
   const CHROME = {
-    voidia: { color: '#F4F2EC', symbolColor: '#111111' },
+    prts: { color: '#F4F2EC', symbolColor: '#111111' },
     priestess: { color: '#141110', symbolColor: '#F3EDE2' },
   }
 
   function setView(view, { silent = false, sessionId = null, preserveStream = true } = {}) {
-    if (view !== 'voidia' && view !== 'priestess') return
+    if (view !== 'prts' && view !== 'priestess') return
     const prevView = S.view
     const changed = prevView !== view
     if (changed && preserveStream) saveChannelStream(prevView)
     S.view = view
     document.body.dataset.view = view
     for (const b of document.querySelectorAll('[data-persona]')) b.setAttribute('aria-checked', String(b.dataset.persona === view))
-    $('comp-name').textContent = view === 'priestess' ? '普瑞赛斯' : 'VOIDIA'
-    $('input').placeholder = view === 'priestess' ? '想和她说些什么…' : '向 VOIDIA 下达指令…'
+    $('comp-name').textContent = view === 'priestess' ? '普瑞赛斯' : 'Voidia'
+    $('input').placeholder = view === 'priestess' ? '想和她说些什么…' : '向 Voidia 下达指令…'
     if (changed && preserveStream) {
       restoreChannelStream(view, sessionId)
     } else {
@@ -1378,7 +1378,7 @@
     if (!data || typeof data !== 'object') return
     if (data.channels && typeof data.channels === 'object') seedChannelSessions(data.channels)
     if (typeof data.active === 'string') S.persona.active = data.active
-    const targetView = (data.active === 'voidia' || data.active === 'priestess') ? data.active : null
+    const targetView = (data.active === 'prts' || data.active === 'priestess') ? data.active : null
     const nextSid = typeof data.sessionId === 'string' && data.sessionId !== '' ? data.sessionId : null
     if (targetView !== null) {
       if (S.view !== targetView) {
@@ -1716,7 +1716,7 @@
   input.addEventListener('blur', () => palette.classList.add('hidden'))
   sendBtn.addEventListener('click', () => { if (sendBtn.classList.contains('abort')) abort(); else send() })
   $('btn-new').addEventListener('click', async () => {
-    const chLabel = S.view === 'priestess' ? '普瑞赛斯沉浸频道' : 'VOIDIA 战术台频道'
+    const chLabel = S.view === 'priestess' ? '普瑞赛斯沉浸频道' : 'Voidia 战术台频道'
     if (await confirmBox(`在${chLabel}开始新会话？`, '当前频道的旧会话会保留在会话档案里，另一频道对话与任务不受影响。', '新会话', 'primary')) command('/new')
   })
 

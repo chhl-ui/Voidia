@@ -28,10 +28,11 @@ import type { Socket } from 'node:net'
 import { OWNER_ENDPOINT_FILE, encode, lineParser, pipeConnect, probeEndpointOwner } from '../runtime/owner-protocol.ts'
 import type { OwnerPush } from '../runtime/owner-protocol.ts'
 import { reconnectDelayMs } from '../runtime/providers/reconnect.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
-const dataRoot = process.env.VOIDIA_DATA_ROOT
+const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
 if (!dataRoot) {
-  console.error('voidia chat:remote: 需要 VOIDIA_DATA_ROOT 环境变量（端点文件在它下面）')
+  console.error('prts chat:remote: 需要 VOIDIA_DATA_ROOT 环境变量（端点文件在它下面）')
   process.exit(2)
 }
 
@@ -120,7 +121,7 @@ rl.on('line', (raw: string) => {
 async function runConnection(socket: Socket): Promise<void> {
   current = socket
   pendingCallId = undefined
-  process.stdout.write('voidia chat:remote — 已连接（输入消息开始对话；/exit 断开并退出客户端）\n')
+  process.stdout.write('prts chat:remote — 已连接（输入消息开始对话；/exit 断开并退出客户端）\n')
   socket.on('data', lineParser(onPush, (raw) => {
     process.stdout.write(`\n[voidia] 收到非法 JSON 行（长度 ${raw.length}），已忽略\n`)
   }))
@@ -147,7 +148,7 @@ for (;;) {
     // ENOENT。探活一次，把「该重启的是 serve」直接说出来（2026-11-06 实测踩过）。
     const ep = probeEndpointOwner(dataRoot)
     const hint = ep !== undefined && !ep.alive
-      ? `\n[voidia] 端点陈旧：pid ${ep.pid} 已退出——请重启 voidia chat:serve（端点：${endpointPath}）`
+      ? `\n[voidia] 端点陈旧：pid ${ep.pid} 已退出——请重启 prts chat:serve（端点：${endpointPath}）`
       : ''
     process.stdout.write(
       `\n[voidia] 连不上服务端（${reason}）；${Math.round(delay / 1000)}s 后重试`

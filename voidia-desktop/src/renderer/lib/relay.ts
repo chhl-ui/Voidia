@@ -54,7 +54,7 @@ export function useRelay(sessionId:string) {
       const data = p.data as Snapshot
       if (!p.ok) { setError(p.error?.message || '读取接力失败'); return }
       if (data?.sessionId!==sessionId || !Array.isArray(data.jobs) || data.boundTask===undefined) {
-        setError('当前服务不支持按会话查看接力，请更新并重启 VOIDIA 服务。')
+        setError('当前服务不支持按会话查看接力，请更新并重启 Voidia 服务。')
         return
       }
       setError('')

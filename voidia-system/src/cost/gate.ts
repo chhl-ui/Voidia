@@ -28,6 +28,7 @@
  */
 import { formatUnknownError } from '../core/error-text.ts'
 import type { CostBucket, CostStore, CostSummary, PriceTable } from './types.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 /** 闸门配置：额度与统计起点都可缺省（缺省 = 该维度不参与判定）。 */
 export interface CostCapConfig {
@@ -59,7 +60,7 @@ export function resolveCostCap(env: Record<string, string | undefined> = process
   const problems: string[] = []
 
   let capUsd: number | undefined
-  const rawCap = env.VOIDIA_COST_CAP_USD
+  const rawCap = readVoidiaEnv(env, 'VOIDIA_COST_CAP_USD')
   if (rawCap !== undefined && rawCap.trim() !== '') {
     const n = Number(rawCap)
     if (Number.isFinite(n) && n >= 0) capUsd = n
@@ -67,7 +68,7 @@ export function resolveCostCap(env: Record<string, string | undefined> = process
   }
 
   let sinceMs: number | undefined
-  const rawSince = env.VOIDIA_COST_SINCE
+  const rawSince = readVoidiaEnv(env, 'VOIDIA_COST_SINCE')
   if (rawSince !== undefined && rawSince.trim() !== '') {
     const trimmed = rawSince.trim()
     const asNumber = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN

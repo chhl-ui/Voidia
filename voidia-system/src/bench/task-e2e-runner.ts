@@ -5,7 +5,7 @@
  * 契约驱动 `runEvolutionGate`。脚本本身不动，保持独立。
  *
  * 纪律：
- * - 每题独立临时 `dataRoot` + `workspace`；**拒绝**落在 `C:\voidia-data` / `C:\voidia-workspace`
+ * - 每题独立临时 `dataRoot` + `workspace`；**拒绝**落在 `C:\prts-data` / `C:\prts-workspace`
  *   下的任何路径（L0 数据隔离）；
  * - 冻结集 `contentSha256` 不匹配直接抛错（评测器与数据集属 L0，只读哈希锁）；
  * - `deepseek` 付费后端必须显式 `allowPaid: true`，否则拒绝（不得自动烧 API 额度）；
@@ -47,6 +47,7 @@ import type {
 import { evaluateBatch2TaskOutcome, materializeBatch2Fixtures, sha256File } from './task-e2e-batch2-verifier.ts'
 import { evaluateDeclarativeTaskOutcome, materializeDeclarativeFixtures } from './task-e2e-declarative-verifier.ts'
 import { evaluateTaskOutcome, materializeTaskFixtures } from './task-e2e-verifier.ts'
+import { readVoidiaEnv, resolveVoidiaDir } from '../core/env-compat.ts'
 
 export type E2EBackend = 'deepseek' | 'local' | 'scripted'
 export type E2ESandbox = 'local' | 'appcontainer'
@@ -61,7 +62,7 @@ export interface LoadedFrozenDataset {
   tasks: Map<string, any>
 }
 
-const PROTECTED_PREFIXES = ['c:\\voidia-data', 'c:\\voidia-workspace']
+const PROTECTED_PREFIXES = ['c:\\voidia-data', 'c:\\voidia-workspace', 'c:\\prts-data', 'c:\\prts-workspace']
 
 /** 拒绝落在受保护数据根/真实工作区下的路径（大小写与分隔符无关）。 */
 export function assertNotProtectedPath(p: string): void {
@@ -114,14 +115,14 @@ function configureE2EEnvironment(opts: {
   process.env.VOIDIA_EMBED = '0'
   process.env.VOIDIA_RERANK = '0'
   process.env.VOIDIA_SANDBOX_BACKEND = opts.sandbox
-  process.env.VOIDIA_FACT_QUOTA ??= '2'
+  if (readVoidiaEnv(process.env, 'VOIDIA_FACT_QUOTA') === undefined) process.env.VOIDIA_FACT_QUOTA = '2'
   if (opts.backend === 'deepseek') {
     if (opts.allowPaid !== true) {
       throw new Error('deepseek backend is paid; pass allowPaid explicitly (refusing to spend API credits automatically)')
     }
     const loaded = loadApiKey({
-      target: 'VOIDIA/DeepSeek',
-      keyFile: 'C:/voidia-data/secrets/deepseek.key',
+      target: 'Voidia/DeepSeek',
+      keyFile: `${resolveVoidiaDir('data').replace(/\\/g, '/')}/secrets/deepseek.key`,
       envName: 'DEEPSEEK_API_KEY',
     })
     if (!loaded.key) throw new Error('missing DeepSeek API key')

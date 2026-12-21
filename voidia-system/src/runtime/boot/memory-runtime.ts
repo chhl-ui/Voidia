@@ -31,6 +31,7 @@ import {
 import { createMemoryTools } from '../tools/memory-tools.ts'
 import { isLocalLoopbackBaseUrl } from '../providers/anthropic-sse-compat.ts'
 import type { DisposeRegistry } from './disposables.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 function envNum(name: string, fallback: number): number {
   const raw = Number(process.env[name] ?? '')
@@ -201,12 +202,12 @@ export function setupMemoryRetrieval(input: {
     isSessionLocalOnly,
   } = input
 
-  const reranker = process.env.VOIDIA_RERANK === '1'
+  const reranker = readVoidiaEnv(process.env, 'VOIDIA_RERANK') === '1'
     ? new PythonReranker({
-      script: process.env.VOIDIA_RERANK_SCRIPT
+      script: readVoidiaEnv(process.env, 'VOIDIA_RERANK_SCRIPT')
         ?? fileURLToPath(new URL('../../../scripts/rerank-server.py', import.meta.url)),
-      ...(process.env.VOIDIA_RERANK_PYTHON === undefined ? {} : { python: process.env.VOIDIA_RERANK_PYTHON }),
-      ...(process.env.VOIDIA_RERANK_MODEL === undefined ? {} : { model: process.env.VOIDIA_RERANK_MODEL }),
+      ...(readVoidiaEnv(process.env, 'VOIDIA_RERANK_PYTHON') === undefined ? {} : { python: readVoidiaEnv(process.env, 'VOIDIA_RERANK_PYTHON') }),
+      ...(readVoidiaEnv(process.env, 'VOIDIA_RERANK_MODEL') === undefined ? {} : { model: readVoidiaEnv(process.env, 'VOIDIA_RERANK_MODEL') }),
       timeoutMs: envNum('VOIDIA_RERANK_TIMEOUT_MS', 10_000),
     })
     : undefined
@@ -214,8 +215,8 @@ export function setupMemoryRetrieval(input: {
 
   // M3 加固：三投影已继承 sensitivity，并在 Tier1/自动注入/工具召回时锁会话，
   // 不再因配置了 localOnlyRoots 而整体关闭认知编译。
-  const cognitiveCompile = process.env.VOIDIA_COGNITIVE_COMPILE !== 'off'
-  const cognitiveRecall = process.env.VOIDIA_COGNITIVE_RECALL !== 'off'
+  const cognitiveCompile = readVoidiaEnv(process.env, 'VOIDIA_COGNITIVE_COMPILE') !== 'off'
+  const cognitiveRecall = readVoidiaEnv(process.env, 'VOIDIA_COGNITIVE_RECALL') !== 'off'
   const cognitiveRecallOpts = cognitiveRecall
     ? {
         policyQuota: 4,
@@ -291,7 +292,7 @@ export function setupMemoryScheduler(input: {
       : {}),
   })
 
-  const memoryScheduler = (memory === undefined || process.env.VOIDIA_CONSOLIDATE === 'off') ? undefined : attachMemoryScheduler({
+  const memoryScheduler = (memory === undefined || readVoidiaEnv(process.env, 'VOIDIA_CONSOLIDATE') === 'off') ? undefined : attachMemoryScheduler({
     store: memory,
     gpuMutex,
     arbiter,
@@ -306,8 +307,8 @@ export function setupMemoryScheduler(input: {
       }))
       : undefined,
     idleMs: envNum('VOIDIA_CONSOLIDATE_IDLE_MS', 3000),
-    rulesMaxTurns: parseRulesMaxTurns(process.env.VOIDIA_CONSOLIDATE_RULES_MAX),
-    factsLimit: parseFactsLimit(process.env.VOIDIA_CONSOLIDATE_FACTS_MAX),
+    rulesMaxTurns: parseRulesMaxTurns(readVoidiaEnv(process.env, 'VOIDIA_CONSOLIDATE_RULES_MAX')),
+    factsLimit: parseFactsLimit(readVoidiaEnv(process.env, 'VOIDIA_CONSOLIDATE_FACTS_MAX')),
     compileCognitive: retrieval.cognitiveCompile,
     skipLocalOnly: !isLocalLoopbackBaseUrl(consolidateOpenAi.baseUrl),
     ...(resolveSessionPersonaScope === undefined ? {} : { resolveSessionPersonaScope }),

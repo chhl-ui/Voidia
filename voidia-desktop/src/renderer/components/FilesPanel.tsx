@@ -16,7 +16,7 @@ type Listing = {
   error?: string
 }
 
-const viewKey = 'voidia.files.view'
+const viewKey = 'prts.files.view'
 const names = new Intl.Collator('zh-CN',{numeric:true})
 
 function moveFocus(e: KeyboardEvent<HTMLDivElement>) {

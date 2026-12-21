@@ -52,7 +52,7 @@ test('TD4 parseSummaryFields 解析归档摘要结构化键值行', () => {
 })
 
 test('TD5 inferLangFromPath 按后缀推断高亮语言', () => {
-  assert.equal(td.inferLangFromPath('C:\\voidia-system\\src\\app.ts'), 'ts')
+  assert.equal(td.inferLangFromPath('C:\\prts-system\\src\\app.ts'), 'ts')
   assert.equal(td.inferLangFromPath('build_ppt.py'), 'python')
   assert.equal(td.inferLangFromPath('deploy.ps1'), 'pwsh')
   assert.equal(td.inferLangFromPath('unknown.bin'), 'text')

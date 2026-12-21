@@ -1,5 +1,5 @@
 /**
- * VOIDIA · DOT GRID 帧驱动动效纯算法（从 renderer/pixel/motion.js 移植，可单测）。
+ * Voidia · DOT GRID 帧驱动动效纯算法（从 renderer/pixel/motion.js 移植，可单测）。
  * 约束：所有动效按离散帧改写，不使用 CSS transition / animation。
  */
 

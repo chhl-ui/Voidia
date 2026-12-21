@@ -4,7 +4,7 @@
  * 为什么搬进测试目录：探针在 scratch 里 CI 不跑，「机制可用」这条结论就不可重复验证
  * （议事会 yaoguang 席指出，成立）。
  *
- * 验的是 DSH 的 `ctx.agents.create()` 在 VOIDIA 运行时里能否承载 Router/Worker 双层：
+ * 验的是 DSH 的 `ctx.agents.create()` 在 Voidia 运行时里能否承载 Router/Worker 双层：
  *   A. 带 subagent meta 的 create 不抛错
  *   B. root 与 sub 两个 agent 同时存在
  *   C. session 头真记住血缘（origin / parentSession / delegationDepth / agentPreset）

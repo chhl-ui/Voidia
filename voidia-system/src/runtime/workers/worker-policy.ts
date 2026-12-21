@@ -4,6 +4,7 @@
  */
 import { formatUnknownError } from '../../core/error-text.ts'
 import { isLocalLoopbackBaseUrl } from '../providers/anthropic-sse-compat.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export type WorkerProfileId = 'researcher' | 'coder' | 'analyst' | 'verifier'
 
@@ -74,7 +75,7 @@ export function applySubtaskToolPolicy(scoped: unknown, allowed?: readonly strin
  * 避免父+子会话串联超过单轮总时限；支持 `VOIDIA_SUBTASK_EFFORT=low|high|max|default|inherit` 覆盖。
  */
 export function resolveSubtaskReasoningEffort(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const raw = env.VOIDIA_SUBTASK_EFFORT?.trim().toLowerCase()
+  const raw = readVoidiaEnv(env, 'VOIDIA_SUBTASK_EFFORT')?.trim().toLowerCase()
   if (raw === 'default' || raw === 'inherit') return undefined
   if (raw === 'low' || raw === 'high' || raw === 'max') return raw
   return isLocalLoopbackBaseUrl(env.DEEPSEEK_BASE_URL) ? 'low' : undefined

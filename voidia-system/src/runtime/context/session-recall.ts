@@ -2,7 +2,7 @@
  * ⑦ 跨会话连续（S4）：新会话开场，从任务账本 + 意图库 + 近期情景重建
  * 「上次聊到哪里」，**不整体塞上一段聊天**。
  *
- * 依据 `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.3 第 ⑦ 条；
+ * 依据 `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.3 第 ⑦ 条；
  * 切片位置见 `docs/context-assembly-status.md` 第三节 S4。
  *
  * ## 为什么是三个数据源，各自独立容错

@@ -141,10 +141,10 @@ test('S4-U2 tryCreateBudgetedChannelNote enforces Scheme A and decrements Silenc
       })
       assert.equal(inPriestess.created, false)
 
-      // 1st extreme event under VOIDIA -> created + hinted + SilenceBudget incremented!
+      // 1st extreme event under Voidia -> created + hinted + SilenceBudget incremented!
       const r1 = tryCreateBudgetedChannelNote({
         store: notes,
-        activePersona: 'voidia',
+        activePersona: 'prts',
         valence: -0.85,
         arousal: 0.85,
         silenceBudget: budget,
@@ -158,7 +158,7 @@ test('S4-U2 tryCreateBudgetedChannelNote enforces Scheme A and decrements Silenc
       // Within minGapMs -> blocked
       const rGap = tryCreateBudgetedChannelNote({
         store: notes,
-        activePersona: 'voidia',
+        activePersona: 'prts',
         valence: 0.9,
         arousal: 0.9,
         silenceBudget: budget,
@@ -171,7 +171,7 @@ test('S4-U2 tryCreateBudgetedChannelNote enforces Scheme A and decrements Silenc
       // After minGapMs -> 2nd note hits dailyCap
       const r2 = tryCreateBudgetedChannelNote({
         store: notes,
-        activePersona: 'voidia',
+        activePersona: 'prts',
         valence: 0.82,
         arousal: 0.88,
         silenceBudget: budget,
@@ -184,7 +184,7 @@ test('S4-U2 tryCreateBudgetedChannelNote enforces Scheme A and decrements Silenc
       // 3rd note -> blocked by dailyCap
       const r3 = tryCreateBudgetedChannelNote({
         store: notes,
-        activePersona: 'voidia',
+        activePersona: 'prts',
         valence: -0.95,
         arousal: 0.95,
         silenceBudget: budget,
@@ -198,7 +198,7 @@ test('S4-U2 tryCreateBudgetedChannelNote enforces Scheme A and decrements Silenc
       budget.setFocusSilent(true)
       const rFocus = tryCreateBudgetedChannelNote({
         store: notes,
-        activePersona: 'voidia',
+        activePersona: 'prts',
         valence: -0.95,
         arousal: 0.95,
         silenceBudget: budget,
@@ -370,8 +370,8 @@ test('S4-U4 owner-query exposes Scheme-A-safe proactive, returnHandoff, kb.relat
       })
       notes.unlockForPersona('priestess', created.noteId, nowMs)
 
-      // Active persona = voidia -> ZERO body leakage
-      let activePersona = 'voidia'
+      // Active persona = prts -> ZERO body leakage
+      let activePersona = 'prts'
       const query = createOwnerQuery({
         ledger,
         memory,
@@ -381,7 +381,7 @@ test('S4-U4 owner-query exposes Scheme-A-safe proactive, returnHandoff, kb.relat
         silenceBudget: budget,
         persona: {
           activePreset: () => activePersona,
-          listPresets: () => ['voidia', 'priestess'],
+          listPresets: () => ['prts', 'priestess'],
         },
         sessionsRoot: join(dir, 'sessions'),
         currentSessionId: () => 's1',
@@ -390,7 +390,7 @@ test('S4-U4 owner-query exposes Scheme-A-safe proactive, returnHandoff, kb.relat
       const proVoidia = await query({ type: 'query', id: 'q1', what: 'proactive' })
       if (!proVoidia.ok) throw Error(proVoidia.error.message)
       const p1 = proVoidia.data as Record<string, any>
-      assert.equal(p1.activePersona, 'voidia')
+      assert.equal(p1.activePersona, 'prts')
       assert.deepEqual(p1.unlockedNotes, [])
       assert.doesNotMatch(JSON.stringify(p1), /SECRET_PRIESTESS_ONLY_BODY/)
       assert.ok(p1.returnHandoff)

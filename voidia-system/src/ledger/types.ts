@@ -158,7 +158,7 @@ export interface LedgerEventRow {
 }
 
 export interface LedgerExportDoc {
-  format: 'voidia-ledger/1'
+  format: 'voidia-ledger/1' | 'prts-ledger/1'
   events: LedgerEventRow[]
 }
 

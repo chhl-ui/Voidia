@@ -22,7 +22,7 @@
 | `renderer/pixel/index.html` | 新 DOM 壳：topbar / main stage / comms / composer / modal / approval / toasts。无内联样式，无旧主题引用 |
 | `renderer/pixel/pixel.css` | 全部令牌与视觉：背景场、topbar、卡片、focus、任务/记忆/资产/设备/健康/运行/探索/文件、COMMS、弹窗、responsive、reduced-motion |
 | `renderer/pixel/app.js` | 单文件浏览器渲染逻辑：状态 S、缓存 RPC、push 分发、10 面板渲染、业务操作、对话框、审批、附件、命令面板、快捷键、init |
-| `renderer/pixel/markdown.js` | 从旧渲染层复制的纯 markdown renderer（`window.VOIDIAMarkdown`），只做消息正文渲染 |
+| `renderer/pixel/markdown.js` | 从旧渲染层复制的纯 markdown renderer（`window.VoidiaMarkdown`），只做消息正文渲染 |
 | `main.cjs` | `THEME` 默认 `pixel`；`IS_PIXEL` 默认加载新入口；overlay 高度 56；默认/最小窗口 1440×900 / 960×600 |
 | `theme-chrome.cjs` | 新增 `pixel: {color:'#080c0c', symbolColor:'#dfeee5'}` |
 | `dev/mock-main.cjs` | `pixel` 全屏截图；`pixel-actions` 与 `pixel-approval` 交互冒烟 |
@@ -34,7 +34,7 @@
 ## 3. 信息架构
 
 ```
-56px topbar: VOIDIA PIXEL//OPS | 01总览 02任务 03记忆 04主动 05演进 06设备 07哨兵 08运行 09探索 00文件 | 人格切换 链路 阶段 时钟
+56px topbar: Voidia PIXEL//OPS | 01总览 02任务 03记忆 04主动 05演进 06设备 07哨兵 08运行 09探索 00文件 | 人格切换 链路 阶段 时钟
 ─────── main stage (flex, container-query) ───────┼─── 7px drag rail ─── COMMS（默认 605px @1440）───
 stage-head: 序号 页面名 英文副题                  │ header: 像素头像 名字 SESSION 新建/中止
 panel-scroll: 当前模块，内部滚动                  │ stream: 事件/工具/消息，内部滚动
@@ -43,7 +43,7 @@ panel-scroll: 当前模块，内部滚动                  │ stream: 事件/�
 ```
 
 - 十个 tab 不是九个：旧的「文件」入口保留为 `00`，`Ctrl+0`。
-- COMMS 宽度 `clamp(440px, 42vw, 720px)`：1440×900 下 605px；分隔线覆盖层使用 pointer capture，左右每步 24px，双击 / Home / Enter 复位，用户设置存 localStorage `voidia.pixel.commsWidth`。COMMS 头部 ⤢ / `Ctrl+\` 切 `.chat-max`（隐藏 `.stage` 与分隔线，对话占 1440px）。`.stage` 是 inline-size container：≤900px 折成 2×2 统计，≤760px 折成单列焦点/主从/网格。
+- COMMS 宽度 `clamp(440px, 42vw, 720px)`：1440×900 下 605px；分隔线覆盖层使用 pointer capture，左右每步 24px，双击 / Home / Enter 复位，用户设置存 localStorage `prts.pixel.commsWidth`。COMMS 头部 ⤢ / `Ctrl+\` 切 `.chat-max`（隐藏 `.stage` 与分隔线，对话占 1440px）。`.stage` 是 inline-size container：≤900px 折成 2×2 统计，≤760px 折成单列焦点/主从/网格。
 - 进入页面先 `query` 一次，再渲染；`state/patch` 后 180ms debounce 刷新当前面板。
 - 默认视图 `overview`；`persona` 启动同步若返回 `priestess` 则切换主题与视图。
 
@@ -102,7 +102,7 @@ panel-scroll: 当前模块，内部滚动                  │ stream: 事件/�
 
 ## 6. 已知边界 / 尚未做
 
-- **真链路未重跑**：验证数据来自 mock；未接真实 `C:\voidia-data` 或 `chat:serve`，没有生产数据截图，也没有新的 `smoke.cjs`/`--autoprompt` 证据。
+- **真链路未重跑**：验证数据来自 mock；未接真实 `C:\prts-data` 或 `chat:serve`，没有生产数据截图，也没有新的 `smoke.cjs`/`--autoprompt` 证据。
 - **未覆盖的旧功能**：开机仪式/唤醒检查（有意去掉）、Object Pinning 引用对象、剪贴板贴图 `saveClipboardImage`、设备确认令牌两段流程、`run.promote` 按钮、snapshot / workspace.undo（协议注释补了 `snapshots`，但 preload/pipe-client 未接 Owner Protocol v2）。
 - **可访问性**：未做 WCAG/屏幕阅读器评测；若干 mono 微标签 9–10.5px 是视觉信息层级的一部分，不能把“截图可读”当合规。已具备 focus-visible、title/aria-label、键盘关闭/确认与 reduced-motion。
 - **旧冻结层**：`renderer/workbench/` 仍被旧测试作为文本/VM 目标；默认不会加载。

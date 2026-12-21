@@ -4,6 +4,7 @@
 import { decayedImportance, IMPORTANCE_HALF_LIFE_DAYS } from './lifecycle.ts'
 import { DEFAULT_FACT_MIN_IMPORTANCE } from './observability-ops.ts'
 import type { IntentRow, IntentStatus, PersonaScope } from './types.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 export { DEFAULT_FACT_MIN_IMPORTANCE } from './observability-ops.ts'
 
@@ -51,7 +52,7 @@ export const BASELINE_FACT_IMPORTANCE = 0.5
 export function resolveFactMinImportance(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const raw = Number(env.VOIDIA_CLOCK_FACT_MIN_IMPORTANCE ?? '')
+  const raw = Number(readVoidiaEnv(env, 'VOIDIA_CLOCK_FACT_MIN_IMPORTANCE') ?? '')
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_FACT_MIN_IMPORTANCE
 }
 
@@ -111,7 +112,7 @@ export function toIntentRow(r: RawIntentRow): IntentRow {
  * 的内容，说明时间信号在该题型上是负资产。改默认值之前必须用评测对照，不靠直觉。
  */
 export const RECENCY_WEIGHT = (() => {
-  const raw = Number(process.env.VOIDIA_RECENCY_WEIGHT ?? '0.1')
+  const raw = Number(readVoidiaEnv(process.env, 'VOIDIA_RECENCY_WEIGHT') ?? '0.1')
   return Number.isFinite(raw) && raw >= 0 ? raw : 0.1
 })()
 
@@ -161,7 +162,7 @@ export function rowImportance(
  * `turnEntities` 的查询文本（模块级导出，供计划测试用）。
  *
  * 为什么它值得单独抽出来：`e.scope = ?` 若留在 JOIN 条件上，SQLite 会选
- * 「先扫 scope='voidia' 的全部实体、再逐个回查 mentions」——基准库（71.7 万条
+ * 「先扫 scope='prts' 的全部实体、再逐个回查 mentions」——基准库（71.7 万条
  * mentions）上单次 **646ms**；装配每轮调它一次，把 V1-16 端到端 p95 推到 1610ms。
  * 差异无法用行为断言捕捉，只能靠 `EXPLAIN QUERY PLAN`，
  * 见 `test/memory/turn-entities-plan.test.ts`。
@@ -177,6 +178,7 @@ export function resolvePersonaScope(preset: string | undefined): PersonaScope {
   if (preset === undefined) return 'shared'
   const norm = preset.trim().toLowerCase()
   if (norm === '' || norm === 'shared') return 'shared'
+  if (norm === 'voidia') return 'prts'
   return norm
 }
 

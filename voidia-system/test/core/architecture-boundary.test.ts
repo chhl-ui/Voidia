@@ -295,7 +295,7 @@ test('AB3 全仓生产源码与依赖清单零 @deepseek-ai/* / cordis（Decisio
     violations.push('package-lock.json 仍包含 @deepseek-ai/* 残留条目')
   }
   assert.equal(existsSync(join(REPO_ROOT, 'src', 'runtime', 'dsh')), false, 'src/runtime/dsh/ 应已删除')
-  assert.equal(existsSync(join(REPO_ROOT, 'config', 'voidia.yml')), false, 'config/voidia.yml 应已删除')
+  assert.equal(existsSync(join(REPO_ROOT, 'config', 'prts.yml')), false, 'config/prts.yml 应已删除')
   assert.equal(existsSync(join(REPO_ROOT, 'src', 'runtime', 'boot', 'l3-plugins.ts')), false, 'l3-plugins.ts 应已删除')
   assert.deepEqual(violations, [], `全仓零 @deepseek-ai/* 红线违规：\n${violations.join('\n')}`)
 })

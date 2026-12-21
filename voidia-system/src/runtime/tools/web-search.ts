@@ -1,3 +1,4 @@
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /**
  * server-side `web_search` 接线。
  *
@@ -38,7 +39,7 @@ export function registerWebSearch(
   registry: ExtensionRegistryLike | undefined,
   deps: WebSearchDeps = {},
 ): (() => Promise<void>) | undefined {
-  const enabled = deps.enabled ?? process.env.VOIDIA_WEB_SEARCH === '1'
+  const enabled = deps.enabled ?? readVoidiaEnv(process.env, 'VOIDIA_WEB_SEARCH') === '1'
   if (!enabled) return undefined
   if (registry === undefined) {
     // 只在「开了却拿不到服务」时报一行：静默跳过会让人以为搜索生效了，
@@ -47,7 +48,7 @@ export function registerWebSearch(
     return undefined
   }
 
-  const raw = deps.maxUses ?? Number(process.env.VOIDIA_WEB_SEARCH_MAX_USES ?? '3')
+  const raw = deps.maxUses ?? Number(readVoidiaEnv(process.env, 'VOIDIA_WEB_SEARCH_MAX_USES') ?? '3')
   // 非法值回落 3：max_uses 配成 0 或 NaN 等于「挂了个不会用的工具」，比不挂更迷惑。
   const maxUses = Number.isFinite(raw) && raw >= 1 ? Math.min(20, Math.floor(raw)) : 3
 

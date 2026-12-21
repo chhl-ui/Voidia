@@ -78,7 +78,7 @@ const EXT_TO_IMAGE_MIME: Record<string, ImageMediaType> = {
   '.gif': 'image/gif',
 }
 
-const IMAGE_REF_RE = /\[voidia:image\s+id=(att-[a-f0-9]{20})\s+mime=([a-z0-9/+-]+)\s+dims=(\d+)x(\d+)\s+bytes=(\d+)(?:\s+name=([^\]]+))?\]/g
+const IMAGE_REF_RE = /\[prts:image\s+id=(att-[a-f0-9]{20})\s+mime=([a-z0-9/+-]+)\s+dims=(\d+)x(\d+)\s+bytes=(\d+)(?:\s+name=([^\]]+))?\]/g
 
 export function inferImageMediaType(filePath: string, declared?: string): ImageMediaType | undefined {
   if (declared !== undefined) {
@@ -117,8 +117,8 @@ export function formatImageAttachmentRef(ref: SavedImageAttachment): string {
   const dims = `${Math.max(0, Math.floor(ref.width ?? 0))}x${Math.max(0, Math.floor(ref.height ?? 0))}`
   const bytes = Math.max(0, Math.floor(ref.bytes ?? 0))
   return safeName
-    ? `[voidia:image id=${id} mime=${ref.mediaType} dims=${dims} bytes=${bytes} name=${safeName}]`
-    : `[voidia:image id=${id} mime=${ref.mediaType} dims=${dims} bytes=${bytes}]`
+    ? `[prts:image id=${id} mime=${ref.mediaType} dims=${dims} bytes=${bytes} name=${safeName}]`
+    : `[prts:image id=${id} mime=${ref.mediaType} dims=${dims} bytes=${bytes}]`
 }
 
 export function parseImageAttachmentRefs(text: string): SavedImageAttachment[] {

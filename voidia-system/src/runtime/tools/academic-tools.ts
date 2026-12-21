@@ -56,7 +56,7 @@ const DEFAULT_LIMIT = 5
 const MAX_LIMIT = 10
 const DEFAULT_TIMEOUT_MS = 20_000
 const MAX_ABSTRACT_CHARS = 500
-const USER_AGENT = 'VOIDIA-Research-Assistant/1.0 (+https://github.com/voidia-system)'
+const USER_AGENT = 'Voidia-Research-Assistant/1.0 (+https://github.com/chhl-ui/Voidia)'
 
 function sessionOf(exec: unknown): string {
   return (exec as { agent?: { session?: { id?: string } } } | undefined)?.agent?.session?.id ?? ''

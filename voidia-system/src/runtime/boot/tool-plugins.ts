@@ -35,7 +35,7 @@ export function createToolPlugins(config: ResolvedVoidiaConfig, dataRoot: string
   const statuses = new Map<string, ManagedToolStatus>()
   const disabled = config.config.plugins.disabled
   const installed = new Map<BuiltinPluginId, readonly string[]>()
-  const configPath = config.sourcePath ?? join(dataRoot, 'voidia.config.json')
+  const configPath = config.sourcePath ?? join(dataRoot, 'prts.config.json')
   function install<T extends LoadedTools>(id: BuiltinPluginId, factory: () => T | undefined): T | undefined {
     if (installed.has(id)) throw new Error(`重复注册插件 ${id}`)
     if (disabled.includes(id)) {

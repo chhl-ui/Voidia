@@ -82,7 +82,7 @@ test('L4 permanent 永不退役，benchmark 不被生产作业改写', () => {
   const m = MemoryStore.open(t.db())
   try {
     const permanentId = m.assertFact({
-      actor: 'owner', subject: '博士', predicate: '是', object: 'VOIDIA 的所有者',
+      actor: 'owner', subject: '博士', predicate: '是', object: 'Voidia 的所有者',
       provenance: 'stated', confirmationBasis: 'owner-stated', retentionClass: 'permanent',
     })
     const benchId = m.assertFact({
@@ -92,7 +92,7 @@ test('L4 permanent 永不退役，benchmark 不被生产作业改写', () => {
     const r = m.retireFacts({ nowMs: Date.now() + 900 * DAY })
     assert.equal(r.retired.length, 0)
     assert.notEqual(permanentId, benchId)
-    assert.equal(m.search({ text: 'VOIDIA', nowMs: Date.now() + 900 * DAY }).length, 1)
+    assert.equal(m.search({ text: 'Voidia', nowMs: Date.now() + 900 * DAY }).length, 1)
     assert.equal(m.search({ text: '光学', nowMs: Date.now() + 900 * DAY }).length, 0,
       'benchmark 默认不进检索（origin 过滤），与退役无关')
   } finally {
@@ -205,7 +205,7 @@ test('L9 lifecycleStats 暴露分桶与最近候选', () => {
   const m = MemoryStore.open(t.db())
   try {
     m.assertFact({
-      actor: 'owner', subject: '博士', predicate: '是', object: 'VOIDIA 的所有者',
+      actor: 'owner', subject: '博士', predicate: '是', object: 'Voidia 的所有者',
       provenance: 'stated', confirmationBasis: 'owner-stated', retentionClass: 'permanent',
     })
     m.assertFact({

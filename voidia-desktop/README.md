@@ -1,4 +1,4 @@
-# 空想 · Voidia 桌面端 (`voidia-desktop`)
+# voidia-desktop
 
 ## 当前桌面（2026-12-20）
 
@@ -6,9 +6,9 @@
 
 按 **Ctrl+K** 查找功能或会话，**Ctrl+M** 打开神经画布，**Ctrl+B** 使用自由白板。最近会话区分「继续对话」和「查看记录」。预览记录后关闭即可回到原处，草稿按会话保留。
 
-「演进与插件」分「内置插件」「组合插件」「扩展插件」三个入口。「内置插件」可搜索 11 组工具、切换启停并撤销待生效的变更；开关在服务重启后生效。「组合插件」可导入 `voidia-package/1` 清单、含 `manifest.json` 的文件夹或单个 `SKILL.md`，把多个 CLI 命令、MCP 服务与配套 Skill 作为一个功能包审阅、启停、回退或卸载，也可引用已有共享 MCP 服务。安装默认停用，启用需重启 VOIDIA 服务，停用立即生效。「扩展插件」可导入核心仓的 `examples/mean.plugin.json`，或点「生成草案」调用配置的模型，审阅源码、参数和隔离测试后批准并重启加载。使用说明见核心仓的 `docs/guides/native-plugins.md`。运行 `npm run test:desktop -- --plugins` 可离线复测管理界面。
+「演进与插件」分「内置插件」「组合插件」「扩展插件」三个入口。「内置插件」可搜索 11 组工具、切换启停并撤销待生效的变更；开关在服务重启后生效。「组合插件」可导入 `voidia-package/1` 清单、含 `manifest.json` 的文件夹或单个 `SKILL.md`，把多个 CLI 命令、MCP 服务与配套 Skill 作为一个功能包审阅、启停、回退或卸载，也可引用已有共享 MCP 服务。安装默认停用，启用需重启 Voidia 服务，停用立即生效。「扩展插件」可导入核心仓的 `examples/mean.plugin.json`，或点「生成草案」调用配置的模型，审阅源码、参数和隔离测试后批准并重启加载。使用说明见核心仓的 `docs/guides/native-plugins.md`。运行 `npm run test:desktop -- --plugins` 可离线复测管理界面。
 
-双击桌面 VOIDIA 或运行 `voidia-desktop.cmd`。默认入口是 `src/renderer` 的 React 工作台。左侧导航分为工作区、智能、系统三组。并排时可拖动分隔线调整对话宽度，双击复位。「项目与会话」优先展示当前会话所在的项目，点会话名查看记录，点「继续」切换。项目归类、归档和回收站也在这里。
+双击桌面 Voidia 或运行 `voidia-desktop.cmd`。默认入口是 `src/renderer` 的 React 工作台。左侧导航分为工作区、智能、系统三组。并排时可拖动分隔线调整对话宽度，双击复位。「项目与会话」优先展示当前会话所在的项目，点会话名查看记录，点「继续」切换。项目归类、归档和回收站也在这里。
 
 首次使用请先运行 `npm ci`。启动器在构建入口缺失时执行 `npm run build`。更新源码后可用 `npm start` 重新构建并启动窗口。接入已有服务需要同一 `VOIDIA_DATA_ROOT`。运行 `npm run test:desktop` 在隔离环境检查七个入口。
 
@@ -28,9 +28,9 @@
 
 以下为旧界面的设计、调试和测试记录。当前默认入口及支持范围以上面的工作台说明为准。
 
-VOIDIA 桌面终端。Electron 壳，主进程经 Windows 命名管道连 `voidia-system` 的 `chat:serve` 所有者通道——渲染层只使用 preload 暴露的 `window.voidia`，不 import 受保护核心实现。
+空想（Voidia）桌面终端。Electron 壳，主进程经 Windows 命名管道连 `voidia-system` 的 `chat:serve` 所有者通道——渲染层只使用 preload 暴露的 `window.voidia`，不 import 受保护核心实现。
 
-**M4 当前状态（2026-12-16 起）**：默认桌面重构为 **VOIDIA · FIELD GRID（点阵工作台）**，仍位于 `renderer/pixel/`；冷灰白底 + 18px 点阵网格、中文正常黑体、像素只用于数字和图标、唯一橙色强调色、全部动效按帧跳变。旧 `glass` 工作台与旧主题保留为冻结对照，不再默认加载。设计与实现记录：
+**M4 当前状态（2026-12-16 起）**：默认桌面重构为 **Voidia · FIELD GRID（点阵工作台）**，仍位于 `renderer/pixel/`；冷灰白底 + 18px 点阵网格、中文正常黑体、像素只用于数字和图标、唯一橙色强调色、全部动效按帧跳变。旧 `glass` 工作台与旧主题保留为冻结对照，不再默认加载。设计与实现记录：
 
 - [FIELD GRID 设计系统](./DESIGN.md) · [FIELD GRID 实现与验证](./docs/m4/field-grid-implementation.md) · [M4 索引与截图](./docs/m4/README.md)
 - 历史版本：[PIXEL//OPS 实现记录（旧暗色版）](./docs/m4/pixel-implementation.md)
@@ -39,7 +39,7 @@ VOIDIA 桌面终端。Electron 壳，主进程经 Windows 命名管道连 `voidi
 ## 启动
 
 ```cmd
-C:\voidia-desktop\voidia-desktop.cmd
+C:\prts-desktop\voidia-desktop.cmd
 ```
 
 serve 未运行时脚本会自动在新窗口拉起 `npm run chat:serve`（按 endpoint 里的 pid 探活）。
@@ -55,13 +55,13 @@ set VOIDIA_THEME=arknights                                 :: 旧主题仍可显
 
 ```cmd
 rem 终端 1：起服务端
-cd C:\voidia-system
-set VOIDIA_DATA_ROOT=C:\voidia-data && set VOIDIA_WORKSPACE=C:\voidia-workspace && ^
-set VOIDIA_CONFIG=C:\voidia-system\config\voidia.yml && set VOIDIA_SANDBOX_BACKEND=appcontainer
+cd C:\prts-system
+set VOIDIA_DATA_ROOT=C:\prts-data && set VOIDIA_WORKSPACE=C:\prts-workspace && ^
+set VOIDIA_CONFIG=C:\prts-system\config\prts.yml && set VOIDIA_SANDBOX_BACKEND=appcontainer
 npm run chat:serve
 
 rem 终端 2：起 UI
-cd C:\voidia-desktop
+cd C:\prts-desktop
 node_modules\.bin\electron.cmd .
 ```
 
@@ -69,13 +69,13 @@ node_modules\.bin\electron.cmd .
 
 ## 当前桌面：FIELD GRID 冷灰白点阵
 
-- **布局**：64px 顶栏（像素徽标 + 10 模块点阵序号/中文名、X-RAY、VOIDIA/普瑞赛斯、链路/阶段/时钟）→ 主舞台 + 10px 可拖分隔线 + 右侧 COMMS。对话栏默认 `clamp(400px, 32vw, 500px)`（1440×900 下实测 **461px**）；拖动或键盘 ←/→ 可改宽，双击 / Home / Enter 复位，`Ctrl+\` 或对话头部展开按钮把对话切到整窗。默认窗口 1440×900，最小 960×600；标题栏 overlay 高 64。整页不滚动，主面板与消息流各自滚动；舞台用 `inline-size` 容器查询在 820px / 650px 两档折叠。
+- **布局**：64px 顶栏（像素徽标 + 10 模块点阵序号/中文名、X-RAY、Voidia/普瑞赛斯、链路/阶段/时钟）→ 主舞台 + 10px 可拖分隔线 + 右侧 COMMS。对话栏默认 `clamp(400px, 32vw, 500px)`（1440×900 下实测 **461px**）；拖动或键盘 ←/→ 可改宽，双击 / Home / Enter 复位，`Ctrl+\` 或对话头部展开按钮把对话切到整窗。默认窗口 1440×900，最小 960×600；标题栏 overlay 高 64。整页不滚动，主面板与消息流各自滚动；舞台用 `inline-size` 容器查询在 820px / 650px 两档折叠。
 - **十个模块**：`Ctrl+1..9` 依次是总览 / 任务 / 记忆 / 主动 / 演进 / 设备 / 哨兵 / 运行 / 探索，`Ctrl+0` 是文件。旧 README 的“九大面板”漏算的文件入口在新 UI 里保留为 `00 文件`。
 - **视觉**：冷灰白底 `#eef0f0` + 18px 径向点阵；纸片卡 `#fafbfa`、1px 线框、硬偏移阴影；唯一强调色为橙色 `#ff5a1f`（浅橙只做它的同色系底）。中文用正常黑体栈；5×7 点阵数字、3×5 序号与方块 SVG 图标是仅有的像素语言。普瑞赛斯把中性底调暖，**不换强调色**。
 - **总览**：焦点任务卡（标题、目标、NEXT、主操作、右侧橙色点阵 `lastCompletedStep`）→ 四个统计块（开放的计数/费用为点阵，路由/沙箱用正常黑体）→ 大号 `TOKEN ACTIVITY` 点阵柱图 + `CONTINUITY` → `TASK QUEUE` + `RUNTIME` → `RECEIPTS`。预算条为 20 段橙墨格；任务阶段、阻塞与上次驳回都来自真实查询。
 - **状态先于对话**：主舞台是确定性直操；COMMS 是持续使用的旁路。任务验收/驳回/暂停/绑定，记忆检索与钉住，专注静默与留言，资产审批/回滚/反思，设备安全复位，模型 effort/profile/route，探索 steer/prune，后台 resume/cancel 都走 `owner/mutate`，回执进 RECEIPTS。
 - **六项帧动效**（`renderer/pixel/motion.js`，全部由 rAF/帧函数改 DOM，无 CSS 补间）：点阵数字按位上下滚动、个位先停高位后停；点阵柱图按列左→右、列内自下而上逐点点亮，最新点为橙；切页旧页随机逐格消失→新页逐格出现，总时长 400ms；卡片悬停四档渐变网点（1→2→3→4，移开逐档退回），不靠 opacity；逐字光标先闪两轮，再逐字出字、数字橙色高亮、完成消失；20 格加载条逐格点亮、百分比每格 +5%、完成显示像素对勾。
-- **双人格**：VOIDIA 冷灰白 + 橙；普瑞赛斯只把中性底/面调暖（`#f0eeeb` / `#fbf9f6`），布局与橙色强调色不变。切换经 `persona.switch`，各自保留 stream；快捷键 `Ctrl+Shift+P`；主进程标题栏系统按钮配色随视图切换。
+- **双人格**：Voidia 冷灰白 + 橙；普瑞赛斯只把中性底/面调暖（`#f0eeeb` / `#fbf9f6`），布局与橙色强调色不变。切换经 `persona.switch`，各自保留 stream；快捷键 `Ctrl+Shift+P`；主进程标题栏系统按钮配色随视图切换。
 - **对话**：Enter 发送、Shift+Enter 换行；`/` 触发命令面板，↑↓ 选择，Tab/Enter 补全；输入为空时 ↑↓ 翻本会话历史。流式回复先完整排好 markdown（标题/表格/公式/代码），`clipDomToChars` 逐字露出、数字橙色高亮，`turn-end` 后等光标消失；host 与工具事件分样式，`tool` call→result 按 `callId` 配对并显示耗时/状态，可展开 output/diff。
 - **审批**：`approval.request` 全屏遮罩卡，列 capability 与 reason；v2 的 `decisionSummary` 会展开 headline / reason / scope / consequence / digestShort / stepNo / taskRevision 并显示 30 秒仅展示倒计时（到期不自动放行）。按钮或 `Y` 允许 / `N` 拒绝，经 `approval.answer {callId, allow}` 回传；等待期间 composer 禁用。
 - **附件与文件**：选择文件或拖入 `stageFiles` 后成为 chip；发送时附可读前缀 + wire attachments（空正文也可只发文件，本版未接到剪贴板贴图）。文件面板可浏览/搜索工作区、预览文本/代码/图片/CSV/JSON/PDF·DOCX·XLSX 结构、系统打开/定位。
@@ -93,9 +93,9 @@ node_modules\.bin\electron.cmd . --autoprompt=测试  :: Electron 真链路，�
 
 2026-12-16 FIELD GRID 重构实测：`npm test` **68/68 pass**（含 10 条纯算法动效契约与 14 条静态渲染/启动契约），`node --check renderer/pixel/app.js`、`motion.js`、`dev/mock-main.cjs`、`main.cjs` 通过；mock Electron 的 `pixel`（11 屏）、`pixel-motion`（17 张六项动效证据）、`pixel-actions`、`pixel-approval`、`pixel-wide`、`pixel-a1` 全部通过，脚本回读见 [FIELD GRID 实现记录](./docs/m4/field-grid-implementation.md)。
 
-**真实系统接线（2026-12-16）**：在真实 `C:\voidia-data` / `C:\voidia-workspace` 上以 `chat-supervisor.ts`（Owner v2.1、Native、model-profile=`deepseek`） + 真实 `main.cjs` Electron 连接成功；`link:"up"`，总览 / 任务 24 条 / 记忆命中 20 条 / 会话 118 条 / 文件 20 项 / 健康 / 运行 / 演进 / 设备 / 主动 / 探索全部渲染且无 error box；真实 `xray`、`provenance`（4 条 K1 证据）可打开。通过真实渲染层发送一条无工具短 prompt，DeepSeek 回复 `FIELD GRID REAL OK`，typewriter 中途与完成后回读正常（约 2.60s，cost +$0.002458）。期间真实数据“全部任务已结束”暴露的空焦点文案已改为带「新建任务 / 打开任务面板」按钮。另修复了两个启动链路问题：后台宿主关闭 stdout 后 main 进程 `console.log` 触发 EPIPE 弹错冻结链路（`main.cjs` stdout/stderr 守卫，`.shots/test-epipe.log` 复验通过）；桌面入口 `voidia-desktop.cmd` 默认指向已退役且不存在的 `config\voidia.yml`，supervisor 把它转成显式配置路径导致 `chat:serve` 启动即退（已改为只传存在的可选 JSON 配置，并在冷态下实测 `voidia-desktop.cmd --shot` 能启动真实 v2 端点并接入）。详细回读与清理记录见 [FIELD GRID 实现记录](./docs/m4/field-grid-implementation.md) §5。
+**真实系统接线（2026-12-16）**：在真实 `C:\prts-data` / `C:\prts-workspace` 上以 `chat-supervisor.ts`（Owner v2.1、Native、model-profile=`deepseek`） + 真实 `main.cjs` Electron 连接成功；`link:"up"`，总览 / 任务 24 条 / 记忆命中 20 条 / 会话 118 条 / 文件 20 项 / 健康 / 运行 / 演进 / 设备 / 主动 / 探索全部渲染且无 error box；真实 `xray`、`provenance`（4 条 K1 证据）可打开。通过真实渲染层发送一条无工具短 prompt，DeepSeek 回复 `FIELD GRID REAL OK`，typewriter 中途与完成后回读正常（约 2.60s，cost +$0.002458）。期间真实数据“全部任务已结束”暴露的空焦点文案已改为带「新建任务 / 打开任务面板」按钮。另修复了两个启动链路问题：后台宿主关闭 stdout 后 main 进程 `console.log` 触发 EPIPE 弹错冻结链路（`main.cjs` stdout/stderr 守卫，`.shots/test-epipe.log` 复验通过）；桌面入口 `voidia-desktop.cmd` 默认指向已退役且不存在的 `config\prts.yml`，supervisor 把它转成显式配置路径导致 `chat:serve` 启动即退（已改为只传存在的可选 JSON 配置，并在冷态下实测 `voidia-desktop.cmd --shot` 能启动真实 v2 端点并接入）。详细回读与清理记录见 [FIELD GRID 实现记录](./docs/m4/field-grid-implementation.md) §5。
 
-后续已直接启动桌面快捷方式验证：窗口 `VOIDIA · 点阵工作台` 正常打开并显示 `已接入 / 待命`，当前 UI 与真实 supervisor/serve 保持运行，可直接使用；要重启时再次点击桌面入口即可（已在运行的实例会被提到前台，或复用已运行服务）。
+后续已直接启动桌面快捷方式验证：窗口 `Voidia · 点阵工作台` 正常打开并显示 `已接入 / 待命`，当前 UI 与真实 supervisor/serve 保持运行，可直接使用；要重启时再次点击桌面入口即可（已在运行的实例会被提到前台，或复用已运行服务）。
 
 ## 界面预览（不连服务端）
 

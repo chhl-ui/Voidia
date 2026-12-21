@@ -107,7 +107,7 @@ test('AS1 auditMetaAssetImpact 排除私有与 Pool C，准确计算 with/withou
   assert.equal(rare?.verdict, 'insufficient-data')
 })
 
-test('AS2 voidia evolve audit-assets 纯只读 CLI 输出 JSON 审计报告', async () => {
+test('AS2 prts evolve audit-assets 纯只读 CLI 输出 JSON 审计报告', async () => {
   const t = makeTmp('voidia-audit-cli-')
   const root = t.dir
   const graph = MetaAssetGraph.open(join(root, 'meta-assets.sqlite'))

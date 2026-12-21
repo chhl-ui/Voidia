@@ -1,8 +1,8 @@
 /**
- * 本地模型后端自动拉起（生命周期跟随 VOIDIA）：
+ * 本地模型后端自动拉起（生命周期跟随 Voidia）：
  * - 只在「profile 配了启动命令 + 端点不可达 + 没有活着的持有者租约」时派生一次；
  * - 端点已可达绝不重复拉起；
- * - 租约带持有者 pid：持有者进程已死（上一代 VOIDIA 已退出、模型随之被 kill-on-close Job
+ * - 租约带持有者 pid：持有者进程已死（上一代 Voidia 已退出、模型随之被 kill-on-close Job
  *   杀掉）时租约立即失效，不能再挡住拉起——只比 mtime 的旧租约正是
  *   「模型根本没被拉起」的成因（08:29:36 那一代打印「已由另一实例拉起」后带着死端点启动）。
  */
@@ -66,7 +66,7 @@ test('LB3 端点不可达：派生一次（cmd.exe /c）、unref、写带持有�
       lockPath: lock,
     })
     assert.equal(r.action, 'started')
-    // unref 只让 VOIDIA 不因这个句柄保活；模型仍在 VOIDIA 的 Job 内，VOIDIA 退出即随之停止。
+    // unref 只让 Voidia 不因这个句柄保活；模型仍在 Voidia 的 Job 内，Voidia 退出即随之停止。
     assert.equal(unrefs, 1)
     assert.deepEqual(calls[0], ['cmd.exe', '/c', 'C:\\fake\\strata.cmd', 'serve', '--profile', 'C:\\fake\\p.json', '--quiet'])
     const lease = JSON.parse(readFileSync(lock, 'utf8')) as { pid?: unknown; at?: unknown }
@@ -117,7 +117,7 @@ test('LB6 官方预设（无端点）：skipped，不探活', async () => {
   assert.equal(fetched, 0)
 })
 
-test('LB7 租约未过期但持有者已死（上一代 VOIDIA 已退出）：必须重新拉起', async () => {
+test('LB7 租约未过期但持有者已死（上一代 Voidia 已退出）：必须重新拉起', async () => {
   const t = makeTmp('voidia-local-backend-')
   try {
     const lock = join(t.dir, 'local-backend.start.lock')

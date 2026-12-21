@@ -79,10 +79,10 @@ module.exports = async function checkRelay({js,wait,click,calls,hold,shot,relays
   await wait("document.querySelector('.relay-trigger').dataset.status==='running'")
   assert.equal(calls.filter(c=>c.op==='bg.relay').at(-1).args.taskId,'task-1')
   relays.at(-1).status='completed'
-  relays.at(-1).summary='已生成实验报告\nVOIDIA_RELAY_JSON: {"done":true}'
+  relays.at(-1).summary='已生成实验报告\nPRTS_RELAY_JSON: {"done":true}'
   await click('.relay-dialog [aria-label=刷新接力]')
   await wait("document.querySelector('.relay-dialog')?.innerText.includes('已生成实验报告')")
-  assert.doesNotMatch(await js("document.querySelector('.relay-dialog').innerText"),/VOIDIA_RELAY_JSON/)
+  assert.doesNotMatch(await js("document.querySelector('.relay-dialog').innerText"),/PRTS_RELAY_JSON/)
   await js(`{const select=document.querySelector('select[aria-label=接力记录]')
     select.value='relay-0';select.dispatchEvent(new Event('change',{bubbles:true}))}`)
   await wait("document.querySelector('.relay-dialog .relay-goal')?.textContent.includes('三组镜头')")

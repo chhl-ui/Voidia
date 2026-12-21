@@ -1,4 +1,4 @@
-# Trusted, fixed structured probe executed inside the VOIDIA-owned Zemax daemon.
+# Trusted, fixed structured probe executed inside the PRTS-owned Zemax daemon.
 # It accepts no path or argument supplied by the model. The only input is the
 # already-opened snapshot selected by the host broker. Row indexes are ZOS's
 # 0-based LDE rows; everything ambiguous or unsupported raises here instead of

@@ -164,7 +164,7 @@ function loadWorkbenchWithWorkspace(wsDir) {
   const openedPaths = []
 
   const body = makeEl('body')
-  body.dataset = { view: 'voidia' }
+  body.dataset = { view: 'prts' }
 
   const document = {
     body,

@@ -19,7 +19,7 @@ net.createServer((s) => {
   if (current !== null) { send(s, { type: 'error', code: 'busy', message: '已有客户端连接，同一时刻只接受一个' }); s.end(); return }
   current = s
   s.on('close', () => { current = null })
-  send(s, { type: 'event', kind: 'host', text: 'voidia — 已连接（fake）。\n' })
+  send(s, { type: 'event', kind: 'host', text: 'prts — 已连接（fake）。\n' })
   send(s, { type: 'status', phase: 'idle' })
   s.on('data', (d) => { for (const l of String(d).split('\n')) if (l.includes('"status"')) send(s, { type: 'status', phase: 'idle' }) })
 }).listen(pipe, () => {

@@ -243,7 +243,7 @@ function buildReflectionPrompt(opts: {
   maxProposals: number
 }): string {
   const lines: string[] = [
-    '你是 VOIDIA 非参数自我改进（Soft-RSI）的离线反事实轨迹反思器。',
+    '你是 Voidia 非参数自我改进（Soft-RSI）的离线反事实轨迹反思器。',
     '任务：阅读以下【已脱敏且非私有】的任务执行切片与失败→修复对照，提炼可跨任务复用的 L1 软方法论或反例提案。',
     '',
     '硬性约束（违反任意一条提案将被自动丢弃）：',
@@ -342,7 +342,7 @@ function buildCritiquePrompt(
     .map((a) => a.title)
     .join('；')
   return [
-    '你是 VOIDIA 过拟合与泛化审查员。请审查以下候选软资产，剔除：① 仅适用于单题特例（硬编码文件名/具体题面数值）；② 与已有资产语义高度重复；③ 缺少可验证因果依据的提案；④ 重复已失败路线（与同 problemKey 下已被拒/回滚的尝试方法实质相同）且未给出新因果依据的提案。',
+    '你是 Voidia 过拟合与泛化审查员。请审查以下候选软资产，剔除：① 仅适用于单题特例（硬编码文件名/具体题面数值）；② 与已有资产语义高度重复；③ 缺少可验证因果依据的提案；④ 重复已失败路线（与同 problemKey 下已被拒/回滚的尝试方法实质相同）且未给出新因果依据的提案。',
     existingTitles ? `已有资产标题参考：${existingTitles}` : '',
     relevant.length > 0
       ? [

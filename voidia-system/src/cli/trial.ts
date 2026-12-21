@@ -3,8 +3,10 @@ import { formatUnknownError } from '../core/error-text.ts'
 import { buildTrialReport } from '../runtime/owner/trial-report.ts'
 import type { TrialReport } from '../runtime/owner/trial-report.ts'
 import { buildM4TrialReport, formatM4TrialReport } from '../runtime/owner/m4-trial-report.ts'
+import { resolveVoidiaDir } from '../core/env-compat.ts'
 import { recordMemoryMiss, startM4Trial } from '../runtime/owner/m4-trial.ts'
 import type { M4MemoryMissCategory } from '../runtime/owner/m4-trial.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 export { buildTrialReport } from '../runtime/owner/trial-report.ts'
 export type {
   BuildTrialReportOptions, TrialCostBucket, TrialMentionSample, TrialReport,
@@ -12,7 +14,7 @@ export type {
 
 export function formatTrialReport(r: TrialReport): string {
   const lines: string[] = [
-    `VOIDIA T0-a 试用核销只读报告（${r.generatedAt}）`,
+    `Voidia T0-a 试用核销只读报告（${r.generatedAt}）`,
     `数据根: ${r.dataRoot} | 当前模型预设: ${r.activeProfile ?? '未设置(默认)'}`
       + (r.sinceMs === null ? '' : ` | 费用起算: ${new Date(r.sinceMs).toISOString()}`),
     '',
@@ -49,9 +51,9 @@ function parseTimeArg(raw: string | undefined): number | undefined {
 export function trialCommand(args: string[]): number {
   const sub = args[0]
   const rest = args.slice(1)
-  const dataRoot = (): string => arg(rest, '--data-root') ?? process.env.VOIDIA_DATA_ROOT ?? 'C:\\voidia-data'
+  const dataRoot = (): string => arg(rest, '--data-root') ?? readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT') ?? resolveVoidiaDir('data')
   if (sub === 'report') {
-    const rawSince = arg(rest, '--since') ?? process.env.VOIDIA_COST_SINCE
+    const rawSince = arg(rest, '--since') ?? readVoidiaEnv(process.env, 'VOIDIA_COST_SINCE')
     const sinceMs = parseTimeArg(rawSince)
     const report = buildTrialReport(dataRoot(), sinceMs === undefined ? {} : { sinceMs })
     if (rest.includes('--json')) console.log(JSON.stringify(report, null, 2))
@@ -62,7 +64,7 @@ export function trialCommand(args: string[]): number {
     const rawAsOf = arg(rest, '--as-of')
     const nowMs = parseTimeArg(rawAsOf)
     if (rawAsOf !== undefined && rawAsOf.trim() !== '' && nowMs === undefined) {
-      console.error('voidia trial m4: --as-of 必须是 ISO 时间或毫秒时间戳')
+      console.error('prts trial m4: --as-of 必须是 ISO 时间或毫秒时间戳')
       return 2
     }
     const scorecardPath = arg(rest, '--scorecard')
@@ -80,7 +82,7 @@ export function trialCommand(args: string[]): number {
     if (rawDays !== undefined) {
       targetDays = Number(rawDays)
       if (!Number.isInteger(targetDays) || targetDays <= 0) {
-        console.error('voidia trial start: --target-days 必须是正整数')
+        console.error('prts trial start: --target-days 必须是正整数')
         return 2
       }
     }
@@ -128,6 +130,6 @@ export function trialCommand(args: string[]): number {
       return 2
     }
   }
-  console.error('usage: voidia trial <report|m4|start|miss> ... | voidia trial report [--data-root <dir>] [--since <iso|ms>] [--json] | voidia trial m4 [--data-root <dir>] [--as-of <iso|ms>] [--json] | voidia trial start [--data-root <dir>] | voidia trial miss ...')
+  console.error('usage: voidia trial <report|m4|start|miss> ... | prts trial report [--data-root <dir>] [--since <iso|ms>] [--json] | prts trial m4 [--data-root <dir>] [--as-of <iso|ms>] [--json] | prts trial start [--data-root <dir>] | prts trial miss ...')
   return 2
 }

@@ -32,6 +32,7 @@
 /** 「该说点什么」与统一沉默预算约束的后台时钟调度器。 */
 import { formatUnknownError } from '../../core/error-text.ts'
 import type { SilenceBudget } from '../../proactive/index.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 /** 一条「该说点什么」的原因。 */
 export interface WakeReason {
@@ -256,7 +257,7 @@ const DEFAULT_FACT_IDLE_DAYS = 14
 const DEFAULT_FACT_MIN_IMPORTANCE = 0.6
 
 function resolveLonelyFactMinImportance(): number {
-  const raw = process.env.VOIDIA_LONELY_FACT_MIN_IMPORTANCE
+  const raw = readVoidiaEnv(process.env, 'VOIDIA_LONELY_FACT_MIN_IMPORTANCE')
   if (raw === undefined || raw.trim() === '') return DEFAULT_FACT_MIN_IMPORTANCE
   const n = Number(raw)
   return Number.isFinite(n) && n >= 0.1 && n <= 0.95 ? n : DEFAULT_FACT_MIN_IMPORTANCE

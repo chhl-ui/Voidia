@@ -7,7 +7,7 @@ import type { Driver } from '../../src/engine/contracts.ts'
 
 const local = { id: 'local', local: true, tools: true, available: true, window: 4096, price: 0 }
 const base: Snapshot = {
-  scope: 's', persona: 'VOIDIA', profile: 'guided', policy: 'v1', toolSchemas: ['append_marker'],
+  scope: 's', persona: 'Voidia', profile: 'guided', policy: 'v1', toolSchemas: ['append_marker'],
   facts: ['a'], authority: 'a', erasure: 0, history: [], tail: [{ id: 'meter', text: '12:00' }],
   reserve: 256, margin: 64, tailLimit: 512,
 }

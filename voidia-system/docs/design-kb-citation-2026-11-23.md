@@ -63,7 +63,7 @@ node --disable-warning=ExperimentalWarning scripts/verify-kb-a02.mjs
 - **门禁 2 诱导拒答**：模型必须回 `NOT_FOUND` 且不给任何 `[kb:...]` 引用 → **5/5（0% 捏造）**；
 - 诊断项：模型对可答题的引用是否落在含 key 的命中上 → **14/15**。唯一例外 A01：模型引到第 6 页的结论段（「yields a second surface ... corrects the spherical aberration」），语义正确但不是定义段——说明「引用同一事实的另一段」会被该判据记为未命中，这是判据的已知保守性。
 
-首轮跑（8 条窗口、700 字摘录）暴露的都不是引用机制问题，而是：跨论文泛问导致引错文献、摘录截断让模型只剩 `NOT_FOUND`、`key` 跨 chunk。改法：题面限定论文、摘录给全文（≤1800 字）、窗口 8→12、判据用短 key 而非 90 字 quote。证据：`C:/voidia-benchmark/kb-a02-2026-11-24/verify-result.json`（`frozenSha=3ec9ce82…`）。
+首轮跑（8 条窗口、700 字摘录）暴露的都不是引用机制问题，而是：跨论文泛问导致引错文献、摘录截断让模型只剩 `NOT_FOUND`、`key` 跨 chunk。改法：题面限定论文、摘录给全文（≤1800 字）、窗口 8→12、判据用短 key 而非 90 字 quote。证据：`C:/prts-benchmark/kb-a02-2026-11-24/verify-result.json`（`frozenSha=3ec9ce82…`）。
 
 ## 六、未验证与边界（不掩盖）
 

@@ -1,4 +1,4 @@
-/** Shared low-level helpers for the VOIDIA-owned Zemax read-only bridge. */
+/** Shared low-level helpers for the Voidia-owned Zemax read-only bridge. */
 import { formatUnknownError } from '../../core/error-text.ts'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'

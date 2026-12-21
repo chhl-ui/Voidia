@@ -1,15 +1,16 @@
-/** VOIDIA 真实运行时进程入口（守护进程在 Job 中启动）。 */
+/** Voidia 真实运行时进程入口（守护进程在 Job 中启动）。 */
 import { join } from 'node:path'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 // 1. connectControl 必须先于一切派生（删除控制 env，防子进程冒充）
 const { connectControl } = await import('../stop/runtime-control.ts')
 
-const mode = (process.env.VOIDIA_MODE ?? 'normal') as 'normal' | 'read-only'
-const db = process.env.VOIDIA_DB as string
-const dataRoot = process.env.VOIDIA_DATA_ROOT as string
-const workspace = process.env.VOIDIA_WORKSPACE as string
+const mode = (readVoidiaEnv(process.env, 'VOIDIA_MODE') ?? 'normal') as 'normal' | 'read-only'
+const db = readVoidiaEnv(process.env, 'VOIDIA_DB') as string
+const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT') as string
+const workspace = readVoidiaEnv(process.env, 'VOIDIA_WORKSPACE') as string
 if (!db || !dataRoot || !workspace) {
-  console.error('VOIDIA runtime: missing VOIDIA_DB/VOIDIA_DATA_ROOT/VOIDIA_WORKSPACE')
+  console.error('Voidia runtime: missing VOIDIA_DB/VOIDIA_DATA_ROOT/VOIDIA_WORKSPACE')
   process.exit(2)
 }
 
@@ -32,11 +33,11 @@ const ctl = await connectControl({
 })
 void ctl
 
-// 3. 密钥：与 voidia chat 同一套来源（凭据管理器 → 环境变量 → 文件）。
+// 3. 密钥：与 prts chat 同一套来源（凭据管理器 → 环境变量 → 文件）。
 //    诊断一律走 stderr——stdout 只留给 JSON-RPC 帧。
 const { loadApiKey } = await import('./guards/secret-store.ts')
 const loaded = loadApiKey({
-  target: 'VOIDIA/DeepSeek',
+  target: 'Voidia/DeepSeek',
   keyFile: join(dataRoot, 'secrets', 'deepseek.key'),
   envName: 'DEEPSEEK_API_KEY',
 })
@@ -47,7 +48,7 @@ const credentials: { DEEPSEEK_API_KEY?: string } | undefined =
 // 4. 启动组合
 const { startRuntime } = await import('./start.ts')
 const app = await startRuntime({ dataRoot, workspace, mode, credentials })
-console.error(`VOIDIA runtime: engine=${app.engine}`)
+console.error(`Voidia runtime: engine=${app.engine}`)
 const { StopController } = await import('../stop/index.ts')
 const { Ledger } = await import('../ledger/index.ts')
 const { AuditLog } = await import('../audit/index.ts')
@@ -60,4 +61,4 @@ stopImpl = async (level) => {
     return await new StopController({ hooks, ledger, audit }).stop(level)
   } finally { ledger.close(); audit.close() }
 }
-console.error('VOIDIA runtime: ready')
+console.error('Voidia runtime: ready')

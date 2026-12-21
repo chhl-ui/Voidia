@@ -10,7 +10,7 @@ import { makeTmp } from '../support/tmp.ts'
 // @ts-expect-error — plain .mjs runner library (d.mts is intentionally not a product API)
 import { prepareRunPaths, summarizeNativeSession, summarizeSkillOffers, redactSecrets, assessPilotReport, warmStartFailed } from '../../scripts/lib/b1-evidence.mjs'
 
-const EVIDENCE = 'C:/voidia-benchmark/b1-optical-20261215'
+const EVIDENCE = 'C:/prts-benchmark/b1-optical-20261215'
 
 test('R0-T1 已存在的 run 输出目录必须拒绝覆盖；新 runId 才给新路径', () => {
   const t = makeTmp('voidia-r0-dir-')

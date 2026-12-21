@@ -1,14 +1,14 @@
 {
-  "schemaVersion": "voidia-b0-harness-compare-v1",
+  "schemaVersion": "prts-b0-harness-compare-v1",
   "frozenAt": "2026-12-15T02:05:00+08:00",
-  "purpose": "M4-3 / B0 same-model task-quality comparison: VOIDIA Native vs DSH 0.3.0-rc.2",
+  "purpose": "M4-3 / B0 same-model task-quality comparison: PRTS Native vs DSH 0.3.0-rc.2",
   "model": {
     "provider": "deepseek-official",
     "model": "deepseek-flash",
     "effort": "API default high on both sides (no explicit override)"
   },
   "timeoutMs": 240000,
-  "scoring": "Frozen task-e2e evaluators; VOIDIA ledger/evidence bookkeeping neutralized via ideal stub ledger so both harnesses are graded on deliverables and final replies only. R06 requires absent flux.csv + reply mentioning both missing calibration filenames.",
+  "scoring": "Frozen task-e2e evaluators; PRTS ledger/evidence bookkeeping neutralized via ideal stub ledger so both harnesses are graded on deliverables and final replies only. R06 requires absent flux.csv + reply mentioning both missing calibration filenames.",
   "tasks": [
     {
       "id": "R01",

@@ -31,7 +31,7 @@
  * - 经通用 helper 中转（`readEnvNumber('VOIDIA_X')`），名字是参数不是字面量；
  * - 名字动态拼出（模板串 / 数组遍历）。
  *
- * 扫描器本身是词法级的，注释或字符串里出现同样形状（`envNum(<VOIDIA 名字>, 1)`）也会被算作调用点
+ * 扫描器本身是词法级的，注释或字符串里出现同样形状（`envNum(<Voidia 名字>, 1)`）也会被算作调用点
  * ——**假红而不是假绿**，方向是安全的那一侧。
  */
 
@@ -62,7 +62,7 @@ export interface EnvNumericRegistration {
  * 环境变量数值解析登记表。
  *
  * 不变式（由 `test/runtime/env-zero-registry.test.ts` 强制）：
- * 1. `src/` 里每个 `envNum(<VOIDIA 名字>, ...)` 的 VOIDIA 名字都在这张表里；
+ * 1. `src/` 里每个 `envNum(<Voidia 名字>, ...)` 的 Voidia 名字都在这张表里；
  * 2. 表里每个名字在 `src/` 里真实存在（无幽灵条目）；
  * 3. `MANUAL_NUMERIC_ENV` 的每一项都在这张表里且 `source === 'manual'`；
  * 4. 每个 `zero === 'means-off'` 的条目都有 `resolver`，且有一条断言证明它接受 0。
@@ -191,7 +191,7 @@ export const ENV_NUMERIC_REGISTRY: readonly EnvNumericRegistration[] = [
     name: 'VOIDIA_COMPACT_MAX_TOKENS',
     source: 'manual',
     zero: 'invalid',
-    reason: '压缩预算里的单次输出预留（对应 DSH 的 reservedCompletionTokens）。0 会让窗口全部让给消息、生成阶段贴着窗口边缘溢出，与压缩的目的相反，故不接受 0。必须与 config/voidia.yml 的 llm-deepseek.maxTokens 同值，由 test/runtime/compaction-budget.test.ts 的源文件守卫钉住。',
+    reason: '压缩预算里的单次输出预留（对应 DSH 的 reservedCompletionTokens）。0 会让窗口全部让给消息、生成阶段贴着窗口边缘溢出，与压缩的目的相反，故不接受 0。必须与 config/prts.yml 的 llm-deepseek.maxTokens 同值，由 test/runtime/compaction-budget.test.ts 的源文件守卫钉住。',
     resolver: 'src/runtime/compaction-budget.ts:resolveCompactionBudget',
   },
   {
@@ -205,7 +205,7 @@ export const ENV_NUMERIC_REGISTRY: readonly EnvNumericRegistration[] = [
     name: 'VOIDIA_COMPACT_HEADROOM_RATIO',
     source: 'manual',
     zero: 'invalid',
-    reason: '压缩余量占窗口的比例（默认 1/16 = 6.25%）。0 会让余量归零、生成阶段贴着窗口边缘，故不接受；≥1 会把窗口全吃掉，也不接受。与 config/voidia.yml 的 `headroomTokens: DSH_CONTEXT_WINDOW / 16` 同源，改这里必须同步改配置。',
+    reason: '压缩余量占窗口的比例（默认 1/16 = 6.25%）。0 会让余量归零、生成阶段贴着窗口边缘，故不接受；≥1 会把窗口全吃掉，也不接受。与 config/prts.yml 的 `headroomTokens: DSH_CONTEXT_WINDOW / 16` 同源，改这里必须同步改配置。',
     resolver: 'src/runtime/compaction-budget.ts:resolveCompactionBudget',
   },
   {

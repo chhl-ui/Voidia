@@ -2,7 +2,7 @@
  * M3-1 · Epoch Relay 边界与生产入口回归套件（ER6–ER9 + 桌面长程接力）：
  * - ER6: 不可逆审批闸禁止自动换棒绕过；跨棒继承 local-only 隐私锁且不继承前棒临时 grant
  * - ER7: 崩溃重启 fail-closed（interrupted 不重放）→ resumeRelay 从 K1 最新 TaskCheckpoint 干净续跑 + backup 覆盖
- * - ER8: 生产级边界加固——嵌套 VOIDIA_RELAY_JSON、预算超限保检查点、resume() 委派、跨重启 local-only/taint 与续接既有检查点
+ * - ER8: 生产级边界加固——嵌套 PRTS_RELAY_JSON、预算超限保检查点、resume() 委派、跨重启 local-only/taint 与续接既有检查点
  * - ER9: 生产分支证伪入口 handleBranchFalsified 打断在跑 relay 并以 branch-falsified 换棒
  * - 桌面长程接力：显式建任务、隔离会话、拒绝重入、检查点停靠与补充指示续跑
  */
@@ -141,7 +141,7 @@ test('ER7: 崩溃重启 fail-closed（interrupted 不重放）→ resumeRelay �
   })
   const task = ledger.activate(OWNER, { id: draft.id, revision: draft.revision })
 
-  const constraints = ['C1: 保持编号 VOIDIA-777', 'C2: 不重复跑已完成阶段']
+  const constraints = ['C1: 保持编号 Voidia-777', 'C2: 不重复跑已完成阶段']
   let firstPoolRuns = 0
 
   const scripted1 = createScriptedAgents(async (_call, ctrl) => {
@@ -236,7 +236,7 @@ test('ER7: 崩溃重启 fail-closed（interrupted 不重放）→ resumeRelay �
     const finished = await pool2.waitFor(job.jobId)
     assert.equal(finished.status, 'completed')
     assert.equal(scripted2.calls.length, 1)
-    assert.ok(resumedPrompt.includes('VOIDIA-777'), 'resumed prompt must preserve immutable constraint from K1 checkpoint')
+    assert.ok(resumedPrompt.includes('Voidia-777'), 'resumed prompt must preserve immutable constraint from K1 checkpoint')
     assert.ok(resumedPrompt.includes('stage-1-done'), 'resumed prompt must include checkpoint milestone')
     assert.ok(resumedPrompt.includes('从阶段 2 继续收官'), 'resumed prompt must include checkpoint nextAction')
     assert.notEqual(resumedSessionId, scripted1.calls[0]!.sessionId)
@@ -273,10 +273,10 @@ test('ER7: 崩溃重启 fail-closed（interrupted 不重放）→ resumeRelay �
   }
 })
 
-test('ER8: 生产级边界加固——嵌套 VOIDIA_RELAY_JSON、预算超限保检查点、resume() 委派、跨重启 local-only/taint 与续接既有检查点', async () => {
+test('ER8: 生产级边界加固——嵌套 PRTS_RELAY_JSON、预算超限保检查点、resume() 委派、跨重启 local-only/taint 与续接既有检查点', async () => {
   // 1) 嵌套 JSON 与字符串大括号解析 + 脏类型防御
   const parsed = parseRelayOutputDirectives(
-    '已完成阶段 A。\nVOIDIA_RELAY_JSON: {"done":false,"trigger":"branch-falsified","completedMilestones":["m1"],"artifacts":[{"path":"C:/tmp/a.json","sha256":"' + 'b'.repeat(64) + '"}],"tombstone":{"angle":"axis-1","falsificationCriterion":"err > 0.1","summary":"发散 {not_json}"},"nextAction":"修正 {foo} 参数"}',
+    '已完成阶段 A。\nPRTS_RELAY_JSON: {"done":false,"trigger":"branch-falsified","completedMilestones":["m1"],"artifacts":[{"path":"C:/tmp/a.json","sha256":"' + 'b'.repeat(64) + '"}],"tombstone":{"angle":"axis-1","falsificationCriterion":"err > 0.1","summary":"发散 {not_json}"},"nextAction":"修正 {foo} 参数"}',
   )
   assert.ok(parsed !== undefined)
   assert.equal(parsed.done, false)
@@ -285,7 +285,7 @@ test('ER8: 生产级边界加固——嵌套 VOIDIA_RELAY_JSON、预算超限保
   assert.equal(parsed.tombstone?.angle, 'axis-1')
   assert.equal(parsed.nextAction, '修正 {foo} 参数')
 
-  const malformed = parseRelayOutputDirectives('VOIDIA_RELAY_JSON: {"completedMilestones":"oops","trigger":"evil"}')
+  const malformed = parseRelayOutputDirectives('PRTS_RELAY_JSON: {"completedMilestones":"oops","trigger":"evil"}')
   assert.deepEqual(malformed, {})
 
   // 2) mergeTombstones：去重且循环墓碑绝不驱逐真实证伪墓碑
@@ -465,7 +465,7 @@ test('桌面长程接力：显式建任务、隔离会话、拒绝重入、检�
   let sid = 'owner'
   const script = createScriptedAgents((_call, ctrl) => {
     ctrl.setLastTurn({ status: 'completed', text: script.calls.length === 1
-      ? 'VOIDIA_RELAY_JSON: {"done":false,"completedMilestones":["对齐表头"],"nextAction":"检查样本"}'
+      ? 'PRTS_RELAY_JSON: {"done":false,"completedMilestones":["对齐表头"],"nextAction":"检查样本"}'
       : '已核对' })
     ctrl.setStatus('idle')
   })

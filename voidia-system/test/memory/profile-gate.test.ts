@@ -24,7 +24,7 @@ const seedProfiles = (path: string, n: number): void => {
     raw.prepare(
       `INSERT INTO mem_profiles (profile_id, scope, subject, aspect, profile_body, confidence, updated_at_ms)
        VALUES (?,?,?,?,?,?,?)`,
-    ).run(`prof-${i}`, 'voidia', 'user', 'photography', `The user prefers camera gear ${i} compatible with Sony bodies.`, 0.8, Date.now())
+    ).run(`prof-${i}`, 'prts', 'user', 'photography', `The user prefers camera gear ${i} compatible with Sony bodies.`, 0.8, Date.now())
   }
   raw.exec(`INSERT INTO mem_fts_profiles(rowid, body) SELECT rowid, profile_body FROM mem_profiles`)
   raw.close()

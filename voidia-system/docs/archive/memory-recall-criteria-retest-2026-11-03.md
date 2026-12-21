@@ -1,7 +1,7 @@
 # 记忆检索判据复测（2026-11-03）
 
 针对 `docs/memory-roadmap-2026-11-02.md` 里三条「已落地但判据未测」的改动，用基准库
-`C:/voidia-benchmark/memory-s-vec.sqlite`（246,607 turn / 247,428 向量 / 23,854 session）
+`C:/prts-benchmark/memory-s-vec.sqlite`（246,607 turn / 247,428 向量 / 23,854 session）
 做实测。全部数字来自本轮工具输出，可复现命令见文末。
 
 **一句话结论**：加权混合在**全量扫描**下达标；但产品现状的 `SEMANTIC_SCAN_CAP = 50_000`
@@ -72,9 +72,9 @@ SELECT owner_kind, owner_id, vector FROM mem_vectors
 - 门控 w 1:0.5 vs bm25：只前 12、只后 10，**p = 0.8318，不显著**（全量时 p=0.0357）。
 - @32 的强烈收益也一并消失（p = 0.6250，全量时 p=0.0010）。
 
-**这条比判据一重要**：`6ec2b5f`（Wave 2 语义路上生产，`VOIDIA_EMBED=1`）在当前库规模下
+**这条比判据一重要**：`6ec2b5f`（Wave 2 语义路上生产，`PRTS_EMBED=1`）在当前库规模下
 是**零收益或轻微负收益**。不是算法失效，是产品只喂给算法 20% 的向量。修复前不应把
-`VOIDIA_EMBED=1` 当作已生效能力对外陈述。
+`PRTS_EMBED=1` 当作已生效能力对外陈述。
 
 ## 四、判据三：阅读阶段——**无可判定收益（判据口径本身错配）**
 
@@ -218,7 +218,7 @@ gold turn 被挤出绝对前 8 的也是 **0 题**。差额来源未完全定位
 1. 按 k 曲线（第六节），真正的天花板在**索引粒度**：40.7% 的题前 64 名无 gold，
    这只能靠 session/滑窗 chunk 或摘要层解决，与向量模型、cap、融合参数都无关。
    注意 v2.11 的「session 两阶段粗筛」已被实测否决（38.8% → 34.0%），不要重走。
-2. `VOIDIA_EMBED=1` 现在需要配合预热才有意义——`start.ts` 已在该开关下自动预热。
+2. `PRTS_EMBED=1` 现在需要配合预热才有意义——`start.ts` 已在该开关下自动预热。
 
 ## 八、reranker 是当前性价比最高的一步（+8.9pp，p=0.0008）
 
@@ -274,15 +274,15 @@ gold turn 被挤出绝对前 8 的也是 **0 题**。差额来源未完全定位
 - 候选深度：本实验用 32 条。生产 `limit = 5`，若 rerank 前先扩到 16–32 条再取前 5，
   延迟与上下文占用需一并评估。
 - 依赖：Ollama 不提供 rerank 接口，必须走 Python（sentence-transformers）或 ONNX。
-  这与 VOIDIA「Node 单栈」的现状冲突，是产品化前要拍板的地方。
+  这与 PRTS「Node 单栈」的现状冲突，是产品化前要拍板的地方。
 - 本机 torch 是 CPU 版（`2.14.0+cpu`）；要 GPU 加速需另装 CUDA 版 torch。
 
 
 ### sparse / colbert 两条路（bge-m3 的另外两种输出）
 
-bge-m3 一次前向产出三种表示，VOIDIA 只用了 dense（Ollama `/api/embed` 只返回 1024 维稠密向量）：
+bge-m3 一次前向产出三种表示，PRTS 只用了 dense（Ollama `/api/embed` 只返回 1024 维稠密向量）：
 
-| 输出 | 形态 | 取法 | VOIDIA 现状 |
+| 输出 | 形态 | 取法 | PRTS 现状 |
 |---|---|---|---|
 | dense | 1024 维向量 | 已在用 | ✅ 生产 |
 | sparse | `dict[token_id → 权重]` | `FlagEmbedding` `return_sparse=True` | ❌ 无 |
@@ -334,7 +334,7 @@ vs "My daughter plays piano"               → 0.0000
 
 ### 但真正的问题：没有实际使用数据
 
-`C:/voidia-data/memory.sqlite`（真实运行库）实测 **0 turn / 0 session / 0 向量**。
+`C:/prts-data/memory.sqlite`（真实运行库）实测 **0 turn / 0 session / 0 向量**。
 也就是说本仓至今**没有任何真实使用记录**，本文档所有数字都是在 LongMemEval
 基准上的代理，不是从产品使用中归纳出的需求。
 

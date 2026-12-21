@@ -3,7 +3,7 @@
  *
  * ## 为什么需要它
  *
- * 2026-11-14 的探针结论：`C:\voidia-data\model-profile.json` 选 `strata` 而 Strata 没起时，
+ * 2026-11-14 的探针结论：`C:\prts-data\model-profile.json` 选 `strata` 而 Strata 没起时，
  * 用户看到的是「已连接但发消息没反应」——默认 `VOIDIA_TURN_TIMEOUT_MS=120000`，
  * 这 120 秒里只有 `phase:'idle'`，直到超时才收到一行「回合未收敛」。
  * 另外 ECONNREFUSED 在上游 provider 里实测要 ~15s 才 emit `agent/error`，
@@ -27,12 +27,13 @@
  * ## 顺带读出后端的上下文上限（2026-11-14）
  *
  * `GET /models` 的正文里就有后端的真实上限（Strata：`data[].meta.n_ctx`，等于引擎的
- * `--max-context`）。VOIDIA 的装配窗口此前只认 `DSH_CONTEXT_WINDOW` 这一个配置数，
+ * `--max-context`）。Voidia 的装配窗口此前只认 `DSH_CONTEXT_WINDOW` 这一个配置数，
  * 与后端没有任何对照：profile 写 262144、引擎按 65536 起时，超出的请求只会在后端被拒。
  * 架构需求 §5.3 的预算式是 `min(配置上限, 模型窗口 − 输出预留 − 安全余量)`——
  * 「模型窗口」取后端实报值（`clampContextWindow`），配置值只当上限用。
  */
 import { formatUnknownError } from '../../core/error-text.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /** 默认探测超时：本机端点毫秒级可达，1.5s 已是「明显没起」的判据。 */
 const DEFAULT_MODEL_PROBE_TIMEOUT_MS = 1500
 export interface ModelBackendStatus {
@@ -122,7 +123,7 @@ export async function probeModelBackend(opts: {
   const url = `${baseUrl}/models`
   const timeoutMs = resolveTimeoutMs(opts.timeoutMs)
   const fetchImpl = opts.fetchImpl ?? fetch
-  const result = await probeOnce(url, timeoutMs, fetchImpl, env.VOIDIA_LLM_MODEL)
+  const result = await probeOnce(url, timeoutMs, fetchImpl, readVoidiaEnv(env, 'VOIDIA_LLM_MODEL'))
   return {
     baseUrl, url, ok: result.ok, skipped: false, detail: result.detail,
     ...(result.maxContext === undefined ? {} : { maxContext: result.maxContext }),
@@ -226,7 +227,7 @@ export function startupProbeWarning(status: ModelBackendStatus): string | null {
  * - 后端没报上限 / 官方端点没探 / 不可达：没有依据，不改；
  * - 配置值本身非法：交回各处原有的解析去回落，这里不替它们决定。
  *
- * 调用方必须在 `boot()` **之前**把结果落回 `DSH_CONTEXT_WINDOW`：`config/voidia.yml`
+ * 调用方必须在 `boot()` **之前**把结果落回 `DSH_CONTEXT_WINDOW`：`config/prts.yml`
  * 的 `defaultContextWindow` / `headroomTokens` 与 `start.ts` 的注入预算都从这一个变量
  * 求值，只改其中一处就又是两套预算。
  */
@@ -367,7 +368,7 @@ const DEFAULT_BACKEND_HEARTBEAT_FAILURES = 2
  * - 未设或非法值：回落默认 15,000ms。
  */
 export function resolveBackendHeartbeatIntervalMs(
-  raw: string | undefined = process.env.VOIDIA_BACKEND_HEARTBEAT_MS,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_BACKEND_HEARTBEAT_MS'),
 ): number {
   if (raw === undefined) return DEFAULT_BACKEND_HEARTBEAT_INTERVAL_MS
   const trimmed = raw.trim().toLowerCase()
@@ -383,7 +384,7 @@ export function resolveBackendHeartbeatIntervalMs(
  * 解析 `VOIDIA_BACKEND_HEARTBEAT_FAILURES`：正整数（默认 2）；0 或非法值回落默认。
  */
 export function resolveBackendHeartbeatFailureThreshold(
-  raw: string | undefined = process.env.VOIDIA_BACKEND_HEARTBEAT_FAILURES,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_BACKEND_HEARTBEAT_FAILURES'),
 ): number {
   if (raw === undefined || raw.trim() === '') return DEFAULT_BACKEND_HEARTBEAT_FAILURES
   const n = Number(raw.trim())

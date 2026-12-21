@@ -1,0 +1,51 @@
+{
+  "plugins": {
+    "disabled": []
+  },
+  "engine": {
+    "mode": "native",
+    "maxAttempts": 32
+  },
+  "model": {
+    "modelId": "deepseek-flash",
+    "contextWindow": 1000000
+  },
+  "compaction": {
+    "enabled": true,
+    "thresholdRatio": 0.8,
+    "maxOutputTokens": 16384,
+    "headroomRatio": 0.0625
+  },
+  "context": {
+    "prefixStabilize": true,
+    "ephemeralTail": true,
+    "ephemeralCoalesce": true,
+    "advisoryMaxTokens": 800,
+    "memoryInjectLimit": 5,
+    "factQuota": 2
+  },
+  "sandbox": {
+    "backend": "local",
+    "toolchainPaths": []
+  },
+  "computerUse": {
+    "enabled": false
+  },
+  "privacy": {
+    "defaultEpisodeTier": "private",
+    "localOnlyRoots": []
+  },
+  "proactive": {
+    "enabled": true,
+    "usePersonaPace": true,
+    "taskReminderHours": 2
+  },
+  "scaffolds": {
+    "enabled": true,
+    "taskWorkbench": true,
+    "epistemicContract": true,
+    "loopHint": true,
+    "runtimeMeter": true,
+    "harnessTier": "guided"
+  }
+}

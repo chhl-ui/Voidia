@@ -85,14 +85,14 @@ test('W4 旧库迁移：没有 origin 列的 mem_profiles 打开后自动补列�
   const raw = new DatabaseSync(path)
   raw.exec('DROP TABLE IF EXISTS mem_fts_profiles; DROP TABLE IF EXISTS mem_profiles')
   raw.exec(`CREATE TABLE mem_profiles (
-    profile_id TEXT PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'voidia', subject TEXT NOT NULL,
+    profile_id TEXT PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'prts', subject TEXT NOT NULL,
     aspect TEXT NOT NULL, profile_body TEXT NOT NULL, evidence_fact_ids TEXT,
     confidence REAL NOT NULL DEFAULT 0.5, updated_at_ms INTEGER NOT NULL, deleted_at_ms INTEGER
   )`)
   raw.prepare(
     `INSERT INTO mem_profiles (profile_id, scope, subject, aspect, profile_body, confidence, updated_at_ms)
      VALUES (?,?,?,?,?,?,?)`,
-  ).run('old-1', 'voidia', 'user', 'legacy', 'The user has a legacy profile row.', 0.8, Date.now())
+  ).run('old-1', 'prts', 'user', 'legacy', 'The user has a legacy profile row.', 0.8, Date.now())
   raw.close()
 
   const m = MemoryStore.open(path)

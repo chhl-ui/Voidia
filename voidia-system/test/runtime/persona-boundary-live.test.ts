@@ -24,14 +24,14 @@ import { makeTmp } from '../support/tmp.ts'
 const OWNER = { kind: 'owner' } as const
 
 /** 两个预设各带一句独有的句子——装配里出现哪句就证明用的是哪个预设。 */
-const VOIDIA_CORE = '你是 VOIDIA，罗德岛的终端系统。'
+const VOIDIA_CORE = '你是 Voidia，罗德岛的终端系统。'
 const VOIDIA_STYLE = '先给结论，再给依据。'
 const PRIESTESS_CORE = '你是普瑞赛斯，前文明最后一位人类科学家。'
 
 function seedPersona(dataRoot: string): void {
   const store = PersonaStore.open(join(dataRoot, 'persona.sqlite'))
   try {
-    store.define(OWNER, { preset: 'voidia', core: VOIDIA_CORE, style: VOIDIA_STYLE })
+    store.define(OWNER, { preset: 'prts', core: VOIDIA_CORE, style: VOIDIA_STYLE })
     store.define(OWNER, { preset: 'priestess', core: PRIESTESS_CORE, style: '' })
     store.switchTo(OWNER, 'priestess')
   } finally {
@@ -94,8 +94,8 @@ test('PB2 运行中切换预设即热更新：同一 runtime 的装配在下一�
     const before = await assembleText(app)
     assert.ok(before.includes(PRIESTESS_CORE))
 
-    // 另一个连接把 active 切成 voidia（模拟 /persona voidia）。
-    switchActive(dataRoot, 'voidia')
+    // 另一个连接把 active 切成 prts（模拟 /persona prts）。
+    switchActive(dataRoot, 'prts')
 
     const after = await assembleText(app)
     // 2026-11-14（G）：人格从「config 字符串 + 启动快照」改成运行时注册的
@@ -111,7 +111,7 @@ test('PB2 运行中切换预设即热更新：同一 runtime 的装配在下一�
   }
 })
 
-test('PB3 重启后装配 = 新 active（voidia），含其 style、不含旧预设', async () => {
+test('PB3 重启后装配 = 新 active（prts），含其 style、不含旧预设', async () => {
   const tmp = makeTmp('voidia-persona-boundary-')
   const dataRoot = join(tmp.dir, 'data')
   const ws = join(tmp.dir, 'ws')
@@ -121,13 +121,13 @@ test('PB3 重启后装配 = 新 active（voidia），含其 style、不含旧预
 
   const first = await boot(dataRoot, ws)
   await first.dispose()
-  switchActive(dataRoot, 'voidia')
+  switchActive(dataRoot, 'prts')
 
   const second = await boot(dataRoot, ws)
   try {
     const text = await assembleText(second)
-    assert.ok(text.includes(VOIDIA_CORE), '重启后装配必须换成新 active（voidia）')
-    assert.ok(text.includes(VOIDIA_STYLE), 'voidia 的 style 必须进装配')
+    assert.ok(text.includes(VOIDIA_CORE), '重启后装配必须换成新 active（prts）')
+    assert.ok(text.includes(VOIDIA_STYLE), 'prts 的 style 必须进装配')
     assert.ok(!text.includes(PRIESTESS_CORE), '旧预设的内容不得残留')
   } finally {
     await second.dispose()

@@ -6,7 +6,7 @@
 
 1. 下载或直接选择仓库中的 [样本均值插件](../../examples/mean.plugin.json)。在「扩展插件」点「导入并测试」，选择该 JSON 文件。导入不需要模型。
 2. 点「审阅源码与测试」。核对工具名、版本、SHA-256、输入参数、入口源码、测试源码和隔离测试输出。重点检查正常输入、空数组和非数值输入的处理。随包测试由作者提供，测试通过不能代替独立验证和人工审阅。
-3. 确认后点「批准此版本」，重启 **VOIDIA 服务**，在同一页面确认状态为「已加载」。只刷新桌面页面不会重新注册工具。
+3. 确认后点「批准此版本」，重启 **Voidia 服务**，在同一页面确认状态为「已加载」。只刷新桌面页面不会重新注册工具。
 4. 在主会话中要求模型调用 `voidia_ext_sample_mean`，输入 `{"values":[1,2,3]}`。按权限提示决定是否授权。预期结果为 `{"count":3,"mean":2}`。批准某个版本和授权执行该工具是两项独立决定。
 5. 用完点「停用」。服务会注销工具并取消在途调用。待审版本可直接「拒绝」。在「已退役」内对仍有完整源码、测试和清单的版本点「重新送审」，会重跑测试并创建新的待审记录。
 
@@ -18,7 +18,7 @@
 
 1. 打开「组合插件」，点「导入 JSON 或 SKILL.md」，选择该文件。也可以直接选择已有的 `SKILL.md`，或点「导入文件夹」选择含 `manifest.json` 的目录。预览会显示完整清单、包内脚本和 Skill 正文；这一步只读取清单，不运行程序。
 2. 核对程序路径、固定参数、脚本和 Skill 内容后点「批准安装」。新安装的包默认停用。点「启用」后，卡片显示「重启后加载」。
-3. 重启 **VOIDIA 服务**。加载成功后，CLI 工具为 `voidia_ext_cli_measure_double`，MCP 工具为 `mcp__measure_demo__square`，Skill 在会话文本出现 `@measure`、`arithmetic` 或配置的触发词时注入。示例触发词是「计算平方」「算两倍」「数值小助手」。
+3. 重启 **Voidia 服务**。加载成功后，CLI 工具为 `voidia_ext_cli_measure_double`，MCP 工具为 `mcp__measure_demo__square`，Skill 在会话文本出现 `@measure`、`arithmetic` 或配置的触发词时注入。示例触发词是「计算平方」「算两倍」「数值小助手」。
 4. 在对话中用包含触发词的请求试算，例如「用数值小助手计算平方」。首次调用按权限提示确认。外部 Skill 进入上下文后会话会被标记污点，非只读操作可能需要重新确认权限。
 5. 点「停用」会立即注销该包的 CLI、MCP 工具并停止注入对应 Skill。需要升级时先停用旧版，再导入新版本；确认上一版本可用后，可在停用状态下「回退」。卸载只移除该包的状态，历史快照和外部引用的共享 MCP 服务仍然保留。
 
@@ -101,4 +101,4 @@
 
 在核心仓运行 `node --test test/runtime/native-plugins.test.ts test/runtime/tool-packages.test.ts test/runtime/tool-surface.test.ts`。`tool-packages.test.ts` 覆盖清单拒绝、所有者通道安装/启停/回退/卸载、真实 CLI 与 MCP 工具调用、共享服务引用和脚本模型的原生回合 Skill 装配。在桌面仓运行 `npm run test:desktop -- --plugins`，用模拟所有者服务验证内置、扩展和组合插件界面操作。核心测试使用隔离数据根和真实 AppContainer。
 
-工厂登记与名称冲突检查参考本地参考库 `badlogic/pi-mono`（MIT，提交 `31e801b2da2f006fd438de2623228bd31f34134d`）的 `packages/coding-agent/src/core/extensions/loader.ts`。实现复用 VOIDIA 的工具注册表、销毁顺序和进程隔离，外部插件源码始终在隔离进程运行。
+工厂登记与名称冲突检查参考本地参考库 `badlogic/pi-mono`（MIT，提交 `31e801b2da2f006fd438de2623228bd31f34134d`）的 `packages/coding-agent/src/core/extensions/loader.ts`。实现复用 Voidia 的工具注册表、销毁顺序和进程隔离，外部插件源码始终在隔离进程运行。

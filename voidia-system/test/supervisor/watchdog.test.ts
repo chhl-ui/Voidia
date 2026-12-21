@@ -7,7 +7,7 @@
  *    The process is running, but the model is stuck」
  *   ——Watchdog 要问两个问题：**是否活着**，**是否在推进**。
  *
- * VOIDIA 的 `Supervisor` 已经是进程外的（kill-on-close Job、控制管道、S0–S3），
+ * Voidia 的 `Supervisor` 已经是进程外的（kill-on-close Job、控制管道、S0–S3），
  * 但只做第一问：进程退出才重启。本文件补第二问——**心跳**。
  *
  * 机制：运行时每 `heartbeatMs` 通过控制管道发 `{type:'heartbeat'}`；

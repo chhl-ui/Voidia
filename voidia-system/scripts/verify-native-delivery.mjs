@@ -49,7 +49,7 @@ async function run({ id, input, output, text, match }) {
     for (const [path, data] of Object.entries(input)) writeFileSync(join(workspace, path), data)
     host = createNativeHost({
       workspace, dataRoot, sandboxBackend: 'local', credentials: { DEEPSEEK_API_KEY: profile.placeholderKey },
-      voidiaConfig: parseVoidiaConfig({ engine: { maxAttempts: 9 } }),
+      prtsConfig: parseVoidiaConfig({ engine: { maxAttempts: 9 } }),
     })
     host.setPrivacyGate(() => true)
     const { ctx } = host

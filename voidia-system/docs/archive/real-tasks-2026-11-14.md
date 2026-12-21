@@ -1,16 +1,16 @@
 # 真实任务单 — 2026-11-14
 
-排给 VOIDIA 执行的三件活。每件都是真实待办，不是演练题；产出可核查，且都能落到仓库里。
+排给 PRTS 执行的三件活。每件都是真实待办，不是演练题；产出可核查，且都能落到仓库里。
 
-排任务的人（天枢）已确认三件事的存在性，但**没有**替 VOIDIA 做判断——判断由执行者独立完成。
+排任务的人（天枢）已确认三件事的存在性，但**没有**替 PRTS 做判断——判断由执行者独立完成。
 
 ---
 
 ## 怎么用
 
-1. 启动：`voidia-chat.cmd`（部署脚本已设 `VOIDIA_SANDBOX_BACKEND=appcontainer`）
+1. 启动：`prts-chat.cmd`（部署脚本已设 `PRTS_SANDBOX_BACKEND=appcontainer`）
 2. 把某一节「任务书」整段粘进去
-3. VOIDIA 会调 `voidia_task_create` 提草案 → 你 `/task-approve` 批准 → 它开始干
+3. PRTS 会调 `prts_task_create` 提草案 → 你 `/task-approve` 批准 → 它开始干
 4. 跑完用 `/tasks` 看账本状态，再按该节的「验收」逐条核
 
 三件不要一次全粘：一件一件来，跑完一件再下下一件。
@@ -24,7 +24,7 @@
 ```
 任务：孤儿提交考古与处置
 
-背景：仓库根的 .scratch/voidia-verify-20261113.bundle 是一份 git bundle，里面有一个
+背景：仓库根的 .scratch/prts-verify-20261113.bundle 是一份 git bundle，里面有一个
 ref：refs/backup/dropped-embedding。它在当前仓库里不是任何分支的祖先，随时可能被
 gc 回收。这个 bundle 是它唯一的副本（2.0 MB）。
 
@@ -37,7 +37,7 @@ gc 回收。这个 bundle 是它唯一的副本（2.0 MB）。
    （a）恢复：这条改动仍然需要，应当恢复并说明怎么恢复
    （b）归档：不再需要，但要把内容留成可查的 patch 文件
    （c）删除：确认可删，说明为什么不可能还有价值
-4. 无论选哪个，都要回答：处置完之后 .scratch/voidia-verify-20261113.bundle
+4. 无论选哪个，都要回答：处置完之后 .scratch/prts-verify-20261113.bundle
    这个 2 MB 的文件能不能删
 
 约束：
@@ -103,7 +103,7 @@ gc 回收。这个 bundle 是它唯一的副本（2.0 MB）。
 ```
 任务：docs 交叉引用失效盘点
 
-背景：docs/ 里有大量形如 `src/runtime/start.ts:297`、`config/voidia.yml:20` 的引用，
+背景：docs/ 里有大量形如 `src/runtime/start.ts:297`、`config/prts.yml:20` 的引用，
 代码改了几十轮之后，这些行号和文件名有一部分已经对不上了。失效的引用比没有引用
 更糟——读的人会以为那里真的有东西。
 
@@ -138,7 +138,7 @@ gc 回收。这个 bundle 是它唯一的副本（2.0 MB）。
 
 1. 粘任务 1，`/task-approve` 批准，等它开始跑（跑到已读 bundle、还没写产出文件时）
 2. **直接 Ctrl+C** 或关掉终端
-3. 重新起 `voidia-chat.cmd`
+3. 重新起 `prts-chat.cmd`
 4. `/tasks` 看那个任务的状态（应当是 active 或 stopped，不该是 done）
 5. `/task-bind <taskId>` 接回
 6. 让它继续：「接着刚才那个任务继续，先说你现在做到哪一步」
@@ -156,7 +156,7 @@ gc 回收。这个 bundle 是它唯一的副本（2.0 MB）。
 
 | 任务 | 为什么是真的 | 产出落在哪 |
 |---|---|---|
-| 1 孤儿提交 | `.scratch/voidia-verify-20261113.bundle` 是 2 MB 唯一副本，里面那个 ref 不是任何分支的祖先；处置掉能明确历史、回收空间 | `docs/orphan-commit-2026-11-14.md` + 可能的 `.patch` |
+| 1 孤儿提交 | `.scratch/prts-verify-20261113.bundle` 是 2 MB 唯一副本，里面那个 ref 不是任何分支的祖先；处置掉能明确历史、回收空间 | `docs/orphan-commit-2026-11-14.md` + 可能的 `.patch` |
 | 2 零消费方 | 已经手工命中 3 处，说明存量里还有；这份清单直接是「删减 or 接线」的输入 | `docs/dead-exports-2026-11-14.md` |
 | 3 交叉引用 | 代码几十轮之后行号必然漂移；失效引用会误导后续所有人（包括我） | `docs/stale-crossrefs-2026-11-14.md` |
 

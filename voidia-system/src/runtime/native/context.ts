@@ -25,7 +25,7 @@ function messages(nodes: Node[]): Message[] {
 }
 
 function scoped(events: Event[], branch: string) {
-  let preset: Persona = 'voidia'
+  let preset: Persona = 'prts'
   const owners = new Map<string, Persona>()
   for (const e of events) {
     if (e.kind === 'persona') preset = e.preset
@@ -58,7 +58,7 @@ export function trialContext(journal: Journal, summarize: Summarize = extract, m
   const persona = PersonaStore.open(':memory:')
   const cache = new PrefixCache()
   const owner = { kind: 'owner' } as const
-  persona.define(owner, { preset: 'voidia', core: 'VOIDIA' })
+  persona.define(owner, { preset: 'prts', core: 'Voidia' })
   persona.define(owner, { preset: 'priestess', core: '普瑞赛斯' })
   const model = route([{ id: modelId, local: true, available: true, tools: true, window: 32768, price: 0 }],
     { private: true })

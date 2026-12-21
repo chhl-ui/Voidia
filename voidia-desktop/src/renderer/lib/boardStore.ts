@@ -6,7 +6,7 @@ import { newBoard, readBoard, type Board } from './whiteboard'
 function openLibrary(scope:string):Promise<IDBDatabase> {
   return new Promise((resolve,reject)=>{
     if (!scope) throw Error('缺少工作区标识')
-    const request = indexedDB.open('voidia.whiteboards.'+scope,1)
+    const request = indexedDB.open('prts.whiteboards.'+scope,1)
     request.onupgradeneeded = ()=>request.result.createObjectStore('boards')
     request.onerror = ()=>reject(request.error)
     request.onsuccess = ()=>resolve(request.result)

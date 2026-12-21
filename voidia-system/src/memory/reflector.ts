@@ -14,6 +14,7 @@ import type { MemoryStore } from './store.ts'
 import { parseTime } from './time.ts'
 import type { ObservationPriority } from './observer.ts'
 import type { ObservationRow, RecordObservationInput } from './types.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 export const DEFAULT_TIER1_OBS_BUDGET = 3000
 const DEFAULT_TRIGGER_MULTIPLIER = 1.2
@@ -56,7 +57,7 @@ function estimateObsTokens(obs: readonly ObservationRow[], estimate: (s: string)
 
 function resolveBudget(explicit?: number): number {
   if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) return Math.floor(explicit)
-  const raw = process.env.VOIDIA_TIER1_OBS_BUDGET
+  const raw = readVoidiaEnv(process.env, 'VOIDIA_TIER1_OBS_BUDGET')
   if (raw !== undefined && raw.trim() !== '') {
     const n = Number(raw)
     if (Number.isFinite(n) && n >= 100 && n <= 32_000) return Math.floor(n)
@@ -78,7 +79,7 @@ function buildReflectorPrompt(groups: Array<{ entity: string; items: Observation
     })
     return `实体「${g.entity}」：\n${lines.join('\n')}`
   })
-  return `你是 VOIDIA 的记忆整理器（Reflector）。下面每个实体下有多条零散观察，请把同一实体的多条观察合并为 1 条致密、保留关键路径/数值/版本号与完整演进链的观察。
+  return `你是 Voidia 的记忆整理器（Reflector）。下面每个实体下有多条零散观察，请把同一实体的多条观察合并为 1 条致密、保留关键路径/数值/版本号与完整演进链的观察。
 
 只返回 JSON 对象：
 {"merged":[{"entity":"与输入完全一致的实体名","priority":"P0|P1|P2","eventDate":"YYYY-MM-DD 或 null","summary":"合并后的客观摘要（严格跟随原文主语言）"}]}

@@ -120,14 +120,14 @@ function upgrade(args: string[]): number {
   return 0
 }
 
-/** V1-12 导出/导入：`voidia archive <export|import> --data-root <d> ...`。 */
+/** V1-12 导出/导入：`prts archive <export|import> --data-root <d> ...`。 */
 function archiveCommand(args: string[]): number {
   const sub = args[0]
   const dataRoot = arg(args, '--data-root')
   const force = args.includes('--force')
   if (dataRoot === undefined) {
     console.error('usage: voidia archive export --data-root <d> --out <dir> [--force]')
-    console.error('       voidia archive import --data-root <d> --archive <dir> [--force]')
+    console.error('       prts archive import --data-root <d> --archive <dir> [--force]')
     return 2
   }
   // 人格来源：显式 --persona-path 优先，其次 VOIDIA_PERSONA_PATH；都没有则不导出人格。
@@ -163,12 +163,12 @@ function archiveCommand(args: string[]): number {
   return 2
 }
 
-/** ADR-17 加密增量灾备：`voidia backup <create|restore|drill> ...`。 */
+/** ADR-17 加密增量灾备：`prts backup <create|restore|drill> ...`。 */
 function backupCommand(args: string[]): number {
   const sub = args[0]
   const passphrase = arg(args, '--passphrase') ?? process.env.VOIDIA_BACKUP_PASSPHRASE
   if (passphrase === undefined || passphrase === '') {
-    console.error('voidia backup: 需要 --passphrase 或 VOIDIA_BACKUP_PASSPHRASE')
+    console.error('prts backup: 需要 --passphrase 或 VOIDIA_BACKUP_PASSPHRASE')
     return 2
   }
   if (sub === 'create') {

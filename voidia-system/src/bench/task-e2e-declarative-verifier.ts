@@ -216,8 +216,8 @@ export function materializeDeclarativeFixtures(
     const gitOpts = { cwd: workspace, encoding: 'utf8' as const, timeout: 15_000, windowsHide: true }
     const init = spawnSync('git', ['init'], gitOpts)
     if (init.status !== 0) throw new Error(`git init failed in fixture workspace: ${init.stderr ?? ''}`)
-    spawnSync('git', ['config', 'user.email', 'bench@voidia.local'], gitOpts)
-    spawnSync('git', ['config', 'user.name', 'VOIDIA-Bench'], gitOpts)
+    spawnSync('git', ['config', 'user.email', 'bench@prts.local'], gitOpts)
+    spawnSync('git', ['config', 'user.name', 'Voidia-Bench'], gitOpts)
     const add = spawnSync('git', ['add', '-A'], gitOpts)
     if (add.status !== 0) throw new Error(`git add failed in fixture workspace: ${add.stderr ?? ''}`)
     const commit = spawnSync('git', ['commit', '-m', 'init fixture'], gitOpts)

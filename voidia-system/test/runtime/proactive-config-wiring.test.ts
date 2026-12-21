@@ -74,7 +74,7 @@ test('P3 startRuntime 把配置里的 proactive.enabled=false 传进时钟与留
   const dataRoot = join(t.dir, 'data')
   mkdirSync(join(dataRoot, 'secrets'), { recursive: true })
   mkdirSync(join(t.dir, 'ws'), { recursive: true })
-  const configPath = join(t.dir, 'voidia.config.json')
+  const configPath = join(t.dir, 'prts.config.json')
   writeFileSync(configPath, JSON.stringify({ proactive: { enabled: false } }), 'utf8')
   const prev = process.env.VOIDIA_CLOCK
   process.env.VOIDIA_CLOCK = 'on'
@@ -82,7 +82,7 @@ test('P3 startRuntime 把配置里的 proactive.enabled=false 传进时钟与留
     dataRoot,
     workspace: join(t.dir, 'ws'),
     mode: 'normal',
-    voidiaConfigPath: configPath,
+    prtsConfigPath: configPath,
     patches: [{ id: 'llm-deepseek', disabled: true }],
   })
   try {

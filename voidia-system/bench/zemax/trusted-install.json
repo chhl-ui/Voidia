@@ -1,7 +1,7 @@
 {
   "schema": "zemax-trusted-install-v1",
   "frozenAt": "2026-12-15",
-  "root": "C:/voidia-data/zemax-adapter/v1",
+  "root": "C:/prts-data/zemax-adapter/v1",
   "files": {
     "zemax_control/__init__.py": "536116e3ec13206ea7fe147b77bf106aec1cf266249f3b28bfcf9e7e7783c62d",
     "zemax_control/analysis.py": "6fa60aec0604e7eb06439d319a0187528993db242e125e49a876a7d47cbdb991",

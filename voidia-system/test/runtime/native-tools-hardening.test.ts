@@ -322,7 +322,7 @@ test('NTH7 pwsh 完成帧后尾空行不再等超时；非零退出通过 isErro
     }
     const started = performance.now()
     // `Get-Location + Write-Error/command-not-found` used to leave an extra
-    // blank line after the VOIDIA sentinel, missing the frame and waiting the
+    // blank line after the Voidia sentinel, missing the frame and waiting the
     // whole timeout. It must now return promptly AND be marked as an error.
     const res = await tools.executeTool(session, {}, {
       callId: 'c-nth7',
@@ -361,7 +361,7 @@ test('NTH8 sandbox.toolchainPaths 只把 owner 授权的目录追加到 pwsh PAT
   writeFileSync(join(shimDir, 'voidia-tool-ok.cmd'), '@echo off\r\necho VOIDIA_TOOLCHAIN_PATH_OK\r\n', 'utf8')
 
   const config = parseVoidiaConfig({ sandbox: { toolchainPaths: [shimDir] } })
-  const host = createNativeHost({ dataRoot, workspace: ws, sandboxBackend: 'local', voidiaConfig: config })
+  const host = createNativeHost({ dataRoot, workspace: ws, sandboxBackend: 'local', prtsConfig: config })
   try {
     const session = { id: 's-nth8', cwd: ws, header: { cwd: ws } }
     const tools = host.ctx.tools as {

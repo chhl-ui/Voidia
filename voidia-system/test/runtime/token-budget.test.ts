@@ -5,7 +5,7 @@
  * 「**预算** = min(配置上限, 模型窗口 − 输出预留 − 安全余量)；未知窗口不按无限处理」。
  *
  * 现状缺口：`memory-inject.ts:127` 只有条数上限 `limit: 5`，没有 token 预算层；
- * 窗口来自 `config/voidia.yml:20` 的 `defaultContextWindow: 1000000`，未知时会被当成
+ * 窗口来自 `config/prts.yml:20` 的 `defaultContextWindow: 1000000`，未知时会被当成
  * 无限大——这正是原文点名要避免的。
  *
  * 本文件钉住两件事：

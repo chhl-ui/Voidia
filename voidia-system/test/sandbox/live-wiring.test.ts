@@ -19,7 +19,7 @@ import { startRuntime } from '../../src/runtime/start.ts'
 import { PATCHES } from '../support/composition.ts'
 
 const CMD = 'C:\\Windows\\System32\\cmd.exe'
-const KEY = 'C:\\voidia-data\\secrets\\deepseek.key'
+const KEY = 'C:\\prts-data\\secrets\\deepseek.key'
 /** 工作区外的落脚点，用来验证写越界被拦。 */
 const OUTSIDE = 'C:\\Users\\Administrator\\voidia-live-write-test.txt'
 
@@ -109,7 +109,7 @@ test('接线：appcontainer 后端下，真实 confine 产出的 argv 能跑且�
 // ---------------------------------------------------------------- pwsh 覆盖
 //
 // 上面那条用 `cmd.exe`：它验证的是「链路通 + 隔离生效」，但**不是模型实际用的
-// shell**——VOIDIA 的工具名就叫 `pwsh`，`appcontainer.ts` 的设计前提也写着
+// shell**——Voidia 的工具名就叫 `pwsh`，`appcontainer.ts` 的设计前提也写着
 // 「pwsh 7 含 `-File` 可用」。cmd 能跑不代表 pwsh 能跑：pwsh 在 AppContainer 里
 // 需要加载自己的程序集，权限面比 cmd 宽。
 //

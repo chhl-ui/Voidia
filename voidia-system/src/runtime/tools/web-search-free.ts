@@ -30,7 +30,7 @@ const DEFAULT_DDG_HTML_ENDPOINT = `https://${WEB_HOSTS.duckduckgo}/html/`
 
 const DEFAULT_TIMEOUT_MS = 20_000
 const DEFAULT_MAX_RESULTS = 8
-const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) VOIDIA-Research-Assistant/1.0'
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Voidia-Research-Assistant/1.0'
 
 export interface FreeSearchOptions {
   endpoint?: string

@@ -79,7 +79,7 @@ function requirePrimarySession(
   toolName: string,
 ): string {
   const sid = sessionOf(exec)
-  if (sid === '') throw new Error(`voidia: ${toolName} 无法确定当前会话，拒绝执行`)
+  if (sid === '') throw new Error(`prts: ${toolName} 无法确定当前会话，拒绝执行`)
   if (authority.isSubagentSession(sid)) {
     throw new Error(`FORBIDDEN: 子会话不能调用 ${toolName}（探索派生深度上限为 1）`)
   }
@@ -88,7 +88,7 @@ function requirePrimarySession(
 
 function requireNonEmptyStr(v: unknown, label: string): string {
   if (typeof v !== 'string' || v.trim() === '') {
-    throw new Error(`voidia: ${label} 必须是非空字符串`)
+    throw new Error(`prts: ${label} 必须是非空字符串`)
   }
   return v.trim()
 }
@@ -158,18 +158,18 @@ function validateHighConfidenceEvidenceRefs(
 ): void {
   if (kind !== 'finding' && kind !== 'artifact_candidate') return
   if (evidenceRefs === undefined || evidenceRefs.length === 0) {
-    throw new Error('voidia: evidenceRefs 至少包含一个工作区内已存在文件的绝对路径（finding 亦支持已核实的 [kb:kb://...#chunk-N] 引用）；无法提供可复核证据时请改用 hypothesis/dead_end')
+    throw new Error('prts: evidenceRefs 至少包含一个工作区内已存在文件的绝对路径（finding 亦支持已核实的 [kb:kb://...#chunk-N] 引用）；无法提供可复核证据时请改用 hypothesis/dead_end')
   }
   for (const [index, ref] of evidenceRefs.entries()) {
     if (kind === 'finding' && KB_CHUNK_REF_RE.test(ref)) {
       const hit = kb?.getChunk(ref) ?? null
       if (hit === null) {
-        throw new Error(`voidia: evidenceRefs[${index}] 引用的 KB 分片不存在或未挂载知识库：${ref}`)
+        throw new Error(`prts: evidenceRefs[${index}] 引用的 KB 分片不存在或未挂载知识库：${ref}`)
       }
       continue
     }
     if (!isAbsolute(ref)) {
-      throw new Error(`voidia: evidenceRefs[${index}] 必须是绝对路径：${ref}；相对路径在分支目录/主工作区之间存在解析歧义`)
+      throw new Error(`prts: evidenceRefs[${index}] 必须是绝对路径：${ref}；相对路径在分支目录/主工作区之间存在解析歧义`)
     }
     const abs = resolveWorkspacePath(ref, {
       workspace,
@@ -185,7 +185,7 @@ function validateHighConfidenceEvidenceRefs(
       isFile = false
     }
     if (!isFile) {
-      throw new Error(`voidia: evidenceRefs[${index}] 必须引用工作区内已存在文件：${ref}；先创建产物再写 finding/artifact_candidate，否则改用 dead_end`)
+      throw new Error(`prts: evidenceRefs[${index}] 必须引用工作区内已存在文件：${ref}；先创建产物再写 finding/artifact_candidate，否则改用 dead_end`)
     }
   }
 }
@@ -202,7 +202,7 @@ function genericOutput() {
 export function resolveExplorationWaitTimeoutMs(explicit?: unknown, turnTimeoutMs = resolveTurnTimeoutMs()): number {
   if (explicit !== undefined) {
     if (typeof explicit !== 'number' || !Number.isFinite(explicit) || explicit < 1) {
-      throw new Error('voidia: waitTimeoutMs 必须是 >= 1 的毫秒数')
+      throw new Error('prts: waitTimeoutMs 必须是 >= 1 的毫秒数')
     }
     return Math.min(1_800_000, Math.floor(explicit))
   }
@@ -290,7 +290,7 @@ export function createExplorationTools(
         waitTimeoutMs?: unknown
       }
       if (!Array.isArray(a.branches) || a.branches.length === 0) {
-        throw new Error('voidia: branches 必须是非空分支数组')
+        throw new Error('prts: branches 必须是非空分支数组')
       }
       const branches = a.branches as BranchSpec[]
       const existingRunId = typeof a.runId === 'string' && a.runId.trim() !== '' ? a.runId.trim() : undefined
@@ -313,7 +313,7 @@ export function createExplorationTools(
       } else {
         const bound = deps.ledger.taskForSession(sessionId)
         if (bound === undefined) {
-          throw new Error('voidia: 当前会话未绑定任务，请先创建/激活并绑定任务，或显式传 taskId')
+          throw new Error('prts: 当前会话未绑定任务，请先创建/激活并绑定任务，或显式传 taskId')
         }
         resolvedTaskId = bound.id
       }
@@ -353,7 +353,7 @@ export function createExplorationTools(
       const runId = requireNonEmptyStr(a.runId, 'runId')
       const snap = deps.runner.getRunStatus(runId)
       if (snap === undefined) {
-        throw new Error(`voidia: exploration run ${runId} does not exist`)
+        throw new Error(`prts: exploration run ${runId} does not exist`)
       }
       return snap
     },
@@ -522,7 +522,7 @@ export function createExplorationTools(
     execute: async (args: unknown, exec: unknown): Promise<unknown> => {
       const sessionId = requirePrimarySession(deps.authority, exec, 'voidia_explore_adjudicate')
       if (deps.adjudicateVerifyFn === undefined && (deps.ctx === undefined || deps.dataRoot === undefined)) {
-        throw new Error('voidia: voidia_explore_adjudicate 缺少 runtime ctx / dataRoot 依赖')
+        throw new Error('prts: voidia_explore_adjudicate 缺少 runtime ctx / dataRoot 依赖')
       }
       const a = (args ?? {}) as {
         runId?: unknown
@@ -623,7 +623,7 @@ export function createExplorationTools(
     },
     execute: async (args: unknown, exec: unknown): Promise<unknown> => {
       const sessionId = sessionOf(exec)
-      if (sessionId === '') throw new Error('voidia: voidia_board_post 无法确定当前会话')
+      if (sessionId === '') throw new Error('prts: voidia_board_post 无法确定当前会话')
       const a = (args ?? {}) as {
         runId?: unknown
         kind?: unknown
@@ -677,7 +677,7 @@ export function createExplorationTools(
     },
     execute: async (args: unknown, exec: unknown): Promise<unknown> => {
       const sessionId = sessionOf(exec)
-      if (sessionId === '') throw new Error('voidia: voidia_board_read 无法确定当前会话')
+      if (sessionId === '') throw new Error('prts: voidia_board_read 无法确定当前会话')
       const a = (args ?? {}) as { runId?: unknown; afterSeq?: unknown; kind?: unknown; limit?: unknown; tail?: unknown }
 
       const scope = resolveBoardScope(deps, sessionId, a.runId, 'voidia_board_read')

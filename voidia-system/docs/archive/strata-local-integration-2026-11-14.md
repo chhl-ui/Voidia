@@ -1,17 +1,17 @@
-# VOIDIA 接本地 Strata：问题定位与处置（2026-11-14）
+# PRTS 接本地 Strata：问题定位与处置（2026-11-14）
 
-> 触发：博士「在 voidia 接本地的 strata 上遇到了一些问题；原本的架构或验收要求可能有问题，注意不要被其误导」。
+> 触发：博士「在 prts 接本地的 strata 上遇到了一些问题；原本的架构或验收要求可能有问题，注意不要被其误导」。
 > 口径：只写可复现的证据。**【已核实】** 附来源（文件:行 / 日志行 / 系统事件），**【推算】** 给依据，**【未知】** 单列。
-> 范围：本地 Strata（`qwen3.8-flash-next-iq3_xxs`、RTX 5080 16 GB、Windows 11 26200）与 VOIDIA 的接线；不涉及 VOIDIA 产品目标的调整。
+> 范围：本地 Strata（`qwen3.8-flash-next-iq3_xxs`、RTX 5080 16 GB、Windows 11 26200）与 PRTS 的接线；不涉及 PRTS 产品目标的调整。
 
 ## 一、结论
 
 1. **262144 是引擎容量，不是本机可用的工作窗口。** 引擎按 `--max-context 262144` 起，`/health` 与 `/v1/models` 同报 `max_context/n_ctx = 262144`；但多轮在 66K 级 prompt 上就停滞并触发 0x116（三次）。容量成立，稳定性不成立。
 2. **单次 257K prompt 成功推不出多轮稳定。** 同一引擎单次读完 257,073 token 用时 86 s 正常返回；连续多轮在第 7 轮 66,838 token 处卡在 46,616 不动。
-3. **VOIDIA 侧有两处真实接线缺陷**（本轮已修）：
+3. **PRTS 侧有两处真实接线缺陷**（本轮已修）：
    - 装配窗口只认配置数 `DSH_CONTEXT_WINDOW`，从不与后端上报的 `n_ctx` 对照；
    - 嵌入（Ollama bge-m3）默认交给 Ollama 自行决定是否上显卡。
-4. **架构要求本身没错，错在实现里把「配置值」当成了「模型窗口」。** §5.3 原文：「输入预算 = min(配置上限, 模型窗口 − 输出预留 − 安全余量)」，「未知窗口不按无限处理」（`docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md:252`）。本轮把「模型窗口」改为后端实报值，读不到才退回配置值。
+4. **架构要求本身没错，错在实现里把「配置值」当成了「模型窗口」。** §5.3 原文：「输入预算 = min(配置上限, 模型窗口 − 输出预留 − 安全余量)」，「未知窗口不按无限处理」（`docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md:252`）。本轮把「模型窗口」改为后端实报值，读不到才退回配置值。
 5. **V1-08 的「3 倍窗口」判据此前用错了量**（拿当前 `totalTokens` 判，压缩后必然回落），已在 `94a609b` 修订。**API 档 PASS ≠ Strata 档 PASS**，两者不能混写。
 
 ## 二、现场证据
@@ -49,7 +49,7 @@
 | 模型 profile | `contextWindow: 262144`，标签「本地 Strata（256K 上下文）」 | 把引擎容量当成工作窗口；引擎按 64K 起时，超出的请求只在后端被拒 | 本轮实现 clamp（后端上限优先）；**同日按博士决定取 128K 并做了一次真机试用，已改为 131072**，见 §七 |
 | 压缩余量 | `headroomTokens` 固定 65,536 | 这是按 1M 窗口定的常数，131072 档压力预算只剩 49,152（37.5%），每 1–2 轮压缩一次，前缀缓存命中率从 77% 掉到 9% | 已改为 `窗口 × 1/16`（`8bfdcd0`）；1M 下与上游默认完全一致 |
 
-另外一条口径：`attachCompactionPolicy` 只观测不动作，真正压缩由 `dsh-compaction-basic` 执行。所以 V1-08 验的是 DSH 的压缩与摘要保真；要验 VOIDIA 自己的策略得先把它接成实际决策（见 `docs/context-compaction-audit-2026-11-14.md`）。
+另外一条口径：`attachCompactionPolicy` 只观测不动作，真正压缩由 `dsh-compaction-basic` 执行。所以 V1-08 验的是 DSH 的压缩与摘要保真；要验 PRTS 自己的策略得先把它接成实际决策（见 `docs/context-compaction-audit-2026-11-14.md`）。
 
 ## 四、本轮改动
 
@@ -57,9 +57,9 @@
 
 | 位置 | 内容 |
 |---|---|
-| `src/runtime/model-probe.ts:141` | `parseBackendMaxContext(body, modelId?)`：认 Strata 的 `data[].meta.n_ctx` 与 NInfer 的 `data[].context_length`；坏 JSON、空数组、非正数、非数字一律返回 `undefined`，**不抛、不编数**。多条目时按 `VOIDIA_LLM_MODEL` 取，取不到退第一条 |
+| `src/runtime/model-probe.ts:141` | `parseBackendMaxContext(body, modelId?)`：认 Strata 的 `data[].meta.n_ctx` 与 NInfer 的 `data[].context_length`；坏 JSON、空数组、非正数、非数字一律返回 `undefined`，**不抛、不编数**。多条目时按 `PRTS_LLM_MODEL` 取，取不到退第一条 |
 | `src/runtime/model-probe.ts:232` | `clampContextWindow(configured, status)`：只在「配置 > 后端上限」时收紧并返回一行说明；后端更大/相等、没报上限、不可达时一律原样返回 |
-| `src/runtime/start.ts:393` | 在 `boot()` **之前**把结果写回 `DSH_CONTEXT_WINDOW`——`config/voidia.yml:20` 的 `defaultContextWindow` 与 `:72` 的 `headroomTokens` 都从这一个变量求值，只改一处就又是两套预算 |
+| `src/runtime/start.ts:393` | 在 `boot()` **之前**把结果写回 `DSH_CONTEXT_WINDOW`——`config/prts.yml:20` 的 `defaultContextWindow` 与 `:72` 的 `headroomTokens` 都从这一个变量求值，只改一处就又是两套预算 |
 | `test/runtime/model-probe.test.ts` | MP8（三种响应形状 + 七种读不出）、MP9（收紧/不动的边界 + 说明文案）、MP10（源码守卫：必须在 boot 之前） |
 
 **为什么读正文不改变「可达」结论**：可达与否只看响应头（2xx）。正文读超时或读不出只影响 `maxContext`，不能把一个活着的端点判成没起来（`probeOnce` 里 `reachable` 标记的作用）。
@@ -70,7 +70,7 @@
 |---|---|
 | `src/memory/embedding.ts:50` | `resolveEmbedGpuLayers(raw)`：只认十进制数字与 `'auto'`，其余（含 `0x10`、`1.5`、负数）一律按 0 |
 | `src/memory/embedding.ts:80,98` | `numGpu` 默认 0，请求体带 `options.num_gpu`；`'auto'` 时不带 `options`，交给 Ollama |
-| `src/runtime/start.ts:1092`、`src/cli/memory.ts:324` | 运行时与 `voidia memory embed` 共用 `VOIDIA_EMBED_GPU_LAYERS` |
+| `src/runtime/start.ts:1092`、`src/cli/memory.ts:324` | 运行时与 `prts memory embed` 共用 `PRTS_EMBED_GPU_LAYERS` |
 | `src/runtime/env-registry.ts` | 登记为 `manual` / `zero: 'means-off'`（0 是合法默认值，不是「非法回落」） |
 | `test/memory/embedding-ollama.test.ts` | OE1（默认带 `num_gpu: 0`）、OE2（显式层数 / `auto` / 非法值）、OE3（形状与 HTTP 错误）、OE4（环境解析） |
 
@@ -85,11 +85,11 @@ npm run typecheck
 
 1. ~~**工作窗口取多少**~~ → **已定 128K（2026-11-14 博士决定），一次性真机试用通过**，见 §七。32K/64K 不再试。
 2. **profile 语义拆分**：`maxContextWindow`（引擎容量）/ `workingContextWindow`（本机稳定值）。取值依赖第 1 项，暂不动默认值；当前靠 clamp 兜底。
-3. **桌面磁贴文案**：`C:\voidia-desktop` 有一组未提交的 UI/主题改动，本轮不碰；等第 1 项定了再同步「工作窗口」措辞。
+3. **桌面磁贴文案**：`C:\prts-desktop` 有一组未提交的 UI/主题改动，本轮不碰；等第 1 项定了再同步「工作窗口」措辞。
 4. **页面文件 3.9 GB → 32 GB**（需重启）；这是 commit 上限过低的直接来源，不是理论建议。
 5. **WinDbg 层面的 0x116 根因**：未做，所以「底层唯一原因」仍是【未知】。
 6. **256K 的有效注意力覆盖**：需 needle-in-haystack，未做。
-7. **后端后起时不会重新收紧**：clamp 只在启动探针拿到 `n_ctx` 时生效。若 VOIDIA 先起、Strata 后起（或先以 64K 起、之后换成更大窗口），装配窗口仍是启动时的值。回合停滞时的那次探活只用于诊断，不改窗口——要不要在回合边界重新判一次，属未做项。
+7. **后端后起时不会重新收紧**：clamp 只在启动探针拿到 `n_ctx` 时生效。若 PRTS 先起、Strata 后起（或先以 64K 起、之后换成更大窗口），装配窗口仍是启动时的值。回合停滞时的那次探活只用于诊断，不改窗口——要不要在回合边界重新判一次，属未做项。
 
 ## 六、不要得出的结论
 
@@ -104,7 +104,7 @@ npm run typecheck
 
 博士决定：**工作窗口取 128K，仅试一次，失败就停下**。
 
-**配置与启动**：`C:\local-llm\strata-iq3_xxs-128k.json` 是 safe 副本，只把 `--max-context` 从 262144 改成 131072，其余（kv int8、kv-resident 32768、expert-cache auto、vram-reserve 1344、CPU vision）全部不动。`C:\local-llm\start-strata.cmd` 增加两个可选参数（配置路径、日志路径）；**默认配置同时改为这个 128K 文件**——原来默认是 262144 的 safe 副本，而那正是三次 0x116 时用的配置。要回到 256K：`start-strata.cmd C:\local-llm\strata-iq3_xxs-safe.json`（不带第二个参数时日志仍写 `strata-serve.log`）。本次试用日志 `C:\local-llm\logs\strata-serve-128k.log`，试用脚本与输出 `C:\voidia-ops\strata-128k-trial.mjs` / `strata-128k-trial-1705.log`。
+**配置与启动**：`C:\local-llm\strata-iq3_xxs-128k.json` 是 safe 副本，只把 `--max-context` 从 262144 改成 131072，其余（kv int8、kv-resident 32768、expert-cache auto、vram-reserve 1344、CPU vision）全部不动。`C:\local-llm\start-strata.cmd` 增加两个可选参数（配置路径、日志路径）；**默认配置同时改为这个 128K 文件**——原来默认是 262144 的 safe 副本，而那正是三次 0x116 时用的配置。要回到 256K：`start-strata.cmd C:\local-llm\strata-iq3_xxs-safe.json`（不带第二个参数时日志仍写 `strata-serve.log`）。本次试用日志 `C:\local-llm\logs\strata-serve-128k.log`，试用脚本与输出 `C:\prts-ops\strata-128k-trial.mjs` / `strata-128k-trial-1705.log`。
 
 **判据**：每轮都要答对开头 `Line 00001` 的编号（长程注意力），任一轮答错、引擎停滞 ≥45s、出现 `engine stopped unexpectedly` / `non-finite logits`、显存余量 <512 MiB 或 commit <1 GiB 即判定失败并主动 kill（不等蓝屏）。
 
@@ -123,7 +123,7 @@ npm run typecheck
 
 **结果**：10 次请求全部通过；引擎日志无 WARNING / error / restart，无 `non-finite logits`；系统事件无新增 1001 / 41 / 153，无新 minidump。
 
-**VOIDIA 侧冒烟**：临时数据根 + `model-profile.json` 选 strata（应用后窗口 131072）→ `node src/cli/chat-main.ts` 一问一答成功，启动行显示「模型：本地 Strata（128K 工作窗口）（窗口 131072）」，模型回「已收到，博士——128K 工作窗口的验证请求确认到位。」
+**PRTS 侧冒烟**：临时数据根 + `model-profile.json` 选 strata（应用后窗口 131072）→ `node src/cli/chat-main.ts` 一问一答成功，启动行显示「模型：本地 Strata（128K 工作窗口）（窗口 131072）」，模型回「已收到，博士——128K 工作窗口的验证请求确认到位。」
 
 **边界（不要过度外推）**：
 
@@ -137,7 +137,7 @@ npm run typecheck
 
 目的：验证「commit 余量」这条长跑前提，并补上 §七 没测的**冷启动 124k 一次性预填**。
 
-配置：默认启动器（128K 配置）→ 日志 `C:\local-llm\logs\strata-serve-128k-probe.log`；脚本 `C:\voidia-ops\strata-128k-probe.mjs`，输出 `C:\voidia-ops\strata-128k-probe-1730.log`。看门狗：停滞 >45s、日志出现 engine stopped / non-finite、采样 commit <3 GiB、显存 <512 MiB 任一命中即 kill。
+配置：默认启动器（128K 配置）→ 日志 `C:\local-llm\logs\strata-serve-128k-probe.log`；脚本 `C:\prts-ops\strata-128k-probe.mjs`，输出 `C:\prts-ops\strata-128k-probe-1730.log`。看门狗：停滞 >45s、日志出现 engine stopped / non-finite、采样 commit <3 GiB、显存 <512 MiB 任一命中即 kill。
 
 | 轮次 | prompt token | 耗时 | 答对 | commit 余量 | GPU 余量 |
 |---|---|---|---|---|---|
@@ -163,7 +163,7 @@ npm run typecheck
 
 博士决定「赌一把」：在 32 GB 页文件下重跑 262144 配置——三次 0x116 都发生在这个配置上，且崩前引擎日志显示 commit 只剩 0.3–1.8 GiB。
 
-配置：`strata-iq3_xxs-safe.json`（`--max-context 262144`、kv int8、kv-resident 32768、vram-reserve 1344、expert-cache auto），日志 `C:\local-llm\logs\strata-serve-262k-retry.log`，脚本 `C:\voidia-ops\strata-262k-retry.mjs`、输出 `C:\voidia-ops\strata-262k-retry-1745.log`。看门狗阈值同 §八（停滞 >45s、commit <3 GiB、显存 <512 MiB、engine stopped / non-finite 任一命中即 kill）。
+配置：`strata-iq3_xxs-safe.json`（`--max-context 262144`、kv int8、kv-resident 32768、vram-reserve 1344、expert-cache auto），日志 `C:\local-llm\logs\strata-serve-262k-retry.log`，脚本 `C:\prts-ops\strata-262k-retry.mjs`、输出 `C:\prts-ops\strata-262k-retry-1745.log`。看门狗阈值同 §八（停滞 >45s、commit <3 GiB、显存 <512 MiB、engine stopped / non-finite 任一命中即 kill）。
 
 | 轮次 | prompt token | 耗时 | 答对 | commit 余量 | GPU 余量 |
 |---|---|---|---|---|---|

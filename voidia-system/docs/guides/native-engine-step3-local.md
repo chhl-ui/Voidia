@@ -22,7 +22,7 @@ npm run verify:step3:local -- --out (Join-Path $out.FullName 'g11')
 npm run verify:step3:gaia -- --out (Join-Path $out.FullName 'gaia')
 ```
 
-GAIA 需要本机 `C:/voidia-benchmark/external/gaia/2023/validation` 的冻结输入、Python 3.14.7 和 openpyxl 3.1.5、pyarrow 26.0.0、PyMuPDF 1.28.2、python-docx 1.2.0、python-pptx 1.0.2。版本为本轮记录。脚本不下载数据或安装包。
+GAIA 需要本机 `C:/prts-benchmark/external/gaia/2023/validation` 的冻结输入、Python 3.14.7 和 openpyxl 3.1.5、pyarrow 26.0.0、PyMuPDF 1.28.2、python-docx 1.2.0、python-pptx 1.0.2。版本为本轮记录。脚本不下载数据或安装包。
 
 ## 请求和停止
 
@@ -114,7 +114,7 @@ npm run verify:step3:gaia -- --calculate --repeat (Join-Path $out.FullName 'calc
 
 ## G12 表格程序与答案核对
 
-2026-12-13。先用 `69c490e` 跑两组合成题，再用 `6158d0e` 固定请求配置，完整重跑 GAIA 离线 15 题。生产仍用 DSH。结果见[本机回执](file:///C:/Users/Administrator/Desktop/设计和计划/VOIDIA-Native-Engine-v2-Step3-20261212/diagnostic/00-Step3-G12-表格诊断.md)。
+2026-12-13。先用 `69c490e` 跑两组合成题，再用 `6158d0e` 固定请求配置，完整重跑 GAIA 离线 15 题。生产仍用 DSH。结果见[本机回执](file:///C:/Users/Administrator/Desktop/设计和计划/PRTS-Native-Engine-v2-Step3-20261212/diagnostic/00-Step3-G12-表格诊断.md)。
 
 ### 复现
 
@@ -183,7 +183,7 @@ npm run verify:step3:gaia -- --calculate --indexed --repeat (Join-Path $out.Full
 
 ## 原生前缀复用与程序长度对照
 
-2026-12-13。定位到上轮原生第二次请求命中 `0/29` 的原因是 [Strata 编码器](../../src/runtime/native/strata.ts)把每步变化的临时步数提示拼接在首条系统消息末尾，打断了位于其后的附件与历史前缀。`1743eb6` 将这段请求级临时提示改为追加在历史与工具回执之后的独立 `system` 消息（不入会话历史，不改变工具可见性），并在 `Frame` 的 `usage` 与回执中透传 `cached` 供诊断记录（账本仍按完整输入计费）。`5ea9e95` 补充请求级尾部消息下 `publish_text` 可用性测试，`f79f839` 新增 `--compact` 提示与按引擎独立统计稳定性，`3d99d45` 拆出 `--length-only` 单句长度提示。详细回执见[本机报告](file:///C:/Users/Administrator/Desktop/设计和计划/VOIDIA-Native-Engine-v2-Step3-20261212/native-cache/00-Step3-原生缓存与程序稳定性诊断.md)。
+2026-12-13。定位到上轮原生第二次请求命中 `0/29` 的原因是 [Strata 编码器](../../src/runtime/native/strata.ts)把每步变化的临时步数提示拼接在首条系统消息末尾，打断了位于其后的附件与历史前缀。`1743eb6` 将这段请求级临时提示改为追加在历史与工具回执之后的独立 `system` 消息（不入会话历史，不改变工具可见性），并在 `Frame` 的 `usage` 与回执中透传 `cached` 供诊断记录（账本仍按完整输入计费）。`5ea9e95` 补充请求级尾部消息下 `publish_text` 可用性测试，`f79f839` 新增 `--compact` 提示与按引擎独立统计稳定性，`3d99d45` 拆出 `--length-only` 单句长度提示。详细回执见[本机报告](file:///C:/Users/Administrator/Desktop/设计和计划/PRTS-Native-Engine-v2-Step3-20261212/native-cache/00-Step3-原生缓存与程序稳定性诊断.md)。
 
 ### 复现
 
@@ -214,17 +214,17 @@ npm run verify:step3:gaia -- --calculate --indexed --length-only --out (Join-Pat
 | 仅长度 15 题（独立复测） | `1a618d7` | `length-only-v1` | 15 | 13 / 13 | 12 / 12 | 12 / 0 / 2 / 1 | 1 / 0 | 922 / 3,246 |
 
 - **整段短程序提示证伪**：`compact-v1` 将原生程序中位压至 508 B，但 15 题双对仍为 11/15，第 5 题新增 `rejected-tool`，DSH 出现 3 次失败；6 题单列复测（第 1、3、5、6、14、15 题）里第 3 题双臂各截断 1 次、第 6 题原生再现 `tool-code-limit`、第 15 题双臂 4 次提案全部 `rejected-tool`。证据不足以采用，默认保持原状。
-- **仅长度提示独立复测与四轮对比**：`length-only-v1` 首测原生两轮均为 `13/15`（0 翻转 0 错误 0 截断）。随后在 `1a618d7`（与 `3d99d45` 仅差文档提交，15 题输入与双引擎首请求哈希逐位一致）重启本机 Strata 做独立复测（[复测报告](file:///C:/Users/Administrator/Desktop/设计和计划/VOIDIA-Native-Engine-v2-Step3-20261212/length-repro/00-Step3-仅长度提示独立复测.md)，141/141 请求逐笔对账，输入 `214,658`、复用 `122,607`、输出 `48,570`）：原生第二次请求再次命中 `29/29`（累计八组 `134/134`），两轮 `13/15`、`12/15`，但在第 6 题第 2 轮复现 1 次 `tool-code-limit`、第 14 题两轮均错；DSH 两轮 `13/15`、`12/15`，第 1 题由首测双对变为复测双错、第 6 题一对一错。合计 4 轮（每臂 60 次作答）：原生 **`51/60`**（12/15 题 4 轮全对、#3 全错、#6/#14 波动，1 次超长），DSH **`50/60`**（9/15 题 4 轮全对、#3 全错、#1/#5/#6/#10/#14 波动，1 次参数错误）。这证实剩余失分和跨运行抖动来自本地 Qwen4（Q4 + MTP 无 seed）与 8,192 B 单纯函数计算器的交互特性，而非原生与 DSH 的实现差距；`--length-only` 保持试验开关，默认配置不变。
+- **仅长度提示独立复测与四轮对比**：`length-only-v1` 首测原生两轮均为 `13/15`（0 翻转 0 错误 0 截断）。随后在 `1a618d7`（与 `3d99d45` 仅差文档提交，15 题输入与双引擎首请求哈希逐位一致）重启本机 Strata 做独立复测（[复测报告](file:///C:/Users/Administrator/Desktop/设计和计划/PRTS-Native-Engine-v2-Step3-20261212/length-repro/00-Step3-仅长度提示独立复测.md)，141/141 请求逐笔对账，输入 `214,658`、复用 `122,607`、输出 `48,570`）：原生第二次请求再次命中 `29/29`（累计八组 `134/134`），两轮 `13/15`、`12/15`，但在第 6 题第 2 轮复现 1 次 `tool-code-limit`、第 14 题两轮均错；DSH 两轮 `13/15`、`12/15`，第 1 题由首测双对变为复测双错、第 6 题一对一错。合计 4 轮（每臂 60 次作答）：原生 **`51/60`**（12/15 题 4 轮全对、#3 全错、#6/#14 波动，1 次超长），DSH **`50/60`**（9/15 题 4 轮全对、#3 全错、#1/#5/#6/#10/#14 波动，1 次参数错误）。这证实剩余失分和跨运行抖动来自本地 Qwen4（Q4 + MTP 无 seed）与 8,192 B 单纯函数计算器的交互特性，而非原生与 DSH 的实现差距；`--length-only` 保持试验开关，默认配置不变。
 - **G11 复测与工程回归**：在 `3d99d45` 干净工作区复跑 `npm run verify:step3:local`，科研与日常双臂 **4/4 PASS**（`differences: []`），22/22 笔请求与引擎日志精确吻合（科研 DSH `4,983 / 354` 复用 `3,304`、原生 `5,777 / 313` 复用 `2,582`；日常 DSH `1,514 / 236` 复用 `461`、原生 `1,700 / 336` 复用 `499`）；全仓测试与服务在线重叠期间另见 3 笔输入 `784` 的非回执请求，未计入回执，服务总计 `568` 笔完全对平。全仓工程回归 **394 文件、2,020 项通过**，0 失败、0 取消、0 跳过，耗时 **405.8 秒**；原生专项 **104/104**，类型检查、G11 脚本、两个 E10 和 45 个模型工具清单核对均通过。
 
 ## G11 第二提供方（DeepSeek 官方）
 
-2026-12-13。在获得博士授权后，提交 `fb143c9` 抽出[共享 SSE 编码/解码器](../../src/runtime/native/openai-sse.ts)，新增[DeepSeek 隔离驱动](../../src/runtime/native/deepseek.ts)与 `npm run verify:step3:deepseek` 入口，参考本地固定版本参考库 `pi-mono`（`31e801b2`）的 `packages/ai/src/api/openai-completions.ts`，无新增 npm 依赖。详细实测见[本机报告](file:///C:/Users/Administrator/Desktop/设计和计划/VOIDIA-Native-Engine-v2-Step3-20261212/g11-deepseek/00-Step3-G11-第二提供方实测.md)。
+2026-12-13。在获得博士授权后，提交 `fb143c9` 抽出[共享 SSE 编码/解码器](../../src/runtime/native/openai-sse.ts)，新增[DeepSeek 隔离驱动](../../src/runtime/native/deepseek.ts)与 `npm run verify:step3:deepseek` 入口，参考本地固定版本参考库 `pi-mono`（`31e801b2`）的 `packages/ai/src/api/openai-completions.ts`，无新增 npm 依赖。详细实测见[本机报告](file:///C:/Users/Administrator/Desktop/设计和计划/PRTS-Native-Engine-v2-Step3-20261212/g11-deepseek/00-Step3-G11-第二提供方实测.md)。
 
 ### 协议与安全边界
 
 - 固定 HTTPS 端点 `https://api.deepseek.com/chat/completions`，模型使用官方 `GET /models` 实测目录 ID `deepseek-flash`（`DeepSeek-V4.1-Flash`，窗口 `1,048,576`，官方声明 `system_prompt_update: "in-history"`），显式设 `thinking: { type: 'disabled' }`（实测不传该参数时默认思考模式在含 `tool_calls` 历史上返回 400）。
-- 凭据通过 `loadDeepSeekTrialKey()` 直接从 Windows Credential Manager（`VOIDIA/DeepSeek`）读入内存，不走环境变量、CLI 参数或明文文件；外发消息经 `EgressFirewall`（fail-closed）扫描；`worker.ts` 仅放行 `POST https://api.deepseek.com/chat/completions`（`redirect: 'error'`），禁止重定向、重试或跨提供方回退。
+- 凭据通过 `loadDeepSeekTrialKey()` 直接从 Windows Credential Manager（`Voidia/DeepSeek`）读入内存，不走环境变量、CLI 参数或明文文件；外发消息经 `EgressFirewall`（fail-closed）扫描；`worker.ts` 仅放行 `POST https://api.deepseek.com/chat/completions`（`redirect: 'error'`），禁止重定向、重试或跨提供方回退。
 
 ### 复现与结果
 
@@ -243,7 +243,7 @@ npm run verify:step3:deepseek -- --out (Join-Path $out.FullName 'g11-deepseek')
 
 ## G13 无付费生产回退与切换演练
 
-2026-12-13。提交 `915ab9f` 补齐两项源码级缺口并落地 `npm run verify:step3:g13 -- --out NEW_DIR` 总控脚本（详细实测见[本机报告](file:///C:/Users/Administrator/Desktop/设计和计划/VOIDIA-Native-Engine-v2-Step3-20261212/g13-rehearsal/00-Step3-G13-生产回退与切换演练.md)）：
+2026-12-13。提交 `915ab9f` 补齐两项源码级缺口并落地 `npm run verify:step3:g13 -- --out NEW_DIR` 总控脚本（详细实测见[本机报告](file:///C:/Users/Administrator/Desktop/设计和计划/PRTS-Native-Engine-v2-Step3-20261212/g13-rehearsal/00-Step3-G13-生产回退与切换演练.md)）：
 
 - **停机回退封存**：[migration.ts](../../src/runtime/native/migration.ts) 与 [trial.ts](../../src/runtime/native/trial.ts) 新增 `rollbackWatermark()` / `sealForRollback()`（`mode: 'rollback-seal'`），允许在进程写后崩溃、无活执行/无 `started` 步但存在 `unknown` 未决步与未完成回合时封存对账包，并在 `reconcile.json` 记录 `revokedGrants`、`unresolvedSteps`、`parkedTurns`、`unrepresentedBranches` 与 `noReplayUnresolved: true`；普通 `backup()` 仍拒绝在未决态打正常基线备份。
 - **切断原生运行时 19 包间接依赖**：G13 运行时 `registerHooks` 采样当场暴露 `deepseek.ts` 经 `secret-store.ts → workspace-acl.ts` 与 `route-providers.ts` 间接拉入 19 个 `@deepseek-ai/*` 包。已通过将 `aclChildEnv` 移入 `src/sandbox/pwsh-bin.ts` 与抽出 `src/runtime/providers/placeholder-key.ts` 切断，Native 运行时加载回归 **0**（DSH 对照 **82**），AB1–AB9 白名单零增长。
@@ -254,7 +254,7 @@ npm run verify:step3:g13 -- --out (Join-Path $out.FullName 'g13-rehearsal')
 ```
 
 在 `915ab9f` 干净工作区运行一遍，耗时 **51.0 秒**，`$0.00`：
-- `switchRehearsal: PASS`（5 阶段 + 7 负门、40 项 `config/voidia.yml` 组件与终端能力盘点、启动清单正/负例、干净离线 `npm ci --offline` 234 包锁零漂移、`typecheck` 0 errors、AB1–AB9 & TS1 全过、双 E10 均 `exit 0`、隔离 Charter 离线 **7/7 PASS** 且诚实保留 A08 `FROZEN` / A12 `PENDING_TRIAL` 及 A01/A02/A04/A05 模型明细缺项）；
+- `switchRehearsal: PASS`（5 阶段 + 7 负门、40 项 `config/prts.yml` 组件与终端能力盘点、启动清单正/负例、干净离线 `npm ci --offline` 234 包锁零漂移、`typecheck` 0 errors、AB1–AB9 & TS1 全过、双 E10 均 `exit 0`、隔离 Charter 离线 **7/7 PASS** 且诚实保留 A08 `FROZEN` / A12 `PENDING_TRIAL` 及 A01/A02/A04/A05 模型明细缺项）；
 - `defaultEngineSwitch: PENDING_OWNER_APPROVAL`、`legacyCleanup: BLOCKED`（静态仍保留 46 直接 / 93 锁条目 / 89 安装包）、`production: dsh`。
 - 全仓工程回归：`npm run verify:native` **113/113**，`npm run verify:step3` PASS，`npm test` **396 文件、2,029 项通过**（Tier 1 384 文件 / 1,963 例 + Tier 2 12 文件 / 66 例；0 失败、0 取消、0 跳过；耗时 **399.9 秒**）。
 

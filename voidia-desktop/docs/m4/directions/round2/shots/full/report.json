@@ -1,7 +1,7 @@
 [
   {
     "file": "d-dot-matrix.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\round2\\d-dot-matrix.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\round2\\d-dot-matrix.html",
     "name": "D · 点阵警报",
     "state": null,
     "size": "1440x900",
@@ -25,7 +25,7 @@
         "count": 2,
         "examples": [
           "span.hl「光学仿真」（首屏 3 块各自加框或静态阴影）",
-          "aside.comms「COMMS / VOIDIA CH 02 · LIV」（框里又有 3 个加框的块）"
+          "aside.comms「COMMS / Voidia CH 02 · LIV」（框里又有 3 个加框的块）"
         ]
       },
       {
@@ -49,7 +49,7 @@
   },
   {
     "file": "e-pixel-zine.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\round2\\e-pixel-zine.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\round2\\e-pixel-zine.html",
     "name": "E · 像素纸片",
     "state": null,
     "size": "1440x900",
@@ -73,7 +73,7 @@
         "count": 6,
         "examples": [
           "b「4 / 5 ✓」（2.91:1）",
-          "b「VOIDIA / 留言便签」（3.99:1）",
+          "b「Voidia / 留言便签」（3.99:1）",
           "span「● 已接入」（3.99:1）"
         ]
       },

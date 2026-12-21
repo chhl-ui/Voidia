@@ -49,6 +49,7 @@
  */
 
 import { formatUnknownError } from '../../core/error-text.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /**
  * 自主回合可见的工具（allow-list）。
  *
@@ -97,7 +98,7 @@ export function clockToolPolicy(
   env: NodeJS.ProcessEnv = process.env,
   registered?: Iterable<string>,
 ): ClockToolPolicy | undefined {
-  if (env.VOIDIA_CLOCK_TOOLS === 'off') return undefined
+  if (readVoidiaEnv(env, 'VOIDIA_CLOCK_TOOLS') === 'off') return undefined
   if (registered === undefined) return { allow: [...CLOCK_ALLOWED_TOOLS] }
   const known = registered instanceof Set ? (registered as Set<string>) : new Set(registered)
   return { allow: CLOCK_ALLOWED_TOOLS.filter((name) => known.has(name)) }

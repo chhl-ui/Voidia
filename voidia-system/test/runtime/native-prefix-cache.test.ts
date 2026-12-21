@@ -41,14 +41,14 @@ test('NP1 stabilizeTurnToolNames：禁收缩、禁噪音扩张、放行能力跃
 
   // Step 1: 直接钉住初始集
   const step1 = stabilizeTurnToolNames(undefined, new Set(['read', 'voidia_task_claim_done', 'voidia_skill_restore']))
-  assert.deepEqual([...step1].sort(), ['voidia_skill_restore', 'voidia_task_claim_done', 'read'])
+  assert.deepEqual([...step1].sort(), ['read', 'voidia_skill_restore', 'voidia_task_claim_done'])
 
   // Step 2: 报错触发 step_retry、verifying 隐藏 claim_done、restore 耗尽、block 触发 unblock
   const step2 = stabilizeTurnToolNames(
     step1,
     new Set(['read', 'voidia_task_step_retry', 'voidia_task_unblock', 'voidia_task_resume']),
   )
-  assert.deepEqual([...step2].sort(), ['voidia_skill_restore', 'voidia_task_claim_done', 'read'])
+  assert.deepEqual([...step2].sort(), ['read', 'voidia_skill_restore', 'voidia_task_claim_done'])
 
   // Step 3: 放行真实能力跃迁（探索中后段工具、tool_search 解锁）
   const step3 = stabilizeTurnToolNames(
@@ -57,7 +57,7 @@ test('NP1 stabilizeTurnToolNames：禁收缩、禁噪音扩张、放行能力跃
   )
   assert.deepEqual(
     [...step3].sort(),
-    ['voidia_explore_status', 'voidia_kb_search', 'voidia_skill_restore', 'voidia_task_claim_done', 'read'],
+    ['read', 'voidia_explore_status', 'voidia_kb_search', 'voidia_skill_restore', 'voidia_task_claim_done'],
   )
 
   // 权限收窄仍强制生效

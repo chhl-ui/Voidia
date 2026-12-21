@@ -2,12 +2,12 @@
  * 压缩阈值配置的来源判定（RT1—RT6）。
  *
  * 为什么需要它：0.8 是 **DSH 的默认**（`dsh-compaction-basic/lib/index.js:15`
- * `DEFAULT_THRESHOLD_RATIO = .8`），不是 VOIDIA 的决定。架构需求 §5.3 第④条只说
+ * `DEFAULT_THRESHOLD_RATIO = .8`），不是 Voidia 的决定。架构需求 §5.3 第④条只说
  * 「超限时压缩」，没有定义「超限」是多少。把 0.8 直接写成默认值，等于让一个
- * 继承值冒充 VOIDIA 的策略——调用方看不到它从哪来，也就无从评估。
+ * 继承值冒充 Voidia 的策略——调用方看不到它从哪来，也就无从评估。
  *
  * 所以本函数把「用哪个值、它从哪来」一起返回：
- *   source='config'      VOIDIA 自己配的
+ *   source='config'      Voidia 自己配的
  *   source='dsh-default' 没配，沿用 DSH 默认（附来源，供启动时打印）
  *   source='invalid'     配了但不是可用的数 → ratio 为 undefined，交给上层报配置不成立
  *

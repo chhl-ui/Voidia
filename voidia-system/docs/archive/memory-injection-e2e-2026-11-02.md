@@ -6,7 +6,7 @@
 
 ## 方法（以及为什么不用真 LLM 跑完整链路）
 
-DSH 的 LLM 适配器不支持自定义端点（`config/voidia.yml` 的 `llm-deepseek` 只有
+DSH 的 LLM 适配器不支持自定义端点（`config/prts.yml` 的 `llm-deepseek` 只有
 apiKeyEnv / contextWindow / idleTimeout），要换成本地 27B 得改写 adapter。所以把问题拆成两层分别测：
 
 | 层 | 怎么测 | 成本 |
@@ -232,7 +232,7 @@ bm25 没有词干化。另一个问题是答案分散在多条 turn 里，top-5 
 ## 注入条数实验（同日追加）
 
 「答案分散」那一类的直接检验：只改注入条数，其余不动。为此新增运维旋钮
-`VOIDIA_MEMORY_INJECT_LIMIT`（默认 5；非法值回落 5，不静默变 0——0 等于关掉注入）。
+`PRTS_MEMORY_INJECT_LIMIT`（默认 5；非法值回落 5，不静默变 0——0 等于关掉注入）。
 
 全库口径、同一批 20 题：
 
@@ -254,7 +254,7 @@ bm25 没有词干化。另一个问题是答案分散在多条 turn 里，top-5 
 - `limit=20` 的边际收益未知。要定论需要更大的样本和更稳的推理环境
   （或把判分换成非 GPU 路径）。
 
-旋钮留着：真机上如果要调，`VOIDIA_MEMORY_INJECT_LIMIT=10` 即可，代价是每轮上下文多约
+旋钮留着：真机上如果要调，`PRTS_MEMORY_INJECT_LIMIT=10` 即可，代价是每轮上下文多约
 5 条 turn 的文本。
 
 ---
@@ -285,7 +285,7 @@ bm25 没有词干化。另一个问题是答案分散在多条 turn 里，top-5 
 0（完全不用时间）与 0.3（更看重时间）不该给出同一个值。这说明 13 与 12 的差
 是翻转噪声，不是效应。
 
-**默认值一律不改**：`VOIDIA_MEMORY_INJECT_LIMIT` 保持 5，`VOIDIA_RECENCY_WEIGHT` 保持 0.1。
+**默认值一律不改**：`PRTS_MEMORY_INJECT_LIMIT` 保持 5，`PRTS_RECENCY_WEIGHT` 保持 0.1。
 两个旋钮作为实验入口留着，但不写成推荐配置。
 
 ### 方法论结论（比结果更重要）

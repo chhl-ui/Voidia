@@ -54,7 +54,7 @@ GitHub 三条路分工不同：
 | agent 运行时与框架 | `Tianshu-harness` `agent-code` `deer-flow` `ruflo` `dsh-superagent-prototype` |
 | 记忆与检索 | `hindsight` `mempalace` `codebase-memory-mcp` **`MRAgent`**（论文，arXiv:2606.06036v1，ICML 2026）**`AMB-agent-memory-benchmark`**（评测框架；**license=None**，仅记录来源、未克隆代码）`graphiti` `HippoRAG`（后两条 2026-11-14 补录，未评估） |
 | 其他 | `ECC` `hallmark` `Understand-Anything` |
-| UI 设计（2026-11-06 新增，服务 `C:\voidia-desktop` 改版） | `dsh-skin-voidia` `voidia-suite` `ArknightsUI-React-Template` |
+| UI 设计（2026-11-06 新增，服务 `C:\prts-desktop` 改版） | `dsh-skin-prts` `voidia-suite` `ArknightsUI-React-Template` |
 
 **2026-11-14 补录（此前文档漏记，只录事实：commit / LICENSE / 未评估）**：
 
@@ -78,11 +78,11 @@ GitHub 三条路分工不同：
 「未评估」是状态，不是结论：按本文纪律，没读实现就不能落「复用 / 适配 / 借鉴设计 / 自建」。
 补录只做了一件事——以磁盘为基准把文档数字改对（30 条、commit 与 LICENSE 文件实测）。
 
-UI 三仓判定（均为 VOIDIA/明日方舟同人皮肤仓，蒸馏产物在 `C:\voidia-desktop\docs\voidia-ui-tokens.md`）：
+UI 三仓判定（均为 Voidia/明日方舟同人皮肤仓，蒸馏产物在 `C:\prts-desktop\docs\voidia-ui-tokens.md`）：
 
 | 目录 | commit | 四选一 | 理由 |
 |---|---|---|---|
-| `dsh-skin-voidia` | `c135e52` | 借鉴设计 | 完整 VOIDIA 终端设计 token（五层底阶、`#11AFCF` 青、暗红棕品牌色）+ 签名元素 CSS 手法（硬阴影/斜切/菱形标/扫描线），与桌面端聊天壳结构同构；CC BY-SA 只取参数不搬代码 |
+| `dsh-skin-prts` | `c135e52` | 借鉴设计 | 完整 Voidia 终端设计 token（五层底阶、`#11AFCF` 青、暗红棕品牌色）+ 签名元素 CSS 手法（硬阴影/斜切/菱形标/扫描线），与桌面端聊天壳结构同构；CC BY-SA 只取参数不搬代码 |
 | `voidia-suite` | `0f4fcc8` | 借鉴设计 | 环境层元素清单（数据网格/粒子/手套光标/开机动画）；色系是「信息之海」深青变体，未采纳其色板 |
 | `ArknightsUI-React-Template` | `302c1f0` | 借鉴设计 | 字体选型参考（Bahnschrift 已入 token）；React/Tailwind 技术栈与本仓 vanilla 渲染器不同构，只取字体清单 |
 
@@ -100,18 +100,18 @@ UI 三仓判定（均为 VOIDIA/明日方舟同人皮肤仓，蒸馏产物在 `C
 
 上下文装配（§5.3 后半段）与人格情感（§5.1）两块的对账在 `docs/context-and-persona-landscape.md`，两块都判「借鉴设计」，无一处可复用。最值得拿的三条：DSH 的工具结果卸载（spill）、宿主装配的前缀冻结、Tianshu-harness 的全域共享白名单（16 个 `toolWhitelist` 实测去重后只剩 1 种、692 字符）。情感状态量本地零实现，且本轮论文证据只到搜索摘要级（代理 fake-IP 拦截），不能作为动工依据。
 
-多 Agent 编排与异构路由对账（2026-12-04，服务 VOIDIA 深度=1 星形多专家扇出与并发控制）：
+多 Agent 编排与异构路由对账（2026-12-04，服务 Voidia 深度=1 星形多专家扇出与并发控制）：
 
 | 目录 | commit | 四选一 | 理由 |
 |---|---|---|---|
-| `Tianshu-harness` | `2d0b22e0` | 借鉴设计 | 借鉴 `profile-registry.ts` 单源角色蓝图、`delegate-batch.ts` 批量扇出硬限幅与去重、以及 `aggregation.ts` `detectVerificationGap` 缺失盲验提示；拒绝其进程级全局 `AsyncLocalStorage` 状态，保留 VOIDIA 显式 SQLite 账本与 `Authority` 守卫 |
-| `deer-flow` | `e64bc8a3b` | 借鉴设计 | 借鉴 `batch_acceptance.py` 逐项验收与 `finally` 确定性租约清理语义；Python 运行时与 VOIDIA 纯 TS + DSH 不兼容，不移植代码 |
+| `Tianshu-harness` | `2d0b22e0` | 借鉴设计 | 借鉴 `profile-registry.ts` 单源角色蓝图、`delegate-batch.ts` 批量扇出硬限幅与去重、以及 `aggregation.ts` `detectVerificationGap` 缺失盲验提示；拒绝其进程级全局 `AsyncLocalStorage` 状态，保留 Voidia 显式 SQLite 账本与 `Authority` 守卫 |
+| `deer-flow` | `e64bc8a3b` | 借鉴设计 | 借鉴 `batch_acceptance.py` 逐项验收与 `finally` 确定性租约清理语义；Python 运行时与 Voidia 纯 TS + DSH 不兼容，不移植代码 |
 
 Agent Harness 极简化与模型自管理上下文对账（2026-12-08，服务 Wave 5A 瞬态仪表盘与按模型能力分层的 `guided / thin` 工具与注入面）：
 
 | 目录 | commit | LICENSE | 四选一 | 理由 |
 |---|---|---|---|---|
-| `FreeHand`（`https://github.com/microsoft/FreeHand`，论文 arXiv:2612.02442） | `8606c8c9` | MIT | 借鉴设计 | 经源码审查（`prompt.md` / `runtime/agent.py` / `runtime/progress.py` / `runtime/calltrace.py` / `docs/security.md`）：借鉴其每轮单行资源仪表盘（Meter）、静默进度搭便车提醒（`progress.py`）与按前沿/弱模型分层的薄工具与提示面思路；拒绝其零沙箱/无审批执行模型、shell 直写 `transcript.json`（违反 VOIDIA `dataRoot` K2a 保护红线）与 POSIX 强依赖（`bash` / `fcntl` / `killpg`，原生 Windows 未支持），不移植代码 |
+| `FreeHand`（`https://github.com/microsoft/FreeHand`，论文 arXiv:2612.02442） | `8606c8c9` | MIT | 借鉴设计 | 经源码审查（`prompt.md` / `runtime/agent.py` / `runtime/progress.py` / `runtime/calltrace.py` / `docs/security.md`）：借鉴其每轮单行资源仪表盘（Meter）、静默进度搭便车提醒（`progress.py`）与按前沿/弱模型分层的薄工具与提示面思路；拒绝其零沙箱/无审批执行模型、shell 直写 `transcript.json`（违反 Voidia `dataRoot` K2a 保护红线）与 POSIX 强依赖（`bash` / `fcntl` / `killpg`，原生 Windows 未支持），不移植代码 |
 
 按需工具展示与前缀缓存边界对账（2026-12-13，服务系统层 P1 `VOIDIA_TOOL_PROFILE=ondemand` 对照评估）：
 
@@ -132,23 +132,23 @@ Native 多步前缀缓存抖动治理对账（2026-12-13，服务 `src/runtime/n
 
 | 目录 | commit | LICENSE | 四选一 | 理由 |
 |---|---|---|---|---|
-| `langgraph`（`https://github.com/langchain-ai/langgraph`，`libs/checkpoint-sqlite/langgraph/checkpoint/sqlite/__init__.py`、`libs/langgraph/langgraph/pregel/_loop.py`） | `5bb7f06ed48d` | MIT | 借鉴设计 | 借鉴 `(thread_id, checkpoint_id, parent_checkpoint_id)` 检查点父子链与 `GraphInterrupt` 挂起待人裁决语义；拒绝 Python 生态与通用 Pregel 图状态机，VOIDIA 直接落 K1 只追加哈希链投影表 `task_checkpoints` |
+| `langgraph`（`https://github.com/langchain-ai/langgraph`，`libs/checkpoint-sqlite/langgraph/checkpoint/sqlite/__init__.py`、`libs/langgraph/langgraph/pregel/_loop.py`） | `5bb7f06ed48d` | MIT | 借鉴设计 | 借鉴 `(thread_id, checkpoint_id, parent_checkpoint_id)` 检查点父子链与 `GraphInterrupt` 挂起待人裁决语义；拒绝 Python 生态与通用 Pregel 图状态机，Voidia 直接落 K1 只追加哈希链投影表 `task_checkpoints` |
 | `temporal-python`（`https://github.com/temporalio/sdk-python`，`temporalio/workflow/_workflow_ops.py`、`temporalio/workflow/_context.py`） | `4cfe7c3f7700` | MIT | 借鉴设计 | 借鉴 Continue-as-New 与服务端压力建议信号：由阶段收敛/证伪/投毒/压缩压力驱动打包最小状态、彻底释放旧会话并拉起全新干净执行棒；拒绝外部 Temporal Server 与确定性协程重放模型 |
-| `dbos`（`https://github.com/dbos-inc/dbos-transact-ts`，`src/system_database.ts`、`src/dbos-executor.ts`、`schemas/system_db_schema.ts`） | `fd0ab21592c4` | MIT | 借鉴设计 | 借鉴 `rewindableStatus`（存在活跃写作业时禁止回滚）与步级输出持久化思路；拒绝 PostgreSQL 强依赖及重启自动盲目重放（VOIDIA 坚守 A06 fail-closed，崩溃重启落 `interrupted`） |
+| `dbos`（`https://github.com/dbos-inc/dbos-transact-ts`，`src/system_database.ts`、`src/dbos-executor.ts`、`schemas/system_db_schema.ts`） | `fd0ab21592c4` | MIT | 借鉴设计 | 借鉴 `rewindableStatus`（存在活跃写作业时禁止回滚）与步级输出持久化思路；拒绝 PostgreSQL 强依赖及重启自动盲目重放（Voidia 坚守 A06 fail-closed，崩溃重启落 `interrupted`） |
 | `opencode`（`packages/core/src/snapshot.ts`、`packages/core/src/git.ts`） | `7b47262c93fc` | MIT | 借鉴设计 | 借鉴独立 shadow Git 目录（`GIT_DIR` + `GIT_WORK_TREE` + 临时 `GIT_INDEX_FILE` + `write-tree`）捕获内容寻址树并按路径还原/清理新增文件，零污染用户 `.git` 与 stash；拒绝 `effect` 框架依赖并补齐单文件快路径及非 Git 工作区 file-cas 兜底 |
-| `pi-mono`（`packages/durable/docs/spec.md`、`packages/durable/src/harness/parks.ts`、`packages/coding-agent/examples/extensions/git-checkpoint.ts`） | `31e801b2da2f` | MIT | 借鉴设计 | 借鉴 `parks.ts` 挂起态与失败/结果态严格互斥语义；拒绝 `git-checkpoint.ts` 直接操作工作区 `git stash`（非 Git 目录不可用且易撞 VOIDIA `.git` ACL 保护） |
+| `pi-mono`（`packages/durable/docs/spec.md`、`packages/durable/src/harness/parks.ts`、`packages/coding-agent/examples/extensions/git-checkpoint.ts`） | `31e801b2da2f` | MIT | 借鉴设计 | 借鉴 `parks.ts` 挂起态与失败/结果态严格互斥语义；拒绝 `git-checkpoint.ts` 直接操作工作区 `git stash`（非 Git 目录不可用且易撞 Voidia `.git` ACL 保护） |
 | `codex`（`codex-rs/history/src/compaction_checkpoint.rs`、`codex-rs/core/src/session/guardian_checkpoint.rs`） | `2a2254ef8be2` | Apache-2.0 | 借鉴设计 | 借鉴换窗检查点记录显式窗口序号与前窗 ID 链、及损坏检查点显式暴露原则（绝不静默回落旧授权） |
 
 ### Windows 电脑操作（2026-12-18）
 
-- 用户提供的 `dsh-computer-use-0.3.0-rc.4`（DeepSeek，MIT）中，`dsh-cua/src/protocol.ts`、`coordinates.ts`、`native-client.ts` 与 `dsh-cua-windows/src/native-runtime.ts` 定义了操作参数、坐标换算、分帧、握手和关闭协议。复用协议 1 和相同版本的独立 Windows 辅助程序。VOIDIA 自行管理工具、审批、会话、污点和附件。版本指纹与验证命令见 [Windows 电脑操作](guides/windows-computer-use.md)。
-- 本机参考库 `codex`（`2a2254ef8be259c1048d78068eac7c7de47f6b3c`，Apache-2.0）中 `codex-rs/app-server-protocol/src/protocol/v2/config.rs` 单独声明电脑操作与持久批准选项。参考配置分离方式，VOIDIA 仅增加一个工具开关，沿用 K2a 的单次批准。
+- 用户提供的 `dsh-computer-use-0.3.0-rc.4`（DeepSeek，MIT）中，`dsh-cua/src/protocol.ts`、`coordinates.ts`、`native-client.ts` 与 `dsh-cua-windows/src/native-runtime.ts` 定义了操作参数、坐标换算、分帧、握手和关闭协议。复用协议 1 和相同版本的独立 Windows 辅助程序。Voidia 自行管理工具、审批、会话、污点和附件。版本指纹与验证命令见 [Windows 电脑操作](guides/windows-computer-use.md)。
+- 本机参考库 `codex`（`2a2254ef8be259c1048d78068eac7c7de47f6b3c`，Apache-2.0）中 `codex-rs/app-server-protocol/src/protocol/v2/config.rs` 单独声明电脑操作与持久批准选项。参考配置分离方式，Voidia 仅增加一个工具开关，沿用 K2a 的单次批准。
 
 ### 空间对话地图与非线性工作台（2026-12-20）
 
 | 目录 | commit | LICENSE | 四选一 | 理由 |
 | --- | --- | --- | --- | --- |
-| `dsh-synapse`（`https://github.com/liangmianya/dsh-synapse`，`v0.5.13`） | `516cc0684d1bd42015d98ead21d45144801251a0` | MIT | 借鉴设计 | 经全量核心源码审查（`index.js`、`session-bodies.js`、`browser-cache.js`、`client.js`、`app.js`、`styles.css` 与 25 个测试文件；零 npm 依赖）：借鉴 8 项设计——唯一事实源与读坏 fail-closed、预览/正文分离与严格字节预算（含 `ownString` 防大行驻留）、`RegionIndex` 视口裁剪 + 优先级 `BodyLoader` 防死循环、正文原生滚动/选词 vs 5px 阈值拖拽零冲突与 `Esc` 分层关闭、最小选区容器冻结刷新、工具按 `(turn, step, callId)` 折叠、先全图布局再聚焦/嵌套折叠、谱系竞态去重与来源过滤。拒绝其 DSH/Cordis + `.jsonl.zstd` + iframe `postMessage` + 1s 轮询 + 单文件 JSON/`localStorage` 分裂存储 + 3839 行单体无框架 `app.js`，并补齐其缺失的「划句分叉」、支线结论回流与磁盘状态漂移治理。配套总规格书见本地 `C:\Users\Administrator\Desktop\设计和计划\VOIDIA-空间认知工作台与Synapse总架构规格书-2026-12-20.md` |
+| `dsh-synapse`（`https://github.com/liangmianya/dsh-synapse`，`v0.5.13`） | `516cc0684d1bd42015d98ead21d45144801251a0` | MIT | 借鉴设计 | 经全量核心源码审查（`index.js`、`session-bodies.js`、`browser-cache.js`、`client.js`、`app.js`、`styles.css` 与 25 个测试文件；零 npm 依赖）：借鉴 8 项设计——唯一事实源与读坏 fail-closed、预览/正文分离与严格字节预算（含 `ownString` 防大行驻留）、`RegionIndex` 视口裁剪 + 优先级 `BodyLoader` 防死循环、正文原生滚动/选词 vs 5px 阈值拖拽零冲突与 `Esc` 分层关闭、最小选区容器冻结刷新、工具按 `(turn, step, callId)` 折叠、先全图布局再聚焦/嵌套折叠、谱系竞态去重与来源过滤。拒绝其 DSH/Cordis + `.jsonl.zstd` + iframe `postMessage` + 1s 轮询 + 单文件 JSON/`localStorage` 分裂存储 + 3839 行单体无框架 `app.js`，并补齐其缺失的「划句分叉」、支线结论回流与磁盘状态漂移治理。配套总规格书见本地 `C:\Users\Administrator\Desktop\设计和计划\Voidia-空间认知工作台与Synapse总架构规格书-2026-12-20.md` |
 
 ## 引用纪律
 

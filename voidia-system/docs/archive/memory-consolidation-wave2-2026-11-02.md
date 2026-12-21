@@ -17,7 +17,7 @@
 
 - `npm test` → **271 passed / 0 failed**，exit 0（基线 260 + 新增 11）
 - `npx tsc -p .` → 无错误
-- 真机全库巩固：`C:\voidia-benchmark\memory-s.sqlite`，246,607 turn，
+- 真机全库巩固：`C:\prts-benchmark\memory-s.sqlite`，246,607 turn，
   墙钟 53,614ms（237ms / 千 turn），`cursor` 到 246,607，`区间不重叠` 与 `游标<=maxRowid` 判据均通过
 - 上述数字来自 `.rivet/scratch/probe-consolidate-real.mjs` 的实际输出，非估算
 
@@ -104,7 +104,7 @@ Use / Choose / Create / Look / Make / Consider     ← 全是祈使句句首动�
 ## 复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 单测（离线，无模型依赖）
 node --disable-warning=ExperimentalWarning --test test/memory/consolidate.test.ts
@@ -116,5 +116,5 @@ node --disable-warning=ExperimentalWarning .rivet/scratch/probe-consolidate-real
 MAX_TURNS=300000 BATCH=2000 node --disable-warning=ExperimentalWarning .rivet/scratch/probe-consolidate-real.mjs
 ```
 
-**库状态**：`C:\voidia-benchmark\memory-s.sqlite` 的巩固产物已跑到全库覆盖。
+**库状态**：`C:\prts-benchmark\memory-s.sqlite` 的巩固产物已跑到全库覆盖。
 清空重跑：`DELETE FROM mem_links; DELETE FROM mem_entities; DELETE FROM mem_topics; DELETE FROM mem_consolidation;`

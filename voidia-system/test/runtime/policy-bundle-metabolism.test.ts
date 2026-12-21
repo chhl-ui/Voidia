@@ -150,7 +150,7 @@ test('T7: owner/mutate task.accept/reject 归因 activePolicyAssetId 且 asset.s
   }
 })
 
-test('T8: voidia evolve import-asset 安全导入 canary、幂等去重、篡改链 fail-closed 与受保护路径护栏', () => {
+test('T8: prts evolve import-asset 安全导入 canary、幂等去重、篡改链 fail-closed 与受保护路径护栏', () => {
   const t = makeTmp('voidia-evolve-import-')
   const srcDir = join(t.dir, 'src')
   const dstDir = join(t.dir, 'dst')
@@ -164,7 +164,7 @@ test('T8: voidia evolve import-asset 安全导入 canary、幂等去重、篡改
     const runCli = (args: string[]) => spawnSync(
       process.execPath,
       ['--disable-warning=ExperimentalWarning', 'src/cli/voidia.ts', 'evolve', ...args],
-      { cwd: 'C:/voidia-system', encoding: 'utf8', timeout: 20_000 },
+      { cwd: 'C:/prts-system', encoding: 'utf8', timeout: 20_000 },
     )
 
     // 1) 正常导入到 dstDir --as-canary
@@ -213,12 +213,12 @@ test('T8: voidia evolve import-asset 安全导入 canary、幂等去重、篡改
     assert.equal(roStatus.status, 0, roStatus.stderr)
     assert.equal(existsSync(join(roDir, 'core.sqlite')), false, 'status 不得在目标目录新建 core.sqlite')
 
-    // 4) 未传 --allow-protected 时拒绝 C:\voidia-data；diagnose 即便传 --allow-protected 也必须拒绝
-    const protNoFlag = runCli(['status', '--data-root', 'C:\\voidia-data'])
+    // 4) 未传 --allow-protected 时拒绝 C:\prts-data；diagnose 即便传 --allow-protected 也必须拒绝
+    const protNoFlag = runCli(['status', '--data-root', 'C:\\prts-data'])
     assert.notEqual(protNoFlag.status, 0)
     assert.match(protNoFlag.stderr, /refusing to use protected path/)
 
-    const diagProt = runCli(['diagnose', '--data-root', 'C:\\voidia-data', '--allow-protected'])
+    const diagProt = runCli(['diagnose', '--data-root', 'C:\\prts-data', '--allow-protected'])
     assert.notEqual(diagProt.status, 0)
     assert.match(diagProt.stderr, /refusing to use protected path/)
 

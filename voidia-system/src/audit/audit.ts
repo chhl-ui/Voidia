@@ -425,7 +425,7 @@ export class AuditLog {
   }
 
   static importDoc(dbPath: string, doc: AuditExportDoc): AuditLog {
-    if (doc === null || typeof doc !== 'object' || doc.format !== 'voidia-audit/1' || !Array.isArray(doc.events)) {
+    if (doc === null || typeof doc !== 'object' || (doc.format !== 'voidia-audit/1' && doc.format !== 'prts-audit/1') || !Array.isArray(doc.events)) {
       raise('INVALID_INPUT', "doc must be { format: 'voidia-audit/1', events: [] }")
     }
     let lastSeq = 0

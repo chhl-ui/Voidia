@@ -1,5 +1,5 @@
 /**
- * R1 · VOIDIA-owned Zemax read-only host bridge.
+ * R1 · Voidia-owned Zemax read-only host bridge.
  *
  * The model sees one typed tool (`zemax_readonly`) and can only pass
  * `{ op: 'status' | 'first_order' | 'release' }`. Paths, executable, snapshot,
@@ -13,6 +13,7 @@
  */
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { isWithin, realpathBestEffort } from '../../authority/index.ts'
 import { listOpticStudioPids, spawnZemaxCli, type ZemaxCliResult } from '../tools/zemax-host-exec.ts'
@@ -114,7 +115,7 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
       ...out,
       SystemRoot: win, WINDIR: win, SystemDrive: process.env.SystemDrive || 'C:',
       COMSPEC: process.env.COMSPEC || join(win, 'System32', 'cmd.exe'),
-      USERPROFILE: process.env.USERPROFILE || '',
+      USERPROFILE: process.env.USERPROFILE || homedir(),
       PATHEXT: process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD',
       NUMBER_OF_PROCESSORS: process.env.NUMBER_OF_PROCESSORS || '1',
       PROCESSOR_ARCHITECTURE: process.env.PROCESSOR_ARCHITECTURE || 'AMD64',
@@ -274,9 +275,9 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
   const tool: ZemaxReadonlyTool = {
     name: ZEMAX_READONLY_TOOL_NAME,
     description:
-      'Owner-enabled, read-only Zemax interface. op=status reports whether this session has a VOIDIA-owned Zemax service; '
+      'Owner-enabled, read-only Zemax interface. op=status reports whether this session has a Voidia-owned Zemax service; '
       + 'op=first_order opens the owner-approved lens snapshot and returns LDE wavelength/glass/thickness/radius plus first-order EFL and F/#; '
-      + 'op=release stops only this session\'s VOIDIA-owned Zemax service. No path, script, Python, command, endpoint or write argument is accepted.',
+      + 'op=release stops only this session\'s Voidia-owned Zemax service. No path, script, Python, command, endpoint or write argument is accepted.',
     parameters: {
       type: 'object',
       properties: { op: { type: 'string', enum: [...OPS], description: 'status | first_order | release' } },

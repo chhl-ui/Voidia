@@ -41,25 +41,25 @@
 
 处置：补上目录前缀即可（`src/memory/types.ts:32` 这样）。不影响正确性，但影响可读性。
 
-## 四、内容级漂移：抽查到 2 条，都在 `config/voidia.yml`
+## 四、内容级漂移：抽查到 2 条，都在 `config/prts.yml`
 
-行号在范围内 ≠ 指向正确的东西。抽查 `config/voidia.yml` 的 5 条引用，2 条已经对不上：
+行号在范围内 ≠ 指向正确的东西。抽查 `config/prts.yml` 的 5 条引用，2 条已经对不上：
 
 | 处 | 引用 | 文档声称那里是 | 实际是 | 正确位置 |
 |---|---|---|---|---|
-| `docs\context-assembly-status.md:18` | `config/voidia.yml:52-53` | `compaction-basic` 插件 | `working-directory` 插件 | **`:63-64`** |
-| `docs\context-assembly-status.md:16`、`:117` | `config/voidia.yml:103` | 「关着动态上下文的开关」 | 一段关于 .NET 代理与 `-NoProfile` 的注释 | 需重新定位（配置里现在搜不到对应开关） |
+| `docs\context-assembly-status.md:18` | `config/prts.yml:52-53` | `compaction-basic` 插件 | `working-directory` 插件 | **`:63-64`** |
+| `docs\context-assembly-status.md:16`、`:117` | `config/prts.yml:103` | 「关着动态上下文的开关」 | 一段关于 .NET 代理与 `-NoProfile` 的注释 | 需重新定位（配置里现在搜不到对应开关） |
 
 第二条更麻烦：文档说的那个「被关着的动态上下文开关」在当前配置里**找不到对应项**——
 要么它已经改名/移除，要么原本就在别处。这条不只是行号漂，是陈述本身可能已经过期。
 
 另外 `docs\context-assembly-status.md:17` 与 `docs\real-tasks-2026-11-14.md:106` 引用的
-`config/voidia.yml:20`（`defaultContextWindow`）**仍然正确**——2026-11-14 加 `maxTokens: 16384`
+`config/prts.yml:20`（`defaultContextWindow`）**仍然正确**——2026-11-14 加 `maxTokens: 16384`
 时插在它后面，没有推动它。
 
 ## 五、方法说明与局限
 
-- 只做了机械校验：路径存在性 + 行号是否越界。**内容是否对得上只抽查了 `config/voidia.yml` 的 5 条**，
+- 只做了机械校验：路径存在性 + 行号是否越界。**内容是否对得上只抽查了 `config/prts.yml` 的 5 条**，
   其余 192 条 `ok` 没逐条核。
 - 引用形态只认 `xxx.ext:NNN`。`start.ts:25` 这种不带目录的会被归到 `ambiguous`，
   带 `-` 范围（`:36-38`）只校验起点行的存在性。
@@ -70,5 +70,5 @@
 
 - 开头三个数相加等于总数：197 + 0 + 100 + 26 = **323** ✓
 - 抽查 3 条失效：本报告实际给的是 2 条内容级漂移（`52-53`、`103`），已列出正确位置 / 说明需重定位
-- 抽查 2 条「有效」：`config/voidia.yml:20`、`config/voidia.yml:52-53` 的正确位置 `:63-64`，
+- 抽查 2 条「有效」：`config/prts.yml:20`、`config/prts.yml:52-53` 的正确位置 `:63-64`，
   都在第四节给了实测内容

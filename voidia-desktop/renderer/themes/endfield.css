@@ -148,7 +148,7 @@ kbd { font: 600 11px/1 var(--f-ui); font-stretch: 112%; color: var(--ink); backg
 .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; background: var(--panel); }
 .stage::before { content: ''; position: absolute; left: 0; top: 0; width: 96px; height: 5px; background: var(--ink); z-index: 2; }
 /* 镂空字标：斜线纹裁进字形，只当底纹 */
-.stage::after { content: 'VOIDIA'; position: absolute; right: 18px; bottom: 92px; pointer-events: none;
+.stage::after { content: 'Voidia'; position: absolute; right: 18px; bottom: 92px; pointer-events: none;
   font: 800 132px/.8 var(--f-ui); font-stretch: 125%; letter-spacing: .02em;
   background: var(--hatch); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: .55;
 }
@@ -179,7 +179,7 @@ kbd { font: 600 11px/1 var(--f-ui); font-stretch: 112%; color: var(--ink); backg
 .entry time, .line.tool time { font: 500 12px/1 var(--f-ui); font-stretch: 112%; font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .entry .text { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.85; }
 
-/* VOIDIA：正文直接落在白板上 */
+/* Voidia：正文直接落在白板上 */
 .entry.assistant .text.streaming::after { content: ''; display: inline-block; width: 8px; height: 15px; margin-left: 3px; vertical-align: -2px; background: var(--ink); animation: blink .8s steps(2) infinite; }
 .entry.assistant .text.streaming:empty::before { content: '正在处理'; color: var(--ink-2); }
 @keyframes blink { 50% { opacity: 0; } }

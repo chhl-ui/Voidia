@@ -3,7 +3,7 @@
  *
  * 为什么需要这一层：DSH 的 `compactIfNeeded` 在 `requestHeader` / `routedTarget` 为空时
  * 静默 `return null`（`dsh-compaction-basic/lib/index.js:932-935`）——既不压缩也不报告。
- * VOIDIA 的取向相反，`token-budget.ts` 头注释那句「窗口未知不按无限处理」「宁可少装，
+ * Voidia 的取向相反，`token-budget.ts` 头注释那句「窗口未知不按无限处理」「宁可少装，
  * 不可把窗口撑爆」是本层的前提：**信息不足必须可见**，不能伪装成「不需要压」。
  *
  * 于是三种结论：
@@ -37,7 +37,7 @@
  * `const DEFAULT_THRESHOLD_RATIO = .8`）。
  *
  * 写成常量而不是内联字面量，是为了让「我们在沿用上游默认」这件事可被引用、可被测试
- * 钉住（`compaction-ratio-config.test.ts` RT6）。**它不是 VOIDIA 的决定**——架构需求
+ * 钉住（`compaction-ratio-config.test.ts` RT6）。**它不是 Voidia 的决定**——架构需求
  * §5.3 第④条只说「超限时压缩」，没定义超限是多少。等有观测数据再决定要不要偏离。
  */
 export const DSH_DEFAULT_RATIO = 0.8
@@ -48,8 +48,8 @@ export type ThresholdRatioSource = 'config' | 'dsh-default' | 'invalid'
 /**
  * 解析阈值配置，并如实报出它从哪来。
  *
- * 分出「来源」是因为缺省与显式在语义上不同：前者是 VOIDIA 没有自己的策略、沿用上游，
- * 后者是 VOIDIA 做的决定。混成一个数字，调用方（和日志里读它的人）就分不清了。
+ * 分出「来源」是因为缺省与显式在语义上不同：前者是 Voidia 没有自己的策略、沿用上游，
+ * 后者是 Voidia 做的决定。混成一个数字，调用方（和日志里读它的人）就分不清了。
  *
  * 空白串按未配置处理（`''` 与未设等价）。`0` 是合法值，表示「任何占用都算超限」。
  */

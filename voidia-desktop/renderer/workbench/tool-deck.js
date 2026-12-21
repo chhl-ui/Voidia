@@ -1,7 +1,7 @@
 /**
- * VOIDIA 战术工具遥测盒与工作脉络纯逻辑辅助模块（零 DOM 依赖，浏览器与 Node 单测共用）。
+ * Voidia 战术工具遥测盒与工作脉络纯逻辑辅助模块（零 DOM 依赖，浏览器与 Node 单测共用）。
  *
- * 导出：window.VOIDIAToolDeck / module.exports
+ * 导出：window.PRTSToolDeck / module.exports
  * - KIND_META / inferKind：8 类工具语义配色、缩写代码与图标路径
  * - fmtDuration：毫秒级/秒级/分钟级耗时格式化
  * - inferLangFromPath：从文件路径推断语法高亮语言
@@ -317,5 +317,5 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api
-  if (root) root.VOIDIAToolDeck = api
+  if (root) root.PRTSToolDeck = api
 })(typeof globalThis !== 'undefined' ? globalThis : window)

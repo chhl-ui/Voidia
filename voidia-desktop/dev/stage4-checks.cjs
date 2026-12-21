@@ -1,7 +1,7 @@
 // Isolated Electron E2E check for Stage 4:
 // 1. 7-hub functional navigation consolidation + legacy open-panel route aliases (proactive/evolution/devices)
 // 2. Dashed draft cards: 起草方案 -> draft.propose -> state.patch(draft.proposed) -> zero fork/turn while pending -> dismiss card 2 -> confirm card 1 -> solid expanded
-// 3. ProactivePanel: silence.focus toggle, Scheme A non-leakage under voidia -> 切换至普瑞赛斯并查看 (persona.switch + note.read) -> note.dismiss
+// 3. ProactivePanel: silence.focus toggle, Scheme A non-leakage under prts -> 切换至普瑞赛斯并查看 (persona.switch + note.read) -> note.dismiss
 // 4. MemoryPanel & Macro Star Map: retired/superseded MemoryHit badges + KB retracted/superseded/conflicted badges & kb.relations
 // 5. 3-tier Semantic Zoom round-trip: customize Meso camera/collapse/select Artifact -> Macro Star Map (clusters, KB graph, cross-day Return Handoff island) -> Meso -> double-click Artifact -> Micro FilePreview -> ← 返回中景画布 (zero state loss)
 // 6. Independent rollback toggles: uncheck 画布普瑞赛斯边注 & 远景星图模式 -> confirm Priestess note & Macro button disappear without breaking Meso canvas
@@ -54,7 +54,7 @@ fs.writeFileSync(path.join(root, 'data', 'owner-v2.endpoint'), JSON.stringify({ 
 
 const sid = 'session-s4-1'
 let seq = 0
-let activePersona = 'voidia'
+let activePersona = 'prts'
 let focusSilent = false
 let noteReadIds = new Set()
 let dismissedNoteIds = new Set()
@@ -323,7 +323,7 @@ const server = net.createServer((s) => {
           focusSilent = !!r.args.active
           ok({ op: r.op, data: { focusSilent }, receipt: '已更新静默' })
         } else if (r.op === 'persona.switch') {
-          activePersona = r.args.preset === 'priestess' ? 'priestess' : 'voidia'
+          activePersona = r.args.preset === 'priestess' ? 'priestess' : 'prts'
           ok({ op: r.op, data: { active: activePersona, sessionId: sid }, receipt: '已切换人格' })
         } else if (r.op === 'note.read') {
           noteReadIds.add(String(r.args.noteId))
@@ -452,14 +452,14 @@ server.listen(pipe, () => {
         await js("document.querySelector('main [data-subtab=devices]').click()")
         console.log('PASS • 7-hub functional nav & Sentinel sub-tabs')
 
-        // 2. ProactivePanel: silence.focus, Scheme A non-leakage under voidia -> switch & read -> dismiss
+        // 2. ProactivePanel: silence.focus, Scheme A non-leakage under prts -> switch & read -> dismiss
         await js("document.querySelector('nav [data-page=memory]').click()")
         await wait("!!document.querySelector('main [data-subtab=proactive]')")
         await js("document.querySelector('main [data-subtab=proactive]').click()")
         await wait("!!document.querySelector('[aria-pressed=false]') && document.body.innerText.includes('开启专注静默')")
-        // Scheme A non-leakage under voidia
+        // Scheme A non-leakage under prts
         const leakCheck = await js("document.querySelector('main').innerText.includes('悄悄记下')")
-        assert.equal(leakCheck, false, 'Scheme A: priestess note body must NOT leak under voidia persona')
+        assert.equal(leakCheck, false, 'Scheme A: priestess note body must NOT leak under prts persona')
         assert.ok(await js("document.querySelector('main').innerText.includes('正文已按方案 A 锁定')"))
         // Toggle silence.focus
         await js("[...document.querySelectorAll('main button')].find(b => b.textContent.includes('开启专注静默')).click()")

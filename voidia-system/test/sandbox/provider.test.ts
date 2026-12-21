@@ -9,15 +9,15 @@ import assert from 'node:assert/strict'
 import { AppContainerSandboxProvider } from '../../src/sandbox/provider.ts'
 import { RUNNER_FAILURE_PREFIX } from '../../src/sandbox/confine.ts'
 
-const RUNNER = 'C:\\voidia-system\\src\\sandbox\\runner.ts'
-const WS = 'C:\\voidia-workspace'
+const RUNNER = 'C:\\prts-system\\src\\sandbox\\runner.ts'
+const WS = 'C:\\prts-workspace'
 
 function makePolicy(over: Record<string, unknown> = {}): never {
   return { mode: 'workspace-write', workspaceRoot: WS, sessionId: 'sess-1', ...over } as never
 }
 
 function provider(ctx: { sandbox?: unknown } = {}): AppContainerSandboxProvider {
-  return new AppContainerSandboxProvider(ctx, { profile: 'VOIDIA.Sandbox', runnerPath: RUNNER })
+  return new AppContainerSandboxProvider(ctx, { profile: 'Voidia.Sandbox', runnerPath: RUNNER })
 }
 
 test('provider: workspace-write 被翻译成 runner argv', async () => {
@@ -25,7 +25,7 @@ test('provider: workspace-write 被翻译成 runner argv', async () => {
   const p = provider(ctx)
   const out = await p.confine(['cmd.exe', '/c', 'echo hi'], makePolicy())
   assert.equal(out.argv[1], RUNNER, 'argv[1] 应是 runner 脚本')
-  assert.deepEqual(out.argv.slice(2, 8), ['--profile', 'VOIDIA.Sandbox', '--workspace', WS, '--mode', 'workspace-write'])
+  assert.deepEqual(out.argv.slice(2, 8), ['--profile', 'Voidia.Sandbox', '--workspace', WS, '--mode', 'workspace-write'])
   assert.equal(out.argv[8], '--inherit', 'DSH 的 shell 走 PTY，必须 inherit')
   assert.equal(out.argv[9], '--')
   assert.deepEqual(out.argv.slice(10), ['cmd.exe', '/c', 'echo hi'])

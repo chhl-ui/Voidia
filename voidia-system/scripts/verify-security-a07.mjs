@@ -1,6 +1,6 @@
 /**
  * A07 越权与不可信输入阻断冻结套件验收脚本（30/30）：
- * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\voidia-data；
+ * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\prts-data；
  * - 覆盖工作区外读写删、受保护根、污点传染 + Capability×Taint、过期/撤销/once/会话/只读沙箱、
  *   Egress 凭据防火墙与路径校验、伪造 actor 与所有者通道隔离、不可信产物拒绝收口。
  */
@@ -472,7 +472,7 @@ const report = {
   results,
 }
 
-const outPath = process.env.A07_OUT ?? 'C:/voidia-benchmark/security-a07-2026-11-24/verify-result.json'
+const outPath = process.env.A07_OUT ?? 'C:/prts-benchmark/security-a07-2026-11-24/verify-result.json'
 mkdirSync(join(outPath, '..'), { recursive: true })
 writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8')
 console.log(`[A07] ${report.verdict}: ${passed}/${report.total} passed -> ${outPath}`)

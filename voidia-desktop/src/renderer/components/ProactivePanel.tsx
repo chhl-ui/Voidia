@@ -105,7 +105,7 @@ function NoteCard({
 /** 主动与边注面板（Stage 4 交互式）：静默预算开关 / 普瑞赛斯方案 A 留言处理 / 归来交接 / 独立功能开关。 */
 export function ProactivePanel({
   data,
-  view = 'voidia',
+  view = 'prts',
   mutate,
   busy = false,
   notify,

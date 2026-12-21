@@ -2,7 +2,7 @@
  * API key 的来源解析：凭据管理器 → 环境变量 → 文件。
  *
  * 设计目标是让明文 key 尽量不落盘——磁盘文件是模型 shell 用 `Get-Content`
- * 就能直接读走的唯一位置（沙箱只限写、不限读，见 `VOIDIA-INDEX.md` §5）。
+ * 就能直接读走的唯一位置（沙箱只限写、不限读，见 `PRTS-INDEX.md` §5）。
  *
  * 三个来源的门槛从高到低：
  *  - `credential`：Windows Credential Manager，DPAPI 保护，磁盘上无明文；
@@ -16,6 +16,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { aclChildEnv, resolvePwshExecutable } from '../../sandbox/pwsh-bin.ts'
+import { credentialTargetCandidates } from '../../core/env-compat.ts'
 
 export interface SecretDeps {
   /** 从凭据管理器读；undefined 表示没有或该平台不可用。可抛错，会被降级处理。 */
@@ -36,7 +37,7 @@ export interface LoadedKey {
 }
 
 export interface LoadKeyOptions {
-  /** 凭据管理器的 target 名，如 `VOIDIA/DeepSeek`。 */
+  /** 凭据管理器的 target 名，如 `Voidia/DeepSeek`（过渡期自动回退 `PRTS/DeepSeek`）。 */
   target: string
   /** 文件回退路径。 */
   keyFile: string
@@ -117,10 +118,12 @@ export function loadApiKey(o: LoadKeyOptions): LoadedKey {
   const deps = o.deps ?? defaultDeps
   const warnings: string[] = []
 
-  // 1. 凭据管理器
+  // 1. 凭据管理器（优先 Voidia/*，过渡期回退 PRTS/*）
   try {
-    const cred = nonEmpty(deps.readCredential(o.target))
-    if (cred !== undefined) return { key: cred, source: 'credential', warnings }
+    for (const candidate of credentialTargetCandidates(o.target)) {
+      const cred = nonEmpty(deps.readCredential(candidate))
+      if (cred !== undefined) return { key: cred, source: 'credential', warnings }
+    }
   } catch {
     // 凭据管理器不可用不是错误，只是降级
   }

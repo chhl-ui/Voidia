@@ -1,6 +1,6 @@
 # voidia-desktop
 
-VOIDIA 桌面终端。Electron 壳，主进程经 Windows 命名管道
+空想（Voidia）桌面终端。Electron 壳，主进程经 Windows 命名管道
 连 `voidia-system` 的 `chat:serve` 所有者通道——UI 不 import 受保护核心任何内部实现，
 只依赖管道协议（契约抄在 `pipe-client.cjs` 头注释，与
 `voidia-system/src/runtime/owner-protocol.ts` 对齐）。
@@ -8,7 +8,7 @@ VOIDIA 桌面终端。Electron 壳，主进程经 Windows 命名管道
 ## 启动
 
 ```cmd
-C:\voidia-desktop\voidia-desktop.cmd
+C:\prts-desktop\voidia-desktop.cmd
 ```
 
 serve 未运行时脚本会自动在新窗口拉起 `npm run chat:serve`（按 endpoint 里的 pid 探活，残留的 endpoint 文件不会误判）。
@@ -24,7 +24,7 @@ node_modules\.bin\electron.cmd . --theme=arknights       :: 或 set VOIDIA_THEME
 
 - `glass`（默认，位于 `renderer/workbench/`）：**玻璃盒工作台（ADR-14）**。左侧九大状态面板（总览 / 任务 / 记忆与意图 / 主动性与普瑞赛斯留言 / 演进资产 / 物理设备数字孪生 / 可露希尔哨兵 / 会话与运行控制 / 探索与协作）+ 右侧伴随对话栏。
   - **状态先于对话**：任务阶段切换、记忆永久钉住、专注静默、人格切换、留言解锁、资产审批/回滚、高危设备确认令牌、安全态复位与探索分支引导/剪枝/晋升/动作卡续跑均走 `owner/mutate` 确定性直操（固定 `owner` actor，0 Token 即时落库），经 `state/patch` 增量同步并排入 `[owner-ui]` 回执。
-  - **双人格自适应视图**：VOIDIA 态默认三栏战术玻璃工作台；切入普瑞赛斯态柔化为居中沉浸对话 + 顶部任务胶囊（点击胶囊或按快捷键以玻璃抽屉呼出完整面板）。
+  - **双人格自适应视图**：Voidia 态默认三栏战术玻璃工作台；切入普瑞赛斯态柔化为居中沉浸对话 + 顶部任务胶囊（点击胶囊或按快捷键以玻璃抽屉呼出完整面板）。
   - **开场序列**：Canvas 几何环与粒子矩阵 + 字符矩阵解码 + 四步核心自检与命名管道真实状态联动（点击或 `Esc` 可跳过）。
   - **快捷键**：`Ctrl+1..9` 切换九大面板、`Ctrl+Shift+P` 切换人格视图、`F5` 刷新、`Y/N` 审批、`Esc` 关闭浮层或抽屉；点击面板中的「引用」可将对象钉入下一条对话（Object Pinning）。
 
@@ -46,13 +46,13 @@ node_modules\.bin\electron.cmd . --theme=arknights       :: 或 set VOIDIA_THEME
 
 ```cmd
 rem 终端 1：起服务端
-cd C:\voidia-system
-set VOIDIA_DATA_ROOT=C:\voidia-data && set VOIDIA_WORKSPACE=C:\voidia-workspace && ^
-set VOIDIA_CONFIG=C:\voidia-system\config\voidia.yml && set VOIDIA_SANDBOX_BACKEND=appcontainer
+cd C:\prts-system
+set VOIDIA_DATA_ROOT=C:\prts-data && set VOIDIA_WORKSPACE=C:\prts-workspace && ^
+set VOIDIA_CONFIG=C:\prts-system\config\prts.yml && set VOIDIA_SANDBOX_BACKEND=appcontainer
 npm run chat:serve
 
 rem 终端 2：起 UI
-cd C:\voidia-desktop
+cd C:\prts-desktop
 node_modules\.bin\electron.cmd .
 ```
 
@@ -100,7 +100,7 @@ node_modules\.bin\electron.cmd . --shot=.shots\real.png :: 连真服务端，就
 - 审批卡出现时 `Y` 允许、`N` 拒绝
 - 开机接入后出现「开始唤醒」，点击、`Esc` 或稍候自动进入；连接状态在档案行，断线重试原因写进消息区
 - 右侧磁贴：沙箱三档、任务、会话、意图、新会话直接发送；「记忆」只把 `/memory ` 填进输入框等你补检索词
-- VOICE 框显示 VOIDIA 最近一句播报（宿主回显首行 / 链路变化 / 审批）
+- VOICE 框显示 Voidia 最近一句播报（宿主回显首行 / 链路变化 / 审批）
 - 消息区上翻时不抢滚动，有新内容时出现「有新消息」按钮
 
 ## 现状边界

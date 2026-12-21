@@ -13,7 +13,7 @@
  * 比「反应不得体」严重得多的失败形态，而且不会报错。
  *
  * 「10 个情境 ≥8 得体」是人工验收，不在本文件范围；测试只用占位文本，
- * 不预设 VOIDIA 该有什么情绪。
+ * 不预设 Voidia 该有什么情绪。
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

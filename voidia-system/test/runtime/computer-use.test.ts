@@ -54,7 +54,7 @@ test('CU3 Native runtime, real K2a, no desktop process without owner and intact 
   const dataRoot = join(tmp.dir, 'data'), workspace = join(tmp.dir, 'ws')
   mkdirSync(dataRoot)
   mkdirSync(workspace)
-  writeFileSync(join(dataRoot, 'voidia.config.json'), JSON.stringify({ computerUse: { enabled: true } }))
+  writeFileSync(join(dataRoot, 'prts.config.json'), JSON.stringify({ computerUse: { enabled: true } }))
   const rt = await startRuntime({ dataRoot, workspace, mode: 'normal', patches: [{ id: 'llm-deepseek', disabled: true }] })
   dispose = () => rt.dispose()
   assert.equal(rt.toolNames.filter(n => n === name).length, 1)

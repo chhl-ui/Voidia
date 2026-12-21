@@ -26,7 +26,7 @@
 | 注入 | `memory-inject` 每轮注入检索结果 | `src/runtime/memory-inject.ts` |
 | 模型面工具 | `voidia_memory_recall` / `voidia_memory_summarize` | `src/runtime/memory-tools.ts` |
 | 巩固 | consolidation scheduler（空闲触发）+ 事实抽取 | `src/runtime/start.ts`、`src/memory/` |
-| 窗口与压缩 | DSH compaction，余量 = 窗口/16，压力预算 = 窗口 − maxTokens − headroom | `config/voidia.yml`、`src/runtime/compaction-budget.ts` |
+| 窗口与压缩 | DSH compaction，余量 = 窗口/16，压力预算 = 窗口 − maxTokens − headroom | `config/prts.yml`、`src/runtime/compaction-budget.ts` |
 | 账本 | `tasks` / `task_steps` / `evidence`，事件只追加 | `src/ledger/` |
 | 检索基线 | any@8 45.1% / 27.1% / 57.8% / MRR 0.2806（479 题） | `bench/memory-baseline.json`、`docs/memory-eval-inventory-2026-11-14.md` |
 
@@ -34,7 +34,7 @@
 
 ## 三、目标模型（图灵机映射）
 
-| 图灵机 | VOIDIA | 说明 |
+| 图灵机 | Voidia | 说明 |
 |---|---|---|
 | 有限状态控制 | 模型 + 守卫 + 账本相位 + 压缩策略 | 规则驱动，非学习 |
 | 纸带 | 只追加事件 + 可重建投影（turns/facts/entities/账本） | 事实来源 |
@@ -47,7 +47,7 @@
 
 ### 4.1 不新建第二套记忆
 
-沿用 `mem_turns` / `mem_facts` / `mem_entities` / `mem_mentions` / `mem_vectors`；**不引入 MemGPT 式的分页状态机**——VOIDIA 已有账本与审计，第二套状态机会与它们打架。
+沿用 `mem_turns` / `mem_facts` / `mem_entities` / `mem_mentions` / `mem_vectors`；**不引入 MemGPT 式的分页状态机**——Voidia 已有账本与审计，第二套状态机会与它们打架。
 
 ### 4.2 缺口与新增（全部是加列，不重建）
 
@@ -81,7 +81,7 @@ headroom       = floor(window / 16)        // 262144 → 16384；131072 → 8192
 ### 5.2 滚动规则
 
 1. **回合结束**：本回合事实抽取（巩固调度器已有；是否改为每回合触发待评估，成本见 §九）。
-2. **压缩后**：对将被遮蔽的 turn 范围做一次事实抽取；抽取失败只记事件，不阻塞压缩（DSH 的压缩是上游行为，VOIDIA 不能 gate 它）。原文在纸带上，丢失的只是窗口内的措辞。
+2. **压缩后**：对将被遮蔽的 turn 范围做一次事实抽取；抽取失败只记事件，不阻塞压缩（DSH 的压缩是上游行为，Voidia 不能 gate 它）。原文在纸带上，丢失的只是窗口内的措辞。
 3. **摘要入纸带**：DSH 压缩生成的摘要不自动进 `mem_summaries`；P2 加一条宿主侧桥：压缩事件/会话日志 → `putSummary(subjectKind='compaction', sourceTurnIds=…)`。检索命中摘要时回表取原文，摘要本身不作为答案来源。
 4. **pinned 永不滚出**：pinned 事实与 pinned 摘要每轮注入；其余事实按检索注入。
 5. **窗口内不重复抽取**：同一 turn 范围只抽一次，按 `(session_id, turn_index)` 去重。
@@ -204,7 +204,7 @@ P0 完成后的第一步（P1）只动 `MemoryStore.search` 的检索路径与�
 `docs/design-memory-v1.md` §五 记的一个数字：离线「token 重叠 / sqrt(词数)」在 session 级
 any@3 能到 **85.6%**，而实现里的 FTS5 bm25 只有 14.7%，差 5.8 倍，因此「修法是阶段一
 改成显式长度归一化」。本轮先不写实现，用三个探针直接量这条路线的天花板
-（探针已固化为 `scripts/probe-session-stage1.mjs`，只读打开 `C:/voidia-benchmark/memory-s.sqlite`，
+（探针已固化为 `scripts/probe-session-stage1.mjs`，只读打开 `C:/prts-benchmark/memory-s.sqlite`，
 分词直接 import `src/memory/tokenize.ts`；未改动 `src/` 的行为代码）。三档都用**同一批 100 题**。
 
 **基准库规模（实测）**：23,854 个 session（全部 `origin=benchmark`）、246,607 个 turn、
@@ -412,7 +412,7 @@ any@32 也一动不动 —— 向量没有带来任何新候选。
 ### 11.10 全库口径的答案在 2026-11-03 就已经测过（2026-11-14 核对）
 
 §11.8/§11.9 用的是 `C:/tmp/c3/bench.sqlite`（单题 haystack，3,926 / 9,696 条），
-而基线 `docs/../bench/memory-baseline.json` 的 45.09% 跑在 `C:/voidia-benchmark/memory-s.sqlite`——
+而基线 `docs/../bench/memory-baseline.json` 的 45.09% 跑在 `C:/prts-benchmark/memory-s.sqlite`——
 **246,607 条 turn / 23,854 个 session 的全库**（本轮实测：`mem_bodies` 246,607 行、
 `distinct sha256` 189,515、`mem_vectors` 只有 833 条 profile 向量、turn 向量 0 条）。
 两个库不是同一口径，所以「小库 any@8 10%→30%」不能直接读成「全库也会涨 20pp」。

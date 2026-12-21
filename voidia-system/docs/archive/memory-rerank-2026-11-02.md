@@ -96,7 +96,7 @@ turn 级检索的三个改进方向已全部试完：
 ## 复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 需要本机 Ollama + bge-m3
 LIMIT_Q=250 node --max-old-space-size=8192 --disable-warning=ExperimentalWarning .rivet/scratch/probe-rerank.mjs

@@ -111,7 +111,7 @@ export interface ChatDeps {
   /** 模型后端探活（`app.probeModelBackend`）；未提供时停滞提示只给通用文案。 */
   probeModelBackend?: () => Promise<ModelBackendStatus>
   /**
-   * 首轮之前（或运行中途心跳判定掉线后）等本地模型后端就绪（VOIDIA 刚拉起后端的加载窗口，实测 20–120s）。
+   * 首轮之前（或运行中途心跳判定掉线后）等本地模型后端就绪（Voidia 刚拉起后端的加载窗口，实测 20–120s）。
    * 未提供时行为不变；不就绪也**不拦这一轮**——调用方自己打提示，回合照发（否则模型晚起就永远发不出消息）。
    */
   awaitBackendReady?: () => Promise<{ ready: boolean; detail: string }>

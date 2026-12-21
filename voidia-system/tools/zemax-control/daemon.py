@@ -4,7 +4,7 @@
 1. 所有 ZOS-API / .NET 调用严格在创建连接的同一主线程串行执行，杜绝跨线程崩溃；
 2. 仅绑定 127.0.0.1 随机空闲端口 + 32 字节一次性 Bearer Token，listen 成功后原子发布端点；
 3. 退出严格逆序：先删端点 -> 停 HTTP -> 释放 ZOS 句柄；绝不 taskkill 用户既有 OpticStudio GUI；
-4. 写路径收敛在允许工作目录（默认 C:\\voidia-workspace 与临时目录），严禁覆盖 Samples 或安装目录。
+4. 写路径收敛在允许工作目录（默认 C:\\prts-workspace 与临时目录），严禁覆盖 Samples 或安装目录。
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
-DEFAULT_WORKSPACE = r"C:\voidia-workspace"
+DEFAULT_WORKSPACE = r"C:\prts-workspace"
 DEFAULT_ENDPOINT_PATH = os.path.join(DEFAULT_WORKSPACE, ".zemax-daemon.endpoint.json")
 MAX_CAPTURE_CHARS = 64 * 1024
 
@@ -385,7 +385,7 @@ class ZemaxDaemonServer:
         self._stop_event.set()
 
     def readonly_first_order(self) -> dict[str, Any]:
-        """The only read operation exposed by a VOIDIA-owned read-only daemon."""
+        """The only read operation exposed by a PRTS-owned read-only daemon."""
         if not self.readonly:
             raise PermissionError("first-order is only available in readonly mode")
         if not self.readonly_snapshot or not self.readonly_probe:
@@ -613,12 +613,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT_PATH, help="端点 JSON 发布路径")
     parser.add_argument("--idle-timeout", type=float, default=1800.0, help="空闲自动释放秒数（0 为禁用）")
     parser.add_argument("--allow-write-root", action="append", default=None, help="追加允许写出的根目录")
-    parser.add_argument("--readonly", action="store_true", help="只暴露 /health,/first-order,/shutdown（VOIDIA 专用）")
+    parser.add_argument("--readonly", action="store_true", help="只暴露 /health,/first-order,/shutdown（PRTS 专用）")
     parser.add_argument("--readonly-snapshot", default=None, help="只读模式下唯一允许打开的镜头快照")
     parser.add_argument("--readonly-probe", default=None, help="只读模式下唯一允许执行的固定探针")
     ns = parser.parse_args(argv)
 
-    # 确保 C:\voidia-workspace 在 sys.path 中以便 import zemax_control
+    # 确保 C:\prts-workspace 在 sys.path 中以便 import zemax_control
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if pkg_parent not in sys.path:
         sys.path.insert(0, pkg_parent)

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { summarizeNativeSession, summarizeSkillOffers } from './lib/b1-evidence.mjs'
 
-const ROOT = 'C:/voidia-benchmark/b1-optical-20261215'
+const ROOT = 'C:/prts-benchmark/b1-optical-20261215'
 const SESSION = 'b1-optical-20261215'
 const RUNS = ['run1-success', 'run2-attempt-limit']
 const FAILED = ['attempt1-appcontainer', 'attempt2-local-root-acl-fail', 'attempt3-local-acl-fail', 'attempt4-local-dotnet-pipe-fail']

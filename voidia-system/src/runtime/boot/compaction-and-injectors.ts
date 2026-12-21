@@ -79,6 +79,7 @@ import type { VoidiaConfig } from '../config/voidia-config.ts'
 import type { DisposeRegistry } from './disposables.ts'
 import type { RuntimeHostSeam } from './host-seam.ts'
 import type { MemoryRetrievalSetup } from './memory-runtime.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface WireCompactionAndInjectorsInput {
   host: RuntimeHostSeam
@@ -112,7 +113,7 @@ export interface WireCompactionAndInjectorsInput {
   sessionMeter: SessionMeterTracker
   harnessTier?: HarnessTier
   scaffolds?: EffectiveScaffoldFlags
-  voidiaConfig?: VoidiaConfig
+  prtsConfig?: VoidiaConfig
   personaForSession: (sid: string) => string | undefined
   personaScopeForSession: (sid: string) => PersonaScope
   getRouteController: () => RouteController | undefined
@@ -164,7 +165,7 @@ export function wireCompactionAndInjectors(
     sessionMeter,
     harnessTier = 'guided',
     scaffolds,
-    voidiaConfig,
+    prtsConfig,
     personaForSession,
     personaScopeForSession,
     getRouteController,
@@ -218,7 +219,7 @@ export function wireCompactionAndInjectors(
     ),
   )
 
-  const metaAssetInjection = isThinTier || metaAssets === undefined || process.env.VOIDIA_META_ASSET_INJECT === 'off'
+  const metaAssetInjection = isThinTier || metaAssets === undefined || readVoidiaEnv(process.env, 'VOIDIA_META_ASSET_INJECT') === 'off'
     ? undefined
     : attachContextSource(
       'meta-asset',
@@ -305,15 +306,15 @@ export function wireCompactionAndInjectors(
   void skillInjection
   void exploreBoardInjection
 
-  const episodeRecorder = episodes === undefined || process.env.VOIDIA_EPISODES === 'off'
+  const episodeRecorder = episodes === undefined || readVoidiaEnv(process.env, 'VOIDIA_EPISODES') === 'off'
     ? undefined
     : attachEpisodeRecorder({
       ctx: host.hooks,
       ...(host.events === undefined ? {} : { events: host.events }),
       store: episodes,
-      modelProfileId: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
-      privacyTier: voidiaConfig?.privacy.defaultEpisodeTier
-        ?? resolveEpisodePrivacyTier(process.env.VOIDIA_EPISODE_PRIVACY_TIER),
+      modelProfileId: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
+      privacyTier: prtsConfig?.privacy.defaultEpisodeTier
+        ?? resolveEpisodePrivacyTier(readVoidiaEnv(process.env, 'VOIDIA_EPISODE_PRIVACY_TIER')),
       taskForSession: (sid) => {
         const direct = ledger.taskForSession(sid)
         if (direct !== undefined) return direct
@@ -351,16 +352,16 @@ export function wireCompactionAndInjectors(
     (hookCtx) => attachIntentTrigger(hookCtx, { store: memory }),
   )
 
-  const injectLimit = voidiaConfig !== undefined
-    ? voidiaConfig.context.memoryInjectLimit
+  const injectLimit = prtsConfig !== undefined
+    ? prtsConfig.context.memoryInjectLimit
     : (() => {
-        const raw = Number(process.env.VOIDIA_MEMORY_INJECT_LIMIT ?? '5')
+        const raw = Number(readVoidiaEnv(process.env, 'VOIDIA_MEMORY_INJECT_LIMIT') ?? '5')
         return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 5
       })()
-  const factQuota = voidiaConfig !== undefined
-    ? voidiaConfig.context.factQuota
+  const factQuota = prtsConfig !== undefined
+    ? prtsConfig.context.factQuota
     : (() => {
-        const raw = Number(process.env.VOIDIA_FACT_QUOTA ?? (process.env.VOIDIA_DISTILL_ON_EXIT === '0' ? '0' : '2'))
+        const raw = Number(readVoidiaEnv(process.env, 'VOIDIA_FACT_QUOTA') ?? (readVoidiaEnv(process.env, 'VOIDIA_DISTILL_ON_EXIT') === '0' ? '0' : '2'))
         return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
       })()
   const intentToolNames = onIntentReady()
@@ -438,23 +439,23 @@ export function wireCompactionAndInjectors(
   )
   void sessionRecall
 
-  const compactionRatio = voidiaConfig !== undefined
-    ? { ratio: voidiaConfig.compaction.thresholdRatio, source: 'config' as const }
-    : resolveThresholdRatio(process.env.VOIDIA_COMPACT_RATIO)
+  const compactionRatio = prtsConfig !== undefined
+    ? { ratio: prtsConfig.compaction.thresholdRatio, source: 'config' as const }
+    : resolveThresholdRatio(readVoidiaEnv(process.env, 'VOIDIA_COMPACT_RATIO'))
   console.error(
     `[voidia] 压缩阈值 ${compactionRatio.ratio === undefined ? '（配置不成立）' : String(compactionRatio.ratio)}`
     + ` 来源 ${
-      compactionRatio.source === 'config' ? 'voidia.config / VOIDIA_COMPACT_RATIO'
-        : compactionRatio.source === 'dsh-default' ? 'DSH 默认（未做 VOIDIA 决定）' : '非法配置'
+      compactionRatio.source === 'config' ? 'prts.config / VOIDIA_COMPACT_RATIO'
+        : compactionRatio.source === 'dsh-default' ? 'DSH 默认（未做 Voidia 决定）' : '非法配置'
     }`,
   )
-  const compactionBudget = voidiaConfig !== undefined
+  const compactionBudget = prtsConfig !== undefined
     ? {
-        maxTokens: voidiaConfig.compaction.maxOutputTokens,
-        headroomRatio: voidiaConfig.compaction.headroomRatio,
-        ...(voidiaConfig.compaction.headroomTokens === undefined
+        maxTokens: prtsConfig.compaction.maxOutputTokens,
+        headroomRatio: prtsConfig.compaction.headroomRatio,
+        ...(prtsConfig.compaction.headroomTokens === undefined
           ? {}
-          : { headroomTokens: voidiaConfig.compaction.headroomTokens }),
+          : { headroomTokens: prtsConfig.compaction.headroomTokens }),
         problems: [] as string[],
       }
     : resolveCompactionBudget()
@@ -520,9 +521,9 @@ export function wireCompactionAndInjectors(
           outputReserve: compactionBudget.maxTokens,
           headroomForWindow: (window: number) => headroomForWindow(window, compactionBudget),
           ...(compactionBudget.headroomTokens === undefined ? {} : { safetyMargin: compactionBudget.headroomTokens }),
-          enabled: voidiaConfig !== undefined
-            ? voidiaConfig.compaction.enabled
-            : process.env.VOIDIA_COMPACT_POLICY !== 'off',
+          enabled: prtsConfig !== undefined
+            ? prtsConfig.compaction.enabled
+            : readVoidiaEnv(process.env, 'VOIDIA_COMPACT_POLICY') !== 'off',
         },
         measure: measureSessionTokens,
         resolveWindow: resolveSessionWindow,
@@ -570,7 +571,7 @@ export function wireCompactionAndInjectors(
       {
         store: memory,
         mentions: proactiveMentions,
-        enabled: voidiaConfig !== undefined ? voidiaConfig.proactive.enabled : process.env.VOIDIA_PROACTIVE !== 'off',
+        enabled: prtsConfig !== undefined ? prtsConfig.proactive.enabled : readVoidiaEnv(process.env, 'VOIDIA_PROACTIVE') !== 'off',
         silenceBudget,
         ...(persona === undefined
           ? {}
@@ -578,9 +579,9 @@ export function wireCompactionAndInjectors(
               activePersona: (sid?: string) => (sid !== undefined ? personaForSession(sid) : undefined) ?? persona.activePreset(),
               proactiveProfileForPersona: (preset: string) => persona.get(preset)?.profile?.proactiveProfile,
             }),
-        usePersonaPace: voidiaConfig !== undefined
-          ? voidiaConfig.proactive.usePersonaPace
-          : (process.env.VOIDIA_PROACTIVE_PERSONA_PACE ?? '').toLowerCase() !== 'off',
+        usePersonaPace: prtsConfig !== undefined
+          ? prtsConfig.proactive.usePersonaPace
+          : (readVoidiaEnv(process.env, 'VOIDIA_PROACTIVE_PERSONA_PACE') ?? '').toLowerCase() !== 'off',
         shouldYield: ({ sessionId, step }) => step > 0 && ledger.taskForSession(sessionId)?.phase === 'active',
         excludeMemoryIds: (sid) => stepCoord.memoryIdsFor(sid),
         onPickedMemoryId: (sid, id) => { stepCoord.markProactiveId(sid, id) },
@@ -589,10 +590,10 @@ export function wireCompactionAndInjectors(
   )
   void proactiveRecall
 
-  const reminderHoursRaw = voidiaConfig !== undefined
-    ? voidiaConfig.proactive.taskReminderHours
-    : Number(process.env.VOIDIA_TASK_REMINDER_HOURS ?? '2')
-  const taskReminder = isThinTier || reminders === undefined || process.env.VOIDIA_TASK_REMINDER === 'off'
+  const reminderHoursRaw = prtsConfig !== undefined
+    ? prtsConfig.proactive.taskReminderHours
+    : Number(readVoidiaEnv(process.env, 'VOIDIA_TASK_REMINDER_HOURS') ?? '2')
+  const taskReminder = isThinTier || reminders === undefined || readVoidiaEnv(process.env, 'VOIDIA_TASK_REMINDER') === 'off'
     ? undefined
     : attachContextSource(
       'task-reminder',
@@ -614,7 +615,7 @@ export function wireCompactionAndInjectors(
     )
   void taskReminder
 
-  const taskWorkbench = scaffolds?.taskWorkbench === false || process.env.VOIDIA_TASK_WORKBENCH === 'off'
+  const taskWorkbench = scaffolds?.taskWorkbench === false || readVoidiaEnv(process.env, 'VOIDIA_TASK_WORKBENCH') === 'off'
     ? undefined
     : attachContextSource(
       'task-workbench',
@@ -678,7 +679,7 @@ export function wireCompactionAndInjectors(
     )
   void runtimeMeter
 
-  const loopHint = scaffolds?.loopHint === false || process.env.VOIDIA_LOOP_HINT === 'off'
+  const loopHint = scaffolds?.loopHint === false || readVoidiaEnv(process.env, 'VOIDIA_LOOP_HINT') === 'off'
     ? undefined
     : attachContextSource(
       'loop-hint',

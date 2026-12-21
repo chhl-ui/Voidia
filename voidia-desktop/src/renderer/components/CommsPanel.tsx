@@ -27,7 +27,7 @@ interface CommsPanelProps extends Pick<ChoiceProps,'model'|'mutate'|'catalog'|'r
   focusRequest?: {sessionId:string; showProgress?:boolean}
   onNew: ()=>void
   onSwitch: ()=>void
-  view: 'voidia' | 'priestess'
+  view: 'prts' | 'priestess'
   link: 'up' | 'down' | 'retry'
   sessionId?: string | null
   comms?: ReturnType<typeof useComms>
@@ -241,7 +241,7 @@ export function CommsPanel({ disabled, changing = false, model, mutate, send, ca
     setPaletteSel(0)
     setPaletteDismissed(false)
   },[sessionId])
-  const personaName = view === 'priestess' ? '普瑞赛斯' : '空想 (Voidia)'
+  const personaName = view === 'priestess' ? '普瑞赛斯' : 'Voidia'
 
   useEffect(() => {
     if (answering === null) return
@@ -478,7 +478,7 @@ export function CommsPanel({ disabled, changing = false, model, mutate, send, ca
       <header className="chat-head">
         <div className="chat-identity">
           <button className="persona" disabled={locked} onClick={onSwitch} aria-label="切换人格"
-            title={'切换到'+(view==='voidia'?'普瑞赛斯':'空想 (Voidia)')+'的独立频道 · Ctrl+Shift+P'}>
+            title={'切换到'+(view==='prts'?'普瑞赛斯':'Voidia')+'的独立频道 · Ctrl+Shift+P'}>
             <Mark size={20}/>{personaName}<Icon name="switch" size={14}/>
           </button>
           <span className="muted truncate" title={sessionId}>{sessionId ?

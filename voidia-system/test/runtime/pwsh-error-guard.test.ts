@@ -83,11 +83,11 @@ test('1B-3 真实 pwsh：点源执行保持持久 shell 的 cwd 与 $env: 状态
 
 test('1B-4 真实 pwsh：含中文、单双引号、反斜杠、多行与 $ 符号命令原样执行无转义损坏', () => {
   const cmd = [
-    `$msg = "博士's path: C:\\voidia-workspace\\测试"`,
+    `$msg = "博士's path: C:\\prts-workspace\\测试"`,
     `Write-Output $msg`,
   ].join('\n')
   const r = runInPwsh(simulateDshPersistentWrap(wrapPwshCommand(cmd)))
-  assert.match(r.stdout, /博士's path: C:\\voidia-workspace\\测试/)
+  assert.match(r.stdout, /博士's path: C:\\prts-workspace\\测试/)
   assert.match(r.stdout, /__EXIT__:0/)
 })
 

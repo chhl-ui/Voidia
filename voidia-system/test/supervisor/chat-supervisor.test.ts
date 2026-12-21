@@ -1,6 +1,6 @@
 /**
  * K3 生产守护入口（src/cli/chat-supervisor.ts）与 chat-serve 控制管道接线测试（Tier 1）。
- * 不触碰生产数据根 C:\voidia-data，全部临时目录均在 os.tmpdir() 下创建并清理。
+ * 不触碰生产数据根 C:\prts-data，全部临时目录均在 os.tmpdir() 下创建并清理。
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -35,7 +35,7 @@ test('CS1 parseSupervisorEnv 与 buildSupervisorConfig：校验必填 env、默�
   const parsed = parseSupervisorEnv({
     VOIDIA_DATA_ROOT: 'C:/tmp/d',
     VOIDIA_WORKSPACE: 'C:/tmp/w',
-    VOIDIA_CONFIG: 'C:/tmp/voidia.config.json',
+    VOIDIA_CONFIG: 'C:/tmp/prts.config.json',
   })
   assert.equal(parsed.heartbeatMs, DEFAULT_HEARTBEAT_MS)
   assert.equal(parsed.heartbeatTimeoutMs, DEFAULT_HEARTBEAT_TIMEOUT_MS)
@@ -44,7 +44,7 @@ test('CS1 parseSupervisorEnv 与 buildSupervisorConfig：校验必填 env、默�
   assert.equal(parsed.integrityManifestPath, undefined)
 
   const cfg = buildSupervisorConfig(parsed, {
-    cwd: 'C:/voidia-system',
+    cwd: 'C:/prts-system',
     ownerPipeShortName: 'serve-test',
     nodePath: 'C:/node/node.exe',
   })
@@ -57,24 +57,24 @@ test('CS1 parseSupervisorEnv 与 buildSupervisorConfig：校验必填 env、默�
   const custom = parseSupervisorEnv({
     VOIDIA_DATA_ROOT: 'C:/tmp/d',
     VOIDIA_WORKSPACE: 'C:/tmp/w',
-    VOIDIA_CONFIG: 'C:/tmp/voidia.yml',
+    VOIDIA_CONFIG: 'C:/tmp/prts.yml',
     VOIDIA_HEARTBEAT_MS: '2000',
     VOIDIA_HEARTBEAT_TIMEOUT_MS: '12000',
     VOIDIA_SUPERVISOR_MAX_RESTARTS: '5',
     VOIDIA_SUPERVISOR_WINDOW_MS: '120000',
     VOIDIA_INTEGRITY_MANIFEST: 'C:/tmp/manifest.json',
-    VOIDIA_INTEGRITY_INSTALL_ROOT: 'C:/voidia-system',
+    VOIDIA_INTEGRITY_INSTALL_ROOT: 'C:/prts-system',
   })
   assert.equal(custom.heartbeatMs, 2000)
   assert.equal(custom.heartbeatTimeoutMs, 12000)
   assert.equal(custom.maxRestarts, 5)
   assert.equal(custom.restartWindowMs, 120000)
   const cfgWithIntegrity = buildSupervisorConfig(custom, {
-    cwd: 'C:/voidia-system',
+    cwd: 'C:/prts-system',
     ownerPipeShortName: 'serve-k5',
   })
   assert.equal(cfgWithIntegrity.integrity?.manifestPath, 'C:/tmp/manifest.json')
-  assert.equal(cfgWithIntegrity.integrity?.installRoot, 'C:/voidia-system')
+  assert.equal(cfgWithIntegrity.integrity?.installRoot, 'C:/prts-system')
 })
 
 test('CS2 源码红线守卫：chat-serve.ts 中 connectControl 必须严格早于 loadApiKey 与 startRuntime，且裸跑跳过', () => {
@@ -85,7 +85,7 @@ test('CS2 源码红线守卫：chat-serve.ts 中 connectControl 必须严格早�
   assert.ok(idxConnect > 0, 'chat-serve.ts 缺少 connectControl 调用')
   assert.ok(idxLoadKey > idxConnect, 'connectControl 必须早于 loadApiKey（防子进程继承控制令牌）')
   assert.ok(idxStart > idxConnect, 'connectControl 必须早于 startRuntime')
-  assert.match(src, /process\.env\.VOIDIA_CONTROL_PIPE\s*\?/, '无 VOIDIA_CONTROL_PIPE 时必须跳过以兼容裸跑')
+  assert.match(src, /(?:process\.env\.VOIDIA_CONTROL_PIPE|readVoidiaEnv\(process\.env,\s*'VOIDIA_CONTROL_PIPE'\))\s*\?/, '无 VOIDIA_CONTROL_PIPE 时必须跳过以兼容裸跑')
   assert.match(src, /control\?\.close\(\)/, 'finally 中必须关闭控制管道连接')
 })
 

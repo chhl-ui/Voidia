@@ -1,7 +1,7 @@
 /**
  * 双人格独立频道（分会话）控制器：
  *
- * 将「VOIDIA 战术台」与「普瑞赛斯 沉浸」等不同人格预设映射到各自独立的 DSH 会话槽位：
+ * 将「Voidia 战术台」与「普瑞赛斯 沉浸」等不同人格预设映射到各自独立的 DSH 会话槽位：
  * - 单次运行内每个频道各自持有独立的 live 会话与 Prompt Cache，互不串语气与上下文；
  * - 频道会话惰性创建：首次切入某人格时才按「先 registerPrimarySession → 再 agents.create」创建；
  * - 运行中（当前 agent.status === 'running' 或存在未决审批）fail-closed 拒绝切换，避免半截输出与错位审批；

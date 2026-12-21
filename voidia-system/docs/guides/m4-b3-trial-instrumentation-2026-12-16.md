@@ -1,6 +1,6 @@
 # M4 · B3 14 天试用仪表（2026-12-16）
 
-**结论：B3 的只读 M4 试用报表、起算标记 + 基线快照、五份台账取数入口已落地。** `voidia trial m4` 严格只读（空数据根不建文件、已有库只用 `readOnly`）；`voidia trial start` 写只追加哈希链起算标记；`voidia trial miss` 由 owner 显式记录记忆漏检样本。M4 阶段 B 的 B3 仪表门禁已有可复用入口。**尚未在 `C:\voidia-data` 真实起算**（没有落起算标记，14 天试用未开始）。
+**结论：B3 的只读 M4 试用报表、起算标记 + 基线快照、五份台账取数入口已落地。** `voidia trial m4` 严格只读（空数据根不建文件、已有库只用 `readOnly`）；`voidia trial start` 写只追加哈希链起算标记；`voidia trial miss` 由 owner 显式记录记忆漏检样本。M4 阶段 B 的 B3 仪表门禁已有可复用入口。**尚未在 `C:\prts-data` 真实起算**（没有落起算标记，14 天试用未开始）。
 
 ## 1. 命令
 
@@ -22,7 +22,7 @@ node src/cli/voidia.ts trial miss --data-root <dataRoot> \
 
 ## 2. 起算标记与基线快照（append-only）
 
-- 文件：`<dataRoot>/m4-trial-events.jsonl`，每行一个 JSON；每条含 `schema: voidia.m4-trial-event.v1`、`seq`、`kind`、`atMs`、`prevHash`、`hash`。
+- 文件：`<dataRoot>/m4-trial-events.jsonl`，每行一个 JSON；每条含 `schema: prts.m4-trial-event.v1`、`seq`、`kind`、`atMs`、`prevHash`、`hash`。
 - `hash = sha256(prevHash + "\n" + canonicalJson(body-without-hash))`；首条 `prevHash = ZERO_HASH`。读取逐行验链，损坏/篡改 `valid=false`，`startM4Trial` 拒绝在坏链上追加。
 - `start` 事件：`trialId`、`targetDays`（默认 14）、`note`、`atMs`、`baseline`。
 - 基线快照 `collectM4TrialBaseline`：八个数据库文件存在/字节数 + 关键表计数（任务/步骤/证据/账本/检查点/快照/不可逆动作、记忆 turn/fact/event、费用条目/金额、探索 run/branch/tombstone/board、episodes 与工具调用/错误、proactive、KB docs/chunks/versions/relations、native session 文件数）。基线只存数字/文件名，不含内容。
@@ -46,8 +46,8 @@ node src/cli/voidia.ts trial miss --data-root <dataRoot> \
 ### 3.2 45 个 `voidia_*` 工具频次
 
 - 来源：窗口内 `episodes.sqlite` 的 `tool_traces_json`（`toolName`、`ok`、`durationMs`）；不是从模型自述或日志猜测。
-- `voidiaTools` 永远列出**完整 45 个** `voidia_*`（零调用也在），另列 `otherTools`（内置 read/pwsh/write 等与外部工具）、`totalCalls`、`voidiaCalls`、`episodesInWindow`、`episodesWithTraces`。
-- 45 目录从 [`tool-profile.ts`](../../src/runtime/execution/tool-profile.ts) 的注册分组 + 未分组的 core 工具名派生，避免手抄漂移；回归断言 `voidiaTools.length === 45`。
+- `prtsTools` 永远列出**完整 45 个** `voidia_*`（零调用也在），另列 `otherTools`（内置 read/pwsh/write 等与外部工具）、`totalCalls`、`prtsCalls`、`episodesInWindow`、`episodesWithTraces`。
+- 45 目录从 [`tool-profile.ts`](../../src/runtime/execution/tool-profile.ts) 的注册分组 + 未分组的 core 工具名派生，避免手抄漂移；回归断言 `prtsTools.length === 45`。
 - 覆盖边界：episode 记录器只记录绑定任务回合与「有足够工具调用/错误」的未绑定回合；`note` 明写，不把未记录说成零调用。
 
 ### 3.3 记忆漏检样本（四类，允许空表）
@@ -67,7 +67,7 @@ node src/cli/voidia.ts trial miss --data-root <dataRoot> \
 
 ### 3.5 Charter 回执与 A12
 
-- 读取默认 `C:/voidia-benchmark/charter-scorecard-2026-11-24.json`（可用 `--scorecard` 覆盖）的 `A01/A02/A04/A05` 行，返回 status/detail/evidencePath；对 evidence 路径现场校验存在性、字节数、sha256（不存在时 `evidenceExists=false` 且 sha=null，不把旧 scorecard 的 PASS 当作已核验回执）。
+- 读取默认 `C:/prts-benchmark/charter-scorecard-2026-11-24.json`（可用 `--scorecard` 覆盖）的 `A01/A02/A04/A05` 行，返回 status/detail/evidencePath；对 evidence 路径现场校验存在性、字节数、sha256（不存在时 `evidenceExists=false` 且 sha=null，不把旧 scorecard 的 PASS 当作已核验回执）。
 - `A12` 现场计算：`elapsedCalendarDays`（本地自然日差）、`windowComplete = elapsedCalendarDays >= targetDays`、`activeDays`（窗口内 ledger / mem_turns / cost / episodes / proactive 的本地自然日并集）、`taskCount` / `acceptedTaskCount` / `targetRealTasks=50` / `meetsTaskCount`；状态 `not-started | in-progress | window-complete`。`manualReviewRequired=true`：操作降幅等质量判断不由报表自动宣称 PASS。
 - 当前本机旧 scorecard 的 A01/A02/A04/A05 回执路径若本机缺失，只报告缺回执；真实试用回执需之后由对应验证实际产生。
 
@@ -76,6 +76,6 @@ node src/cli/voidia.ts trial miss --data-root <dataRoot> \
 - 新增 [`test/runtime/m4-trial-report.test.ts`](../../test/runtime/m4-trial-report.test.ts)（B3-T1..T4）：空根只读不建文件、起算/基线/幂等/篡改检测、五份台账真实多库夹具、无 start 的 miss 拒绝与链校验。
 - 新增 [`test/cli/m4-trial-command.test.ts`](../../test/cli/m4-trial-command.test.ts)（B3-CLI1）：`trial m4/start/miss` 接线与幂等。
 - 既有 `T0-a` `voidia trial report` 的 TR1–TR3 保持通过；`test/core/architecture-boundary.test.ts` AB1–AB8 通过（新文件无循环、无 DSH/Cordis）。
-- 未做：真实起算 / 14 天试用、真实模型 Charter 新回执、自动语义漏检识别；不改 `C:\voidia-data` 生产数据（本轮仅在临时目录测试）。
+- 未做：真实起算 / 14 天试用、真实模型 Charter 新回执、自动语义漏检识别；不改 `C:\prts-data` 生产数据（本轮仅在临时目录测试）。
 
-**最终验证（2026-12-16 Session CO）**：`npm run typecheck` 0 errors；全量 `npm test` **417 文件 / 2,183 用例全过（0 失败，0 取消，0 跳过，448.6s）**，日志 `C:\voidia-benchmark\m4-b3-20261216\full-test-final.log`；`npm run docs:check` **files=153 · checked=384 · broken=0**。未起算真实试用、未产生 Charter 新真实模型回执。
+**最终验证（2026-12-16 Session CO）**：`npm run typecheck` 0 errors；全量 `npm test` **417 文件 / 2,183 用例全过（0 失败，0 取消，0 跳过，448.6s）**，日志 `C:\prts-benchmark\m4-b3-20261216\full-test-final.log`；`npm run docs:check` **files=153 · checked=384 · broken=0**。未起算真实试用、未产生 Charter 新真实模型回执。

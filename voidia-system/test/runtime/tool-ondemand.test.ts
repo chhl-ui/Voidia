@@ -203,8 +203,8 @@ test('OD4–OD6 真实 startRuntime：ondemand 45 工具零漂移、显著减重
     })
     try {
       // 45 工具契约零漂移
-      const voidiaRegistered = app.toolNames.filter((n) => n.startsWith('voidia_'))
-      assert.equal(voidiaRegistered.length, 45, 'ondemand 模式下 toolNames 仍须为 45 个 voidia_*')
+      const prtsRegistered = app.toolNames.filter((n) => n.startsWith('voidia_'))
+      assert.equal(prtsRegistered.length, 45, 'ondemand 模式下 toolNames 仍须为 45 个 voidia_*')
       assert.equal(app.toolNames.includes(ON_DEMAND_TOOL_NAME), false, 'tool_search 不得混入 voidia_* 清单')
 
       const sid = 'sess-od-main'

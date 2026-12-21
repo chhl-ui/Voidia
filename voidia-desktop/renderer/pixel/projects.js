@@ -1,6 +1,6 @@
 'use strict'
 ;(() => {
-  const key = (root,id) => JSON.stringify(['voidia.projects.v1',root,id])
+  const key = (root,id) => JSON.stringify(['prts.projects.v1',root,id])
   function readProject(storage,root,id) {
     return storage.getItem(key(root,id)) || ''
   }
@@ -12,7 +12,7 @@
     for (const s of sessions) (groups.get(lookup(s.sessionId)) || groups.get('')).sessions.push(s)
     return [...groups.values()]
   }
-  const shelfKey = (root,id) => JSON.stringify(['voidia.sessionShelf.v1',root,id])
+  const shelfKey = (root,id) => JSON.stringify(['prts.sessionShelf.v1',root,id])
   function sessionShelf(storage,root,id) {
     const value = storage.getItem(shelfKey(root,id))
     return value === 'archive' || value === 'trash' ? value : 'active'
@@ -53,8 +53,8 @@
       const [kind,,id] = parts
       const value = storage.getItem(k)
       if (kind === 'voidia.projectShelf.v1' && value === 'trash') names.add(id)
-      if (kind === 'voidia.sessionShelf.v1' && value === 'trash') ids.add(id)
-      if (kind === 'voidia.projects.v1') links.push([id,value])
+      if (kind === 'prts.sessionShelf.v1' && value === 'trash') ids.add(id)
+      if (kind === 'prts.projects.v1') links.push([id,value])
     }
     for (const [id,name] of links) if (names.has(name)) ids.add(id)
     return {names:[...names].sort(),ids:[...ids].sort()}
@@ -68,5 +68,5 @@
   }
   const api = {trashItems,clearTrashKeys,projectShelves,moveProject,readProject,saveProject,groupSessions,sessionShelf,moveSession}
   if (typeof module !== 'undefined') module.exports = api
-  else window.VOIDIAProjects = api
+  else window.PRTSProjects = api
 })()

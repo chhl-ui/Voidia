@@ -14,7 +14,7 @@
   </style>
 </defs>
 <rect width="2200" height="1460" fill="#0c0f14"/>
-<text x="48" y="62" class="title" font-size="42" fill="#eef2f8">VOIDIA 整体架构</text>
+<text x="48" y="62" class="title" font-size="42" fill="#eef2f8">Voidia 整体架构</text>
 <text x="50" y="91" class="sub" font-size="21" fill="#9da8b8">Native Engine v2 · 唯一运行时 · 2026-12-15</text>
 <line x1="1415" y1="67" x2="1443" y2="67" stroke="#6aa9ff" stroke-width="3" marker-end="url(#ab)"/>
 <text x="1452" y="73" class="sub" font-size="18" fill="#6aa9ff">主流程</text>
@@ -38,7 +38,7 @@
 <rect x="948" y="184" width="350" height="96" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
 <text x="1123.0" y="215" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">CLI</text>
 <text x="1123.0" y="238" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">chat · chat-serve · chat-client</text>
-<text x="1123.0" y="261" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">voidia 管理子命令</text>
+<text x="1123.0" y="261" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">prts 管理子命令</text>
 <rect x="1334" y="184" width="290" height="96" rx="10" fill="#1b212b" stroke="#6aa9ff" stroke-width="1.7"/>
 <text x="1479.0" y="215" text-anchor="middle" class="box-title" font-size="24" fill="#eef2f8">supervisor</text>
 <text x="1479.0" y="238" text-anchor="middle" class="box-sub" font-size="17" fill="#9da8b8">进程外守护</text>
@@ -179,7 +179,7 @@
 <text x="1514.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">桌面事件回放</text>
 <rect x="1732" y="1310" width="392" height="84" rx="10" fill="#1b212b" stroke="#2f7788" stroke-width="1.7"/>
 <text x="1928.0" y="1341" text-anchor="middle" class="box-title" font-size="20" fill="#eef2f8">配置与外部存储</text>
-<text x="1928.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">voidia.config.json · model-profile.json</text>
+<text x="1928.0" y="1360" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">prts.config.json · model-profile.json</text>
 <text x="1928.0" y="1383" text-anchor="middle" class="box-sub" font-size="15" fill="#9da8b8">secrets（仅内存凭据）· 同级 voidia-spill/ · workspace</text>
 <text x="48" y="1449" class="sub" font-size="15" fill="#738095">注：本图按当前 Native Engine v2 实现。蓝=主流程；绿=上下文 / 回写；橙=护栏；青=落盘。完整源码说明见 README「系统分层」。</text>
 </svg>

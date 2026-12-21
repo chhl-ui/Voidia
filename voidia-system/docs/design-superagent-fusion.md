@@ -1,15 +1,15 @@
-# Super-agent 架构与 VOIDIA 的融合方案
+# Super-agent 架构与 Voidia 的融合方案
 
 2026-11-03。依据：`docs/design-net-policy.md` §五（仓内对 Super-agent 五模块的转述）、
 一手来源《Super-agent 设计探索：迈向更自主的 Agent 系统》（DeepSeek Harness 团队，2026-10-31）、
-`docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §4/§5/§10、
+`docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §4/§5/§10、
 以及本文件第一节的**实测探针**（不是推断）。
 
 ---
 
 ## 一、先摆事实：机制层已经通了，缺的不是架构
 
-`.rivet/scratch/probe-subagent-session.mjs` 在真实 VOIDIA 运行时（`startRuntime` + scripted LLM）上验了四条：
+`.rivet/scratch/probe-subagent-session.mjs` 在真实 Voidia 运行时（`startRuntime` + scripted LLM）上验了四条：
 
 | 判定 | 结果 |
 |---|---|
@@ -31,7 +31,7 @@
 
 ## 二、五模块对账：三条已达成，两条半成品
 
-| Super-agent 模块 | VOIDIA 现状 | 判定 |
+| Super-agent 模块 | Voidia 现状 | 判定 |
 |---|---|---|
 | 2 事件驱动（Fast Path 确定性筛 + Slow Path 模型研判） | `classify` + `Authority` 分工；V1-14 意图库已有时间触发 | **已达成的部分**：时间触发。缺外部事件源（IM / 邮件 / CI） |
 | 3 面向人的交互（异步 start/stop、Inline & Spill） | `src/spill`（512 行，可回读卸载）、`ctx.jobs`、`StopController` | **半成品**：卸载与停止有；「后台任务不阻塞前台对话」没有——`runChat` 是单会话长循环 |
@@ -41,7 +41,7 @@
 
 ```mermaid
 flowchart TB
-  subgraph now["VOIDIA 现状（单会话）"]
+  subgraph now["Voidia 现状（单会话）"]
     U1[博士] --> C1[runChat 单会话长循环]
     C1 --> A1[单一 root agent]
     A1 --> T1[工具: fs/pwsh/voidia_task_*/voidia_memory_*]
@@ -62,7 +62,7 @@ flowchart TB
 ### ① 工具循环检测（模块 5 缺的那一半）
 
 `supervisor` 答的是「进程活着吗」。Super-agent 的 Control Loop 答的是「这活是不是在原地打转」。
-VOIDIA 有现成的挂载点：`tools/result` 是已验的 emit 事件（`start.ts:340` 的回合记账就挂在上面）。
+Voidia 有现成的挂载点：`tools/result` 是已验的 emit 事件（`start.ts:340` 的回合记账就挂在上面）。
 
 规则（确定性，不经模型）：同一 `toolName` + 参数规范化后哈希，连续 N 次（建议 5）相同 →
 写一条 `agent/observe` 样本 + 调 `StopController` 把本回合标为「疑似循环」。
@@ -102,14 +102,14 @@ VOIDIA 有现成的挂载点：`tools/result` 是已验的 emit 事件（`start.
    真正的兜底就是绑定校验本身（`taskForSession` 返回 undefined 即拒）。另一条路是引入「子会话继承
    父任务」的新绑定，要动 `ledger` 且不能破坏「模型永不绑定」不变量——不推荐。
 3. **记忆污染的正确形状是「派生轮次不进生产召回」，不是「子会话的 turn 读不到」**（议事会修正，方向已核）。
-   VOIDIA 的记忆本就是跨会话共享的所有者长期记忆，按 session 一刀切会把跨会话召回这个主功能打穿。
+   Voidia 的记忆本就是跨会话共享的所有者长期记忆，按 session 一刀切会把跨会话召回这个主功能打穿。
    `mem_sessions` 已有 `session_id / scope / origin / body / turn_count`（`src/memory/schema.ts:152-157`），
    先核 `scope` 能否直接承载「派生轮次」语义再谈新维度；`origin` 的 CHECK 是 `'live' | 'benchmark'`，
    语义是数据来源，**不得**挪用来标 subagent。
 
 ### ③ 意图触发从「时间」扩到「任务事件」
 
-V1-14 的触发只有时间闸门。Super-agent 模块 2 的第二级过滤（语义研判）VOIDIA 用不上——
+V1-14 的触发只有时间闸门。Super-agent 模块 2 的第二级过滤（语义研判）Voidia 用不上——
 博士本人就是事件源，不需要模型去筛群聊。低成本扩展：任务 `blocked` 超过 N 小时、
 或 `claimDone` 后无人验收超过 N 小时，主动提醒一次。复用 `intent-trigger.ts` 的既有管道。
 
@@ -226,7 +226,7 @@ warm 日志符合预期。五分钟，不算使用，算体检。
 | 把子会话的授权从父会话继承 | 破坏「授权判定按 sessionId」这条安全不变量。宁可让子会话重新问人 |
 | 复用 `memory.origin` 标 subagent | 该列的 CHECK 约束是 `'live' \| 'benchmark'`，语义是数据来源不是会话来源。改语义会污染基准评测的区分 |
 | 在解耦「客户端寿命」之前做常驻 Router | `src/cli/chat-serve.ts:94-95` 客户端断开即 `dispose()`；不先解耦，常驻只能停在纸面 |
-| 照搬模块 2 的「语义层 Slow Path 研判外部事件」 | VOIDIA 的事件源是博士本人，不是群聊/邮件流。没有要筛的东西 |
+| 照搬模块 2 的「语义层 Slow Path 研判外部事件」 | Voidia 的事件源是博士本人，不是群聊/邮件流。没有要筛的东西 |
 
 ---
 
@@ -307,14 +307,14 @@ warm 日志符合预期。五分钟，不算使用，算体检。
 | Super-agent 模块 | 11-03 判定 | 11-13 实况 | 判定 |
 |---|---|---|---|
 | ① 双层 Router/Worker | ❌ 未建设 | 机制探针已固化为 `test/acceptance/subagent-session.test.ts`；`voidia_subtask` 落地（`src/runtime/subtask.ts`：先注册后 create、只回摘要、dispose、派生闸在工具内）；`/dispatch` 分派器 + `session-table` + `/sessions` `/switch` `/new` 落地（`src/runtime/dispatcher.ts`，并发上限 1..5 默认 3，`test/runtime/dispatcher.test.ts`）。**常驻 Router 仍无：`agent-loop` 的 `agents: []` 为空** | 🟡 Worker 派生链完整，Router 层缺席 |
-| ② 事件驱动 | 🟡 只有时间触发 | 维持：时间触发（V1-14）+ 任务事件提醒已接线（`src/runtime/task-reminder.ts`，W3）。Slow Path 不做是否决项不变；外部事件源（IM/邮件/CI）仍无 | 🟡 按 VOIDIA 场景裁剪后的形态，不变 |
+| ② 事件驱动 | 🟡 只有时间触发 | 维持：时间触发（V1-14）+ 任务事件提醒已接线（`src/runtime/task-reminder.ts`，W3）。Slow Path 不做是否决项不变；外部事件源（IM/邮件/CI）仍无 | 🟡 按 Voidia 场景裁剪后的形态，不变 |
 | ③ 面向人的异步交互 | 🟡 卸载与停止有 | `src/spill`、`jobs`、`StopController` 不变；**新增**：客户端寿命与运行时寿命解耦（`terminal-server.ts` 会话代际，`chat-serve.ts` accept 循环，`test/runtime/terminal-reconnect.test.ts`）。仍缺：真·后台任务不阻塞前台（`/dispatch` 等收敛才返回）、投机执行 | 🟡 |
 | ④ 计算/状态/环境分离 | ✅ 已达成 | 维持，且 BYOM 从「适配器可换」升级为**实测可换**：`model-profile.json` 双 profile（deepseek ↔ strata），`VOIDIA_LLM_MODEL`/`DEEPSEEK_BASE_URL`/`DSH_CONTEXT_WINDOW` 随 profile 注入（`src/runtime/model-profile.ts`）；2026-11-12 Strata 下全链路实测过 | ✅ |
 | ⑤ 外部 Watchdog | 🟡 只答「进程活着吗」 | `supervisor`（进程外 Job、崩溃重启、心跳）不变；**新增**：`tool-loop-guard`（连续同工具同参→疑似循环，`src/runtime/tool-loop-guard.ts`）+ `tool-loop-audit` 已接线（`start.ts:723-740`），W1 落地。**停机权仍未接**——只检测+审计不干预，等真实误报率数据；「偏离目标」的模型研判无 | 🟡 有检测无处置 |
 
 ### 与 super-agent 的设计取向差异（本节新增，原对账表没有这一维）
 
-| 维度 | Super-agent | VOIDIA |
+| 维度 | Super-agent | Voidia |
 |---|---|---|
 | 会话观 | 「Session 是系统实现细节，不是用户认知负担」——Router 替用户管 | `/sessions` `/switch` 把会话暴露给博士——个人系统可见性优先于自动化 |
 | 模型分层 | Router 轻模型、Worker 最强模型 | 全栈单一 `VOIDIA_LLM_MODEL`，无模型分层 |

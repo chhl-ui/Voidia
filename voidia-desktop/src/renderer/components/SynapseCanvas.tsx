@@ -71,7 +71,7 @@ interface SynapseCanvasProps {
   kb?: any
   proactive?: any
   continuity?: any
-  view?: 'voidia' | 'priestess'
+  view?: 'prts' | 'priestess'
   featureFlags?: { showPriestessNotes: boolean; enableMacroStarMap: boolean }
   onOpenArtifactMicro?: (payload: { relPath: string; nodeId: string; startLine?: number; endLine?: number }) => void
   onSelectClusterSession?: (sessionId: string) => void
@@ -155,7 +155,7 @@ export function SynapseCanvas({
   kb: propKb,
   proactive: propProactive,
   continuity: propContinuity,
-  view = 'voidia',
+  view = 'prts',
   featureFlags = { showPriestessNotes: true, enableMacroStarMap: true },
   onOpenArtifactMicro,
   onSelectClusterSession,
@@ -450,7 +450,7 @@ export function SynapseCanvas({
   useEffect(() => {
     if (!active) return
     const scope = window.voidia?.boardScope
-    if (!scope || localStorage.getItem('voidia.synapse.imported.' + scope)) return
+    if (!scope || localStorage.getItem('prts.synapse.imported.' + scope)) return
     let cancelled = false
     readLegacyIndexedDbBoards(scope).then((boards) => {
       if (cancelled) return
@@ -719,7 +719,7 @@ export function SynapseCanvas({
     if (ops.length === 0) return
     const ok = await patchCanvas(ops.slice(0, 200))
     if (ok && window.voidia?.boardScope) {
-      localStorage.setItem('voidia.synapse.imported.' + window.voidia.boardScope, String(Date.now()))
+      localStorage.setItem('prts.synapse.imported.' + window.voidia.boardScope, String(Date.now()))
       setLegacyCount(0)
       setLegacyBoards([])
       onNotify?.(`已只读导入 ${ops.length} 项（原 IndexedDB 未删除）`)

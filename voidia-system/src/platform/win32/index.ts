@@ -56,8 +56,8 @@ function validate(p: Policy, allowAnyWorkspace = false) {
   if (allowAnyWorkspace) {
     if (ws === parse(ws).root) throw Error('refuse drive root workspace')
   } else if (basename(ws) !== 'workspace' ||
-      !(base === realpathSync.native(tmpdir()) && /^voidia-(native|g09)-[\w-]+$/.test(basename(parent)) ||
-        base === parse(ws).root && /^voidia-g09-\w+$/.test(basename(parent)))) {
+      !(base === realpathSync.native(tmpdir()) && /^(?:voidia|prts)-(native|g09)-[\w-]+$/.test(basename(parent)) ||
+        base === parse(ws).root && /^(?:voidia|prts)-g09-\w+$/.test(basename(parent)))) {
     throw Error('invalid trial workspace')
   }
   const path = join(ws, '.git')
@@ -211,7 +211,7 @@ function openProcessInternal(
         token = localToken(p.workspace, git, writable)
         if (!token) throw Error('missing token')
       } else {
-        const name = 'VOIDIA.Trial.' + randomUUID()
+        const name = 'Voidia.Trial.' + randomUUID()
         const out = [0n]
         const hr = makeProfile(name, name, name, null, 0, out)
         if (hr !== 0) throw Error('CreateAppContainerProfile ' + hr)

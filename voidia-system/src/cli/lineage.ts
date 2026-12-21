@@ -2,8 +2,8 @@
  * M5-3 · 科研血缘的 owner CLI（模型工具面不新增入口，保持 45 工具契约）。
  *
  * 用法：
- *   voidia lineage show --db <core.sqlite> [--task <taskId>] [--workspace <dir>] [--params <json-file>] [--json]
- *   voidia lineage recompute --db <core.sqlite> [--task <taskId>] --workspace <dir> --target <sha|path>
+ *   prts lineage show --db <core.sqlite> [--task <taskId>] [--workspace <dir>] [--params <json-file>] [--json]
+ *   prts lineage recompute --db <core.sqlite> [--task <taskId>] --workspace <dir> --target <sha|path>
  *                          --command "<cmd>" [--timeout-ms 120000] [--discard] [--json]
  *
  * show 只读评估文件/参数变更后的 stale 传播；recompute 在隔离副本分支重算并打印新旧数值 diff。

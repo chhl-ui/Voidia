@@ -1,5 +1,5 @@
 /**
- * 运行时组合入口（第二决定 / M2-4b：纯 VOIDIA Native Engine，零 `@deepseek-ai/*` 依赖）。
+ * 运行时组合入口（第二决定 / M2-4b：纯 Voidia Native Engine，零 `@deepseek-ai/*` 依赖）。
  *
  * 统一装配受保护存储、K2a 守卫、45 工具面、声明式编译管线、原生生产压缩器与 7 阶段 `DisposeRegistry`。
  */
@@ -49,17 +49,17 @@ import type { NativeCompilerPipeline } from './context/native-compiler-pipeline.
 import { loadVoidiaConfig, type ResolvedVoidiaConfig } from './config/voidia-config.ts'
 import { resolveEffectiveScaffolds, type EffectiveScaffoldFlags } from './scaffolds/index.ts'
 import type { Authority } from '../authority/index.ts'
-
+import { readVoidiaEnv } from '../core/env-compat.ts'
 export async function startRuntime(o: StartRuntimeOptions): Promise<StartedRuntime<RuntimeContext>> {
-  if (o.mode === 'read-only') throw Error('voidia: read-only 模式禁止启动运行时和加载插件')
+  if (o.mode === 'read-only') throw Error('prts: read-only 模式禁止启动运行时和加载插件')
   const engine = resolveRuntimeEngine(o.engine)
   const resolvedConfig = loadVoidiaConfig({
     dataRoot: o.dataRoot,
-    ...(o.voidiaConfigPath === undefined ? {} : { configFile: o.voidiaConfigPath }),
+    ...(o.prtsConfigPath === undefined ? {} : { configFile: o.prtsConfigPath }),
   })
   // 配置源里的 modelId 作为运行时默认模型；已显式设置 env 时 env 优先（loadVoidiaConfig 已做覆层）。
   const configuredModel = resolvedConfig.config.model.modelId.trim()
-  if ((process.env.VOIDIA_LLM_MODEL?.trim() ?? '') === '' && configuredModel !== '') process.env.VOIDIA_LLM_MODEL = configuredModel
+  if ((readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL')?.trim() ?? '') === '' && configuredModel !== '') process.env.VOIDIA_LLM_MODEL = configuredModel
   const scaffolds = resolveEffectiveScaffolds(resolvedConfig.config.scaffolds)
   const disposables = new DisposeRegistry()
 
@@ -79,7 +79,7 @@ export async function startRuntime(o: StartRuntimeOptions): Promise<StartedRunti
     workspace: o.workspace,
     credentials: o.credentials,
     sandboxBackend: preflight.backend,
-    voidiaConfig: resolvedConfig.config,
+    prtsConfig: resolvedConfig.config,
   })
   if (preflight.backend === 'appcontainer') {
     nativeHost.setSandbox(new AppContainerSandboxProvider(nativeHost.ctx, {
@@ -269,7 +269,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     getRegisteredToolCount: () => registeredToolCount(),
     getIntentTrigger: () => intentTriggerRef,
     declarativeRegistry,
-    voidiaConfig: resolvedConfig.config,
+    prtsConfig: resolvedConfig.config,
     disposables,
   })
   const { stepCoord, tier1IncludedBySession, injectBudgetTokens, ownerUiReceipts, voiceBridge, closureSentinel } = assemblyCtx
@@ -291,7 +291,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     explorationStore, explorationBlackboard, explorationRunner, teamBoard, episodes, canvasLayout,
     silenceBudget, closureSentinel, stepCoord, tier1IncludedBySession, injectBudgetTokens,
     retrieval, costPrice, ledgerHooks, sessionMeter, harnessTier, scaffolds, personaForSession, personaScopeForSession,
-    voidiaConfig: resolvedConfig.config,
+    prtsConfig: resolvedConfig.config,
     getRouteController: () => routeControllerRef,
     onMetaAssetReady: (metaAssetInjection) => wireExplorationToolSet({
       plugins, host, profiledTools: baseTools.profiledTools, dataRoot: o.dataRoot, workspace: o.workspace,
@@ -308,7 +308,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
   intentTriggerRef = injectors.intentTrigger
   params.onCompactionReady?.({
     onBeforeCompact: injectors.prepareSessionCompaction,
-    resolvePersona: (sid) => personaForSession(sid) ?? persona?.activePreset() ?? 'voidia',
+    resolvePersona: (sid) => personaForSession(sid) ?? persona?.activePreset() ?? 'prts',
     onCompactionUsage: (info) => ledgerHooks.recordCompactionUsage(info),
   })
 

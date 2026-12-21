@@ -15,10 +15,10 @@
 | 文件 | 本轮变更 |
 | --- | --- |
 | `renderer/pixel/motion.js` | 新增（约 830 行）：点阵字形、纯算法、DOM 增强器与六项帧动效；UMD 导出供 `node:test` 直测 |
-| `renderer/pixel/app.js` | 接入 `VOIDIAMotion`；重写 `renderOverview`；`refreshPanel` 改为数据到达后 `enhance` + 溶解替换；逐字光标与富文本裁剪；动作栏/弹窗/页签图标换像素方块；数值占位 `dotNum`；debug 接口加入动效快照 |
+| `renderer/pixel/app.js` | 接入 `VoidiaMotion`；重写 `renderOverview`；`refreshPanel` 改为数据到达后 `enhance` + 溶解替换；逐字光标与富文本裁剪；动作栏/弹窗/页签图标换像素方块；数值占位 `dotNum`；debug 接口加入动效快照 |
 | `renderer/pixel/pixel.css` | 全新冷灰白令牌与组件样式；点阵数字、四档网点、溶解层、加载条、点阵柱图；全局 `animation:none / transition:none`；容器查询和窄屏规则 |
 | `renderer/pixel/index.html` | 舞台头/右侧工具区重排；新增 `#frameLoader`、图标槽位；引 `motion.js`；`meta theme-color` 新底 |
-| `main.cjs` | `pixel` 默认窗口：背景 `#eef0f0`，标题栏 overlay 高 64，`voidia:chrome` 同步 64；新增 stdout/stderr EPIPE 保护；重启 serve 时只传存在的可选 JSON 配置路径（不再回落到退役 `config\voidia.yml`） |
+| `main.cjs` | `pixel` 默认窗口：背景 `#eef0f0`，标题栏 overlay 高 64，`voidia:chrome` 同步 64；新增 stdout/stderr EPIPE 保护；重启 serve 时只传存在的可选 JSON 配置路径（不再回落到退役 `config\prts.yml`） |
 | `dev/mock-main.cjs` | mock 会话改为内存 `partition: 'voidia-mock'`（不被上一轮拖拽宽度污染）；新增 `pixel-motion` 场景（17 张、可重复的时序脚本）；支持第 4 列 `before` 偏移精确触发脚本；sanitize 旧 mock 里的绿色 emoji |
 | `theme-chrome.cjs` | `pixel` 标题栏色改为 `#eef0f0 / #141817` |
 | `test/motion.test.cjs` | 新增 10 条纯算法契约（滚动顺序/方向、柱图顺序、洗牌、裁切路径、加载格、四档、逐字、点阵 SVG、无平滑） |
@@ -42,7 +42,7 @@
 运行环境提示：本机环境变量里 `ELECTRON_RUN_AS_NODE=1` 会让 `electron.cmd` 走 Node 路径；本轮在 PowerShell 子进程里先清空该环境变量，再直接调用 `node_modules\electron\dist\electron.exe dev\mock-main.cjs ...`。这是宿主环境问题，不是产品改动。
 
 ```powershell
-cd C:\voidia-desktop
+cd C:\prts-desktop
 npm test
 node --check renderer/pixel/app.js
 node --check renderer/pixel/motion.js
@@ -77,7 +77,7 @@ $env:ELECTRON_RUN_AS_NODE = $null
 
 ## 5. 真实系统接线（2026-12-16）
 
-按博士「做这版和系统的接线」要求，本轮在真实 `C:\voidia-data` + `C:\voidia-workspace` 上启动了 `src/cli/chat-supervisor.ts`（`VOIDIA_OWNER_V2=1`、`VOIDIA_ENGINE=native`、`model-profile.json` 为 `deepseek`，凭据由本机 `secrets/deepseek.key` 加载；不读取/记录密钥内容），并用真实 Electron 主进程 `main.cjs` 连接 Owner v2 端点（`owner-v2.endpoint`，协议 2.1）。**未改 `voidia-system` 任何源码**：真实 `domain.query` 返回的 `tasks` / `continuity` / `cost.activity.days` / `health` / `model` / `sessions` / `memory` / `kb` / `provenance` / `context.xray` 等字段与渲染层期望一致。
+按博士「做这版和系统的接线」要求，本轮在真实 `C:\prts-data` + `C:\prts-workspace` 上启动了 `src/cli/chat-supervisor.ts`（`VOIDIA_OWNER_V2=1`、`VOIDIA_ENGINE=native`、`model-profile.json` 为 `deepseek`，凭据由本机 `secrets/deepseek.key` 加载；不读取/记录密钥内容），并用真实 Electron 主进程 `main.cjs` 连接 Owner v2 端点（`owner-v2.endpoint`，协议 2.1）。**未改 `voidia-system` 任何源码**：真实 `domain.query` 返回的 `tasks` / `continuity` / `cost.activity.days` / `health` / `model` / `sessions` / `memory` / `kb` / `provenance` / `context.xray` 等字段与渲染层期望一致。
 
 ### 5.1 真实 Electron 巡检（CDP，1440×900 模拟视口）
 
@@ -96,11 +96,11 @@ $env:ELECTRON_RUN_AS_NODE = $null
 
 ### 5.3 后续：桌面入口启动失败的配置路径根因
 
-- 博士回报「点击桌面入口进不去」。实测 `VOIDIA.lnk → C:\voidia-desktop\voidia-desktop.cmd`：16:19:57–16:20:00 连续 4 次 `chat:serve` 都在发布 v1 端点后立刻重启，`owner-v2.endpoint` 从未出现，随后 supervisor 报 `守护状态进入 failed，清理并退出`。
-- 根因：`voidia-desktop.cmd` 把 `VOIDIA_CONFIG` 默认设成已不存在的 `C:\voidia-system\config\voidia.yml`；`chat-supervisor.ts` 把 `VOIDIA_CONFIG` 解析为 `configPath` 并以 `VOIDIA_CONFIG_PATH` 传给子进程；强类型 JSON 配置加载器对**显式**路径缺失会抛 `configured file does not exist`，于是 `chat:serve` 在 `startRuntime` 阶段死亡、supervisor 重试耗尽。
-- 修复：`voidia-desktop.cmd` 不再写死 YAML；若显式 `VOIDIA_CONFIG_PATH` / `VOIDIA_CONFIG` 指向不存在的文件则清空，仅当 `<dataRoot>\voidia.config.json` 存在时才选用，并把两者对齐为同一有效路径（无配置则空）。`main.cjs` 的 serve 重启通道同样只从存在的 `VOIDIA_CONFIG` / `VOIDIA_CONFIG_PATH` / `<dataRoot>\voidia.config.json` 中选路径，并把 `VOIDIA_CONFIG_PATH` 与选定路径对齐。
-- 复验：真实执行 `voidia-desktop.cmd --shot=C:\voidia-desktop\.shots\launcher-check.png`（清掉旧端点后从冷态开始），约 2s 内同时出现 `owner-v2.endpoint`（2.1）、`supervisor.endpoint`、`terminal.endpoint`，supervisor pid 14384 / serve pid 21928 存活；截图 `link/phase` 为已接入/待命，模型 `deepseek-flash`、任务/用量/图表均有真实数据。回归断言加入 PIXEL-13（ASCII + CRLF + 配置路径）。
-- 最终实测：用 `Start-Process C:\Users\Administrator\Desktop\VOIDIA.lnk` 直接模拟双击入口，Electron 主进程 pid 24336 打开 `VOIDIA · 点阵工作台`（进程 Responding=true）；CUA 截屏回读顶栏 `已接入 / 待命`、`100%` 对勾、点阵图表有真实用量。**该窗口与真实 supervisor/serve 目前保持运行**（最新 pid 以 `supervisor.endpoint` / `owner-v2.endpoint` 为准），供博士直接使用；确认不再需要时可用托盘退出 UI，并经 supervisor 所有者管道发 S2 停机。
+- 博士回报「点击桌面入口进不去」。实测 `Voidia.lnk → C:\prts-desktop\voidia-desktop.cmd`：16:19:57–16:20:00 连续 4 次 `chat:serve` 都在发布 v1 端点后立刻重启，`owner-v2.endpoint` 从未出现，随后 supervisor 报 `守护状态进入 failed，清理并退出`。
+- 根因：`voidia-desktop.cmd` 把 `VOIDIA_CONFIG` 默认设成已不存在的 `C:\prts-system\config\prts.yml`；`chat-supervisor.ts` 把 `VOIDIA_CONFIG` 解析为 `configPath` 并以 `VOIDIA_CONFIG_PATH` 传给子进程；强类型 JSON 配置加载器对**显式**路径缺失会抛 `configured file does not exist`，于是 `chat:serve` 在 `startRuntime` 阶段死亡、supervisor 重试耗尽。
+- 修复：`voidia-desktop.cmd` 不再写死 YAML；若显式 `VOIDIA_CONFIG_PATH` / `VOIDIA_CONFIG` 指向不存在的文件则清空，仅当 `<dataRoot>\prts.config.json` 存在时才选用，并把两者对齐为同一有效路径（无配置则空）。`main.cjs` 的 serve 重启通道同样只从存在的 `VOIDIA_CONFIG` / `VOIDIA_CONFIG_PATH` / `<dataRoot>\prts.config.json` 中选路径，并把 `VOIDIA_CONFIG_PATH` 与选定路径对齐。
+- 复验：真实执行 `voidia-desktop.cmd --shot=C:\prts-desktop\.shots\launcher-check.png`（清掉旧端点后从冷态开始），约 2s 内同时出现 `owner-v2.endpoint`（2.1）、`supervisor.endpoint`、`terminal.endpoint`，supervisor pid 14384 / serve pid 21928 存活；截图 `link/phase` 为已接入/待命，模型 `deepseek-flash`、任务/用量/图表均有真实数据。回归断言加入 PIXEL-13（ASCII + CRLF + 配置路径）。
+- 最终实测：用 `Start-Process C:\Users\Administrator\Desktop\Voidia.lnk` 直接模拟双击入口，Electron 主进程 pid 24336 打开 `Voidia · 点阵工作台`（进程 Responding=true）；CUA 截屏回读顶栏 `已接入 / 待命`、`100%` 对勾、点阵图表有真实用量。**该窗口与真实 supervisor/serve 目前保持运行**（最新 pid 以 `supervisor.endpoint` / `owner-v2.endpoint` 为准），供博士直接使用；确认不再需要时可用托盘退出 UI，并经 supervisor 所有者管道发 S2 停机。
 
 ### 5.4 后续：顶栏窗口拖动失效
 

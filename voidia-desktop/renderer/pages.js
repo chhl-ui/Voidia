@@ -1,7 +1,7 @@
 /**
  * 二级页面：任务 / 会话 / 记忆 / 意图。
  *
- * 读：经只读查询协议（query，草案见 设计和计划\VOIDIA-DESKTOP-QUERY-PROTOCOL-DRAFT-2026-11-06.md）
+ * 读：经只读查询协议（query，草案见 设计和计划\PRTS-DESKTOP-QUERY-PROTOCOL-DRAFT-2026-11-06.md）
  *     拿结构化数据。服务端未实装时降级成说明 + 「在终端执行」入口，不解析宿主文本。
  * 写：一律发现有 / 命令（验收、取消、切换、遗忘……），保留 owner 通道与审计链原样；
  *     命令的宿主回显照常进终端消息流，同时截一份显示在页面底部提示里。
@@ -39,7 +39,7 @@
     })
   }
 
-  window.VOIDIAQuery = {
+  window.PRTSQuery = {
     ask,
     settle(push) {
       const p = Q.pending.get(push.id)
@@ -90,7 +90,7 @@
   // ---------------------------------------------------------------- 宿主回显截取（只用于页面提示）
 
   let replyWaiter = null
-  window.VOIDIAPages = {
+  window.PRTSPages = {
     onHost(text) {
       if (replyWaiter === null) return
       replyWaiter.texts.push(text.replace(/\n$/, ''))
@@ -118,7 +118,7 @@
   let toastTimer = 0
   function toast(text) {
     if (!text) return
-    toastEl.querySelector('p').textContent = text.replace(/^\[voidia\]\s*/gm, '')
+    toastEl.querySelector('p').textContent = text.replace(/^\[prts\]\s*/gm, '')
     toastEl.classList.remove('hidden')
     if (!REDUCED) { toastEl.classList.remove('swap'); void toastEl.offsetWidth; toastEl.classList.add('swap') }
     clearTimeout(toastTimer)
@@ -203,7 +203,7 @@
     if (r.code === 'unsupported') {
       box.append(
         el('div', 'pstate-title', '本页需要结构化查询'),
-        el('p', '', '当前 voidia-system 还没有实装只读查询协议（query），这里无法列出数据。协议草案在「设计和计划」目录 VOIDIA-DESKTOP-QUERY-PROTOCOL-DRAFT-2026-11-06.md，服务端实装后本页自动可用。'),
+        el('p', '', '当前 voidia-system 还没有实装只读查询协议（query），这里无法列出数据。协议草案在「设计和计划」目录 Voidia-DESKTOP-QUERY-PROTOCOL-DRAFT-2026-11-06.md，服务端实装后本页自动可用。'),
       )
       const fb = page.fallback
       box.append(btn(fb.endsWith(' ') ? `在终端里 ${fb.trim()}` : `在终端执行 ${fb}`, 'primary', () => {
@@ -343,7 +343,7 @@
     if (acts.querySelector('.pform')) return
     const f = el('form', 'pform')
     const i = el('input')
-    i.placeholder = '驳回理由（会写进账本，VOIDIA 据此返工）'
+    i.placeholder = '驳回理由（会写进账本，Voidia 据此返工）'
     const b = btn('提交驳回', 'danger', () => {}, 'SUBMIT')
     b.type = 'submit'
     f.append(i, b)

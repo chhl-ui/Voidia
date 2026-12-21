@@ -180,7 +180,7 @@ test('PIN5 correctFact 继承 pinned 到新事实并清零旧行；L4 forget 可
       provenance: 'stated', confirmationBasis: 'owner-stated', slot: 'workspace', pinned: true,
     })
 
-    const newId = m.correctFact({ factId: oldId, object: 'C:\\voidia-workspace', actor: 'owner' })
+    const newId = m.correctFact({ factId: oldId, object: 'C:\\prts-workspace', actor: 'owner' })
     assert.equal(readCols(dbPath, oldId)?.pinned, 0, '旧行退役后不再保留 pinned')
     assert.ok(readCols(dbPath, oldId)?.retired_at_ms !== null)
     assert.equal(readCols(dbPath, newId)?.pinned, 1, '纠正后的新事实继承 pinned=1')
@@ -233,7 +233,7 @@ test('PIN6 verifyChain 与 rebuildProjections 一致性，及老库缺列迁移�
     try {
       raw.exec(`
         CREATE TABLE mem_facts (
-          fact_id TEXT PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'voidia',
+          fact_id TEXT PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'prts',
           subject TEXT NOT NULL, predicate TEXT NOT NULL, identity_key TEXT,
           body_ref TEXT, valid_from_ms INTEGER, valid_to_ms INTEGER,
           recorded_at_ms INTEGER NOT NULL, provenance TEXT NOT NULL,

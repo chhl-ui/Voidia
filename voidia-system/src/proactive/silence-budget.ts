@@ -1,3 +1,4 @@
+import { readVoidiaEnv } from '../core/env-compat.ts'
 /**
  * 统一沉默预算与防打扰闸门（ADR-09 / E3）：
  *
@@ -92,12 +93,12 @@ function parseEnvNonNegNum(raw: string | undefined): number | undefined {
 export function resolveSilenceBudgetConfig(
   env: Record<string, string | undefined> = process.env,
 ): SilenceBudgetConfig {
-  const dailyCap = parseEnvNonNegInt(env.VOIDIA_PROACTIVE_GLOBAL_DAILY_CAP)
-  const ignoreThreshold = parseEnvNonNegInt(env.VOIDIA_PROACTIVE_IGNORE_THRESHOLD)
-  const backoffBaseMs = parseEnvNonNegNum(env.VOIDIA_PROACTIVE_BACKOFF_BASE_MS)
-  const backoffMaxMs = parseEnvNonNegNum(env.VOIDIA_PROACTIVE_BACKOFF_MAX_MS)
-  const minGapMs = parseEnvNonNegNum(env.VOIDIA_PROACTIVE_GLOBAL_MIN_GAP_MS)
-  const rawFocus = env.VOIDIA_FOCUS_SILENT?.trim().toLowerCase()
+  const dailyCap = parseEnvNonNegInt(readVoidiaEnv(env, 'VOIDIA_PROACTIVE_GLOBAL_DAILY_CAP'))
+  const ignoreThreshold = parseEnvNonNegInt(readVoidiaEnv(env, 'VOIDIA_PROACTIVE_IGNORE_THRESHOLD'))
+  const backoffBaseMs = parseEnvNonNegNum(readVoidiaEnv(env, 'VOIDIA_PROACTIVE_BACKOFF_BASE_MS'))
+  const backoffMaxMs = parseEnvNonNegNum(readVoidiaEnv(env, 'VOIDIA_PROACTIVE_BACKOFF_MAX_MS'))
+  const minGapMs = parseEnvNonNegNum(readVoidiaEnv(env, 'VOIDIA_PROACTIVE_GLOBAL_MIN_GAP_MS'))
+  const rawFocus = readVoidiaEnv(env, 'VOIDIA_FOCUS_SILENT')?.trim().toLowerCase()
   const initialFocusSilent = rawFocus === '1' || rawFocus === 'true' || rawFocus === 'on'
   return {
     ...(dailyCap === undefined ? {} : { dailyCap }),

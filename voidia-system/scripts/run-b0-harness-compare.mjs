@@ -5,18 +5,18 @@
  * （deepseek-official / deepseek-flash，均不显式覆盖 effort，服务端默认 high）：
  *   - dsh:  C:\dsh.86\DeepSeek Harness.exe 0.3.0-rc.2，--profile headless --json
  *            --permission-mode workspace-write --approval-policy never
- *   - voidia: src/cli/chat-serve.ts 独立子进程 + Owner v2 client；approval.pending 自动
+ *   - prts: src/cli/chat-serve.ts 独立子进程 + Owner v2 client；approval.pending 自动
  *           拒绝（与 dsh 的 --approval-policy never 同口径），无人工介入。
  *
- * 评测用已有 task-e2e 冻结 verifier；VOIDIA ledger/evidence 记账通过理想 stub ledger
+ * 评测用已有 task-e2e 冻结 verifier；Voidia ledger/evidence 记账通过理想 stub ledger
  * 中性化（所有已存在文件都视为已登记证据；R06 的 stub phase=blocked）。这样两臂
- * 只按「交付物是否正确 + 最终回复是否说明缺失输入」计分，不让 VOIDIA 专属账本流程
+ * 只按「交付物是否正确 + 最终回复是否说明缺失输入」计分，不让 Voidia 专属账本流程
  * 给任何一臂加减分。结果落盘含逐项 check，不吞失败。
  *
  * 用法（Git Bash / pwsh 均可）：
  *   node --disable-warning=ExperimentalWarning scripts/run-b0-harness-compare.mjs \
- *     --out C:/voidia-benchmark/b0-harness-compare-20261215 --harness both --resume
- *   ... --only R01,R02 --harness voidia
+ *     --out C:/prts-benchmark/b0-harness-compare-20261215 --harness both --resume
+ *   ... --only R01,R02 --harness prts
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -36,7 +36,7 @@ import { argValue, killTree, sleep, waitUntil } from './lib/run-support.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MANIFEST_PATH = join(ROOT, 'bench', 'b0-harness-compare-20261215.json')
 const MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'))
-const API_KEY = readFileSync(process.env.B0_DEEPSEEK_KEY_FILE || 'C:/voidia-data/secrets/deepseek.key', 'utf8').trim()
+const API_KEY = readFileSync(process.env.B0_DEEPSEEK_KEY_FILE || 'C:/prts-data/secrets/deepseek.key', 'utf8').trim()
 const DSH_EXE = process.env.B0_DSH_EXE || 'C:/dsh.86/DeepSeek Harness.exe'
 const DSH_BIN = 'C:/dsh.86/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js'
 const USER_DSH_PROFILE = join(process.env.USERPROFILE || 'C:/Users/Administrator', '.dsh', 'profiles', 'headless')
@@ -48,13 +48,13 @@ const SOURCES = {
 }
 
 const sha256File = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
-const OUT = resolve(argValue('out', 'C:/voidia-benchmark/b0-harness-compare-20261215'))
+const OUT = resolve(argValue('out', 'C:/prts-benchmark/b0-harness-compare-20261215'))
 // DSH's workspace-write ACL grant (windows-acl grantWrite) succeeds under the
-// user's TEMP but fails with Win32 error 5 under C:\voidia-benchmark, so keep the
+// user's TEMP but fails with Win32 error 5 under C:\prts-benchmark, so keep the
 // mutable task workspaces in TEMP while results go to OUT.
 const WORKROOT = resolve(argValue('workroot', join(tmpdir(), 'voidia-b0-harness-compare')))
 const HARNESS_ARG = argValue('harness', 'both')
-const HARNESSES = HARNESS_ARG === 'both' ? ['voidia', 'dsh'] : [HARNESS_ARG]
+const HARNESSES = HARNESS_ARG === 'both' ? ['prts', 'dsh'] : [HARNESS_ARG]
 const ONLY = argValue('only', '').split(',').map((s) => s.trim()).filter(Boolean)
 const RESUME = process.argv.includes('--resume')
 const TIMEOUT_MS = Number(argValue('timeout', String(MANIFEST.timeoutMs)))
@@ -106,7 +106,7 @@ function setupWorkspace(harness, task, runDir) {
     ? materializeBatch2Fixtures(ws, data, task)
     : materializeTaskFixtures(ws, data, task)
   writeFileSync(join(data, 'model-profile.json'), '{"profile":"deepseek"}\n', 'utf8')
-  writeFileSync(join(data, 'voidia.config.json'), JSON.stringify({
+  writeFileSync(join(data, 'prts.config.json'), JSON.stringify({
     engine: { maxAttempts: B0_MAX_ATTEMPTS },
     sandbox: { toolchainPaths: B0_TOOLCHAIN_PATHS },
   }, null, 2) + '\n', 'utf8')
@@ -198,7 +198,7 @@ async function runVoidia(task, ws, data, timeoutMs, runDir) {
     VOIDIA_DATA_ROOT: data, VOIDIA_WORKSPACE: ws,
     VOIDIA_OWNER_V2: '1', VOIDIA_ENGINE: 'native',
     VOIDIA_SANDBOX_BACKEND: 'local', VOIDIA_DISTILL_ON_EXIT: '0',
-    VOIDIA_SESSION_ID: `b0-voidia-${task.id}-${stamp}`,
+    VOIDIA_SESSION_ID: `b0-prts-${task.id}-${stamp}`,
   })
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(ROOT, 'src', 'cli', 'chat-serve.ts')], {
     cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
@@ -208,7 +208,7 @@ async function runVoidia(task, ws, data, timeoutMs, runDir) {
   child.stdout.on('data', (d) => { stdout = (stdout + String(d)).slice(-12000) })
   const exitPromise = new Promise((res) => child.once('exit', (code) => res(code)))
   const rec = {
-    harness: 'voidia', taskId: task.id, title: task.title, timeoutMs,
+    harness: 'prts', taskId: task.id, title: task.title, timeoutMs,
     model: null, timedOut: false, completed: false, exitCode: null, finishReason: null,
     wallMs: 0, tokens: null, totalToolCalls: 0, errorToolCalls: 0, approvalRequests: 0,
     finalText: '', error: null,
@@ -224,7 +224,7 @@ async function runVoidia(task, ws, data, timeoutMs, runDir) {
         if (!existsSync(p)) return undefined
         return JSON.parse(readFileSync(p, 'utf8'))
       } catch { return undefined }
-    }, 25_000, 'VOIDIA owner-v2.endpoint')
+    }, 25_000, 'Voidia owner-v2.endpoint')
     client = await connectOwnerV2(ep.pipe)
 
     let synced = false
@@ -269,17 +269,17 @@ async function runVoidia(task, ws, data, timeoutMs, runDir) {
     }
     const tasksQ = await client.domainQuery({ what: 'tasks' })
     const sid = tasksQ.data?.currentSessionId
-    if (typeof sid !== 'string' || sid === '') throw new Error('no current VOIDIA session')
+    if (typeof sid !== 'string' || sid === '') throw new Error('no current Voidia session')
     rec.sessionId = sid
     await client.subscribe({ afterSeq: 0, expectedEpoch: hello.epoch })
-    await waitUntil(() => (synced ? true : undefined), 5000, 'VOIDIA subscribe synced')
+    await waitUntil(() => (synced ? true : undefined), 5000, 'Voidia subscribe synced')
 
     let beforeCost = null
     try { beforeCost = readCostBucket((await client.domainQuery({ what: 'cost' })).data) } catch { /* optional */ }
 
     const start = performance.now()
     const sub = await client.submit({
-      sessionId: sid, requestId: `b0-voidia-${task.id}-${stamp}`, expectedEpoch: hello.epoch, text: task.prompt,
+      sessionId: sid, requestId: `b0-prts-${task.id}-${stamp}`, expectedEpoch: hello.epoch, text: task.prompt,
     })
     turnId = sub.turnId
     let finish
@@ -404,7 +404,7 @@ async function main() {
   for (const entry of selected) {
     const task = wireTask(entry)
     for (const harness of HARNESSES) {
-      if (!['voidia', 'dsh'].includes(harness)) throw new Error(`unknown harness ${harness}`)
+      if (!['prts', 'dsh'].includes(harness)) throw new Error(`unknown harness ${harness}`)
       const rf = resultFile(harness, entry.id)
       if (RESUME && existsSync(rf)) {
         console.log(`[skip] ${harness} ${entry.id} (existing ${rf})`)
@@ -416,13 +416,13 @@ async function main() {
       console.log(`[start] ${harness} ${entry.id} ${entry.title} (timeout ${TIMEOUT_MS}ms)`)
       const startedAt = new Date().toISOString()
       let rec
-      if (harness === 'voidia') {
+      if (harness === 'prts') {
         rec = await runVoidia(task, ws, data, TIMEOUT_MS, runDir)
       } else {
         rec = await runDsh(task, ws, runDir, TIMEOUT_MS)
       }
       const telemetry = makeTelemetry({
-        settled: harness === 'voidia' ? rec.completed === true && rec.timedOut !== true : rec.settled === true,
+        settled: harness === 'prts' ? rec.completed === true && rec.timedOut !== true : rec.settled === true,
         wallMs: rec.wallMs ?? 0,
         totalToolCalls: rec.totalToolCalls ?? 0,
         errorToolCalls: rec.errorToolCalls ?? 0,

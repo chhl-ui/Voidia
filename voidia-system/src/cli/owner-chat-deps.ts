@@ -47,6 +47,7 @@ import type { RouteController } from '../runtime/providers/route-controller.ts'
 import type { DispatchConfig } from '../runtime/execution/dispatch-deps.ts'
 import type { LocalGpuMutex } from '../runtime/execution/gpu-mutex.ts'
 import type { WorkerRouteResolver } from '../runtime/workers/worker-routing.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 /** builder 需要的运行时句柄子集；`startRuntime()` 的返回值结构上满足它。 */
 export interface OwnerChatApp {
@@ -161,7 +162,7 @@ export function buildOwnerChatDeps(input: OwnerChatDepsInput): ChatDeps {
     app.distillSessionCards === undefined
       ? undefined
       : async (endedId: string) => {
-        if (process.env.VOIDIA_DISTILL_ON_EXIT === '0') return
+        if (readVoidiaEnv(process.env, 'VOIDIA_DISTILL_ON_EXIT') === '0') return
         const row = await app.distillSessionCards!(endedId)
         if (row === undefined || row.error !== undefined) return
         if (row.preferencesAdded + row.statesAdded > 0) {

@@ -201,7 +201,7 @@ doc.save(os.environ["OUT_DOCX"])
   }
 })
 
-test('AV5 CLI voidia artifact check 退出码契约（合格 0 / 残次 1 / 缺参 2）', () => {
+test('AV5 CLI prts artifact check 退出码契约（合格 0 / 残次 1 / 缺参 2）', () => {
   const t = makeTmp('voidia-av5-')
   try {
     assert.equal(artifactCommand([]), 2)

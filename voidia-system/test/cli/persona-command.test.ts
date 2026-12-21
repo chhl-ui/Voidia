@@ -3,7 +3,7 @@
  *
  * 为什么要有这条命令：人格预设存在 `persona.sqlite` 里（`start.ts:283` 打开），
  * 切换能力在库层已有（`PersonaStore.switchTo`，`store.ts:185`），但 chat 侧零入口——
- * `grep -c persona src/cli/chat.ts` 此前是 0。V1-03 盲评的前置就是「切回 voidia 预设」，
+ * `grep -c persona src/cli/chat.ts` 此前是 0。V1-03 盲评的前置就是「切回 prts 预设」，
  * 没有入口这一项就永远开不了工。
  *
  * 生效边界：`renderPrefix()` 只在 `start.ts:292` 启动时调一次，所以切换后必须重启
@@ -62,7 +62,7 @@ function seed(dataRoot: string): string {
   mkdirSync(dirname(dbPath), { recursive: true })
   const s = PersonaStore.open(dbPath)
   try {
-    s.define(OWNER, { preset: 'voidia', core: '你是 VOIDIA。' })
+    s.define(OWNER, { preset: 'prts', core: '你是 Voidia。' })
     s.define(OWNER, { preset: 'priestess', core: '你是普瑞赛斯。' })
     s.switchTo(OWNER, 'priestess')
   } finally { s.close() }
@@ -98,7 +98,7 @@ test('P1 无参 /persona：显示当前预设与用法', async () => {
   } finally { t.cleanup() }
 })
 
-test('P2 /persona voidia：切到已有预设，并明确提示重启才生效', async () => {
+test('P2 /persona prts：切到已有预设，并明确提示重启才生效', async () => {
   const t = makeTmp('voidia-persona-2-')
   try {
     const dataRoot = join(t.dir, 'data')
@@ -108,7 +108,7 @@ test('P2 /persona voidia：切到已有预设，并明确提示重启才生效',
     try {
       await runChat({
         ctx: fakeCtx(makeAgent('sess-a')),
-        lines: lines('/persona voidia', '/exit'),
+        lines: lines('/persona prts', '/exit'),
         out: (s) => printed.push(s),
         cwd: t.dir,
         dataRoot,
@@ -116,9 +116,9 @@ test('P2 /persona voidia：切到已有预设，并明确提示重启才生效',
         persona,
       })
     } finally { persona.close() }
-    assert.equal(active(dbPath), 'voidia', '库里的 active 应已切换')
+    assert.equal(active(dbPath), 'prts', '库里的 active 应已切换')
     const text = printed.join('')
-    assert.match(text, /已切到|voidia/, `应有切换确认，实际：${text}`)
+    assert.match(text, /已切到|prts/, `应有切换确认，实际：${text}`)
     assert.match(text, /重启/, `必须提示重启才生效（renderPrefix 只在启动时读），实际：${text}`)
   } finally { t.cleanup() }
 })

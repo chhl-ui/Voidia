@@ -144,7 +144,7 @@ async function main() {
   }
 
   console.log(
-    `VOIDIA Test Runner: total=${allFiles.length} (Tier 1 unit=${unitFiles.length}, Tier 2 os-serial=${osFiles.length})`,
+    `Voidia Test Runner: total=${allFiles.length} (Tier 1 unit=${unitFiles.length}, Tier 2 os-serial=${osFiles.length})`,
   )
 
   const results = []
@@ -183,7 +183,7 @@ async function main() {
   )
 
   console.log(
-    `\n=== VOIDIA TEST SUMMARY ===\nFiles: ${summary.files} | Tests: ${summary.tests} | Pass: ${summary.pass} | Fail: ${summary.fail} | Cancelled: ${summary.cancelled} | Skipped: ${summary.skipped} | Wall: ${totalWall.toFixed(1)}s`,
+    `\n=== Voidia TEST SUMMARY ===\nFiles: ${summary.files} | Tests: ${summary.tests} | Pass: ${summary.pass} | Fail: ${summary.fail} | Cancelled: ${summary.cancelled} | Skipped: ${summary.skipped} | Wall: ${totalWall.toFixed(1)}s`,
   )
   process.exit(summary.failedRuns === 0 && summary.fail === 0 ? 0 : 1)
 }

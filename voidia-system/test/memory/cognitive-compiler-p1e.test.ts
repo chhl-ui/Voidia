@@ -400,7 +400,7 @@ test('CC4 Orchestrator + Archive + Rebuild + Tier1 向后兼容版本哈希稳�
   const audit = AuditLog.open(join(srcRoot, 'core.sqlite'))
   try { audit.append(OWNER, { kind: 'clock.stopped', consecutive: 1, why: 'cc4' }) } finally { audit.close() }
   const persona = PersonaStore.open(join(srcRoot, 'persona.sqlite'))
-  try { persona.define(OWNER, { preset: 'voidia', core: 'VOIDIA', style: '精确' }); persona.switchTo(OWNER, 'voidia') } finally { persona.close() }
+  try { persona.define(OWNER, { preset: 'prts', core: 'Voidia', style: '精确' }); persona.switchTo(OWNER, 'prts') } finally { persona.close() }
   const skills = SkillStore.open(join(srcRoot, 'skills.sqlite'))
   try { skills.propose(OWNER, { title: 's', trigger: 't', steps: ['a'], pitfalls: ['b'] }) } finally { skills.close() }
   const emotion = EmotionStore.open(join(srcRoot, 'emotion.sqlite'))

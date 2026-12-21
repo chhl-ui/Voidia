@@ -873,7 +873,7 @@ export class Ledger {
   }
 
   static importDoc(dbPath: string, doc: LedgerExportDoc): Ledger {
-    if (doc === null || typeof doc !== 'object' || doc.format !== 'voidia-ledger/1' || !Array.isArray(doc.events)) {
+    if (doc === null || typeof doc !== 'object' || (doc.format !== 'voidia-ledger/1' && doc.format !== 'prts-ledger/1') || !Array.isArray(doc.events)) {
       raise('INVALID_INPUT', "doc must be { format: 'voidia-ledger/1', events: [] }")
     }
     validateImportEvents(doc.events)

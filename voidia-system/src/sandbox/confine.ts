@@ -79,7 +79,7 @@ export function workspaceTraversalRisk(workspaceRoot: string): string | undefine
     if (lowered.includes(seg)) {
       return `workspace 位于 ${seg.trim()} 之下，AppContainer 无法 traverse 其祖先链，`
         + 'PowerShell 会报「当前目录无效」或「访问被拒绝」而根本不执行命令。'
-        + '请把 workspace 放在浅层目录（如 C:\\voidia-workspace）。'
+        + '请把 workspace 放在浅层目录（如 C:\\prts-workspace）。'
     }
   }
   return undefined
@@ -93,24 +93,24 @@ export function workspaceTraversalRisk(workspaceRoot: string): string | undefine
  */
 export function confineArgv(argv: readonly string[], opts: ConfineOptions): ConfinedArgv {
   if (!Array.isArray(argv) || argv.length === 0) {
-    throw new Error('voidia: confine 需要非空的 argv')
+    throw new Error('prts: confine 需要非空的 argv')
   }
   if (opts.mode !== 'read-only' && opts.mode !== 'workspace-write') {
     // danger-full-access 不该走到这里；真走到了说明上游策略解析错了。
-    throw new Error(`voidia: confine 不接受模式 ${String(opts.mode)}`)
+    throw new Error(`prts: confine 不接受模式 ${String(opts.mode)}`)
   }
   if (typeof opts.workspaceRoot !== 'string' || !isAbsolute(opts.workspaceRoot)) {
-    throw new Error('voidia: confine 需要绝对的 workspaceRoot')
+    throw new Error('prts: confine 需要绝对的 workspaceRoot')
   }
   if (typeof opts.profile !== 'string' || opts.profile === '') {
-    throw new Error('voidia: confine 需要非空的 profile 名')
+    throw new Error('prts: confine 需要非空的 profile 名')
   }
   if (typeof opts.runnerPath !== 'string' || !isAbsolute(opts.runnerPath)) {
-    throw new Error('voidia: confine 需要绝对的 runnerPath')
+    throw new Error('prts: confine 需要绝对的 runnerPath')
   }
 
   const risk = workspaceTraversalRisk(opts.workspaceRoot)
-  if (risk !== undefined) throw new Error(`voidia: ${risk}`)
+  if (risk !== undefined) throw new Error(`prts: ${risk}`)
 
   const execPath = opts.execPath ?? process.execPath
 

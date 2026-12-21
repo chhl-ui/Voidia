@@ -1,6 +1,6 @@
 # M4-3 / B1 R0 · 历史证据治理收口（2026-12-16）
 
-**结论：R0 剩余的「历史证据目录 OS 级访问限制」与「对外脱敏副本」已完成。** 原始证据根 `C:\voidia-benchmark\b1-optical-20261215\` 的 ACL 已锁定为仅 SYSTEM / Administrators / 本机 Administrator 可读，180 项逐项结构化读回通过；原始树 147 文件逐字节未变（治理前后同一 SHA256）；对外脱敏副本 `C:\voidia-benchmark\b1-optical-20261215-redacted-20261216\` 共 11 个文件，2 个历史临时 daemon token 值零命中、敏感形态零命中。R0–R4 整改与验收全部收口。
+**结论：R0 剩余的「历史证据目录 OS 级访问限制」与「对外脱敏副本」已完成。** 原始证据根 `C:\prts-benchmark\b1-optical-20261215\` 的 ACL 已锁定为仅 SYSTEM / Administrators / 本机 Administrator 可读，180 项逐项结构化读回通过；原始树 147 文件逐字节未变（治理前后同一 SHA256）；对外脱敏副本 `C:\prts-benchmark\b1-optical-20261215-redacted-20261216\` 共 11 个文件，2 个历史临时 daemon token 值零命中、敏感形态零命中。R0–R4 整改与验收全部收口。
 
 - 代码/测试提交：`c9ac3f4 feat(r0): lock historical evidence and export redacted summary`
 - 相关报告：[整改实施进度](m4-3-b1-remediation-progress-2026-12-15.md)、[规范化后 R4 验收](m4-3-r4-normalized-acceptance-2026-12-15.md)
@@ -8,7 +8,7 @@
 
 ## 1. OS 级访问限制（已实测）
 
-对象：`C:\voidia-benchmark\b1-optical-20261215\`（147 文件、32 子目录、根目录共 180 项；6,807,594 字节）。
+对象：`C:\prts-benchmark\b1-optical-20261215\`（147 文件、32 子目录、根目录共 180 项；6,807,594 字节）。
 
 | 检查 | 锁定前 | 锁定后 |
 | --- | --- | --- |
@@ -20,12 +20,12 @@
 - 手段：`icacls <root> /inheritance:r /grant:r "<3 个 SID>:(OI)(CI)F" /C /Q`；随后 PowerShell `Get-Acl` 的结构化 JSON 读回逐项判定（不信本地化文本）。锁前确认子项没有任何显式或受保护 ACL，因此只改根目录 DACL，子项自动继承新规则。
 - 当前会话是 UAC 过滤令牌（Administrators 组为 deny-only），所以除 SYSTEM / Administrators 外必须显式授予当前 Administrator 用户 SID；这仍把 Users 与 Authenticated Users 从证据树完全移除。
 - 自检：`auditAclLock(root)` → `ok=true`、`itemCount=180`、`rootProtected=true`、`problems=[]`；当前用户可读 `baseline.json`（读回验证）。
-- 报告：`C:\voidia-benchmark\b1-r0-evidence-governance-20261216\acl-lock.json`；锁前快照 `acl-before.json`；锁前源树指纹 `source-tree-before.json`。
+- 报告：`C:\prts-benchmark\b1-r0-evidence-governance-20261216\acl-lock.json`；锁前快照 `acl-before.json`；锁前源树指纹 `source-tree-before.json`。
 - 重复执行 `node scripts/restrict-b1-evidence-acl.mjs` 现在是只读幂等返回（`alreadyLocked: true`）。
 
 ## 2. 对外脱敏副本（已生成）
 
-目录：`C:\voidia-benchmark\b1-optical-20261215-redacted-20261216\`
+目录：`C:\prts-benchmark\b1-optical-20261215-redacted-20261216\`
 
 | 文件 | 内容 |
 | --- | --- |
@@ -36,7 +36,7 @@
 | `manifest.json` | 副本逐文件 sha256 / 字节数 + 原始证据树指纹 + 源树导出后指纹 |
 | `artifacts/`（6 个） | `baseline.json`、`verification.json`、`run1-success/REPORT.md`、`run1-success/verification.json`、`run1-success/workspace/out/result.json`、`run1-success/workspace/out/report.md` 的脱敏副本 |
 
-- 生成方式：`node scripts/export-b1-evidence-redacted.mjs --out=C:/voidia-benchmark/b1-optical-20261215-redacted-20261216 --replay-summary=C:/voidia-benchmark/b1-r0-evidence-governance-20261216/replay-check.json`。
+- 生成方式：`node scripts/export-b1-evidence-redacted.mjs --out=C:/prts-benchmark/b1-optical-20261215-redacted-20261216 --replay-summary=C:/prts-benchmark/b1-r0-evidence-governance-20261216/replay-check.json`。
 - 已核实：原始 `native-sessions/*.sqlite` 的 observation receipt 中共有 **2 个不同的 64 字符临时 token 值**（只计数，不输出值）。它们原本出现在两轮 electron 日志、`electron-output.txt`、`electron.log` 及相关 SQLite 中。导出时只在内存中用这两个值做全文替换与零命中核对；导出文件共 11 个，全文扫描已知 token 命中 **0**、`token=`/`Bearer`/`x-api-key`/`api_key` 形态命中 **0**。`secret-scan.json` 写入时统计 10 个文件，`manifest.json` 写入后对全部 11 个文件复扫仍为 0。
 - **未复制**原始 SQLite、原始日志、原始 `run.json` 到对外副本；它们仍在受限原始目录中只读保留。`artifacts/` 是白名单内的小型结论/交付文件，已走同一脱敏函数。
 - 源树指纹（按路径排序，`sha256("<posix-rel>\0<bytes>\0<sha256>\n")`）：`bd21f4d41a0a7959d6ef4fe279d1ca6cc7ae9655fcd9f9d89ad7131e08a57283`；导出前后一致，147 文件 / 6,807,594 字节。`manifest.json.source.digestAfterExport` 与之相同。
@@ -44,7 +44,7 @@
 
 ## 3. 锁定后只读重放（已复算）
 
-`node scripts/replay-b1-evidence.mjs --out=C:/voidia-benchmark/b1-r0-evidence-governance-20261216/replay-check.json` 在 ACL 锁定后成功读取原始树，复现：
+`node scripts/replay-b1-evidence.mjs --out=C:/prts-benchmark/b1-r0-evidence-governance-20261216/replay-check.json` 在 ACL 锁定后成功读取原始树，复现：
 
 | 指标 | run1-success | run2-attempt-limit |
 | --- | ---: | ---: |
@@ -74,7 +74,7 @@
 
 ## 最终验证
 
-- 代码提交 `c9ac3f4` 后 `npm test`：**412 文件 / 2,167 用例全过（0 失败，0 取消，0 跳过，443.4s）**（Tier 1 398 文件 / 2,088 用例 + Tier 2 14 文件 / 79 用例）；日志 `C:\voidia-benchmark\b1-r0-evidence-governance-20261216\r0-full-test.log`。
+- 代码提交 `c9ac3f4` 后 `npm test`：**412 文件 / 2,167 用例全过（0 失败，0 取消，0 跳过，443.4s）**（Tier 1 398 文件 / 2,088 用例 + Tier 2 14 文件 / 79 用例）；日志 `C:\prts-benchmark\b1-r0-evidence-governance-20261216\r0-full-test.log`。
 - `npm run typecheck`：0 errors。
 - `npm run docs:check`：**files=148 · checked=368 · broken=0**。
 - 定向：`test/scripts/b1-evidence-governance.test.ts` + `test/scripts/b1-optical-evidence.test.ts` **9/9** 通过（含 R0-T8/T9 新增）。

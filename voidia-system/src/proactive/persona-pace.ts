@@ -27,7 +27,7 @@ const DEFAULT_PACE: Omit<PersonaProactiveProfile, 'persona'> = {
 }
 
 const BUILTIN_PACE_DEFAULTS: Readonly<Record<string, Omit<PersonaProactiveProfile, 'persona'>>> = {
-  voidia: {
+  prts: {
     maxPerSession: 1,
     minTurnsBetween: 4,
     cooldownMs: 14 * DAY_MS,

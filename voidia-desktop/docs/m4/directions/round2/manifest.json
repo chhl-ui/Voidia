@@ -7,7 +7,7 @@
       "source": "../../baseline/wb-02-overview.png",
       "kind": "image",
       "baseline": true,
-      "concept": "现行 VOIDIA 工作台：暖纸、深色目录柱、右侧伴随对话。",
+      "concept": "现行 Voidia 工作台：暖纸、深色目录柱、右侧伴随对话。",
       "palette": ["#f2efe7", "#141311", "#d92b2b", "#e3a018"],
       "traits": ["136px 目录柱", "右侧对话舱", "暖纸与信号红"]
     },

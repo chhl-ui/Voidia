@@ -23,7 +23,7 @@ export interface NativeHostOptions {
   workspace: string
   credentials?: { DEEPSEEK_API_KEY?: string }
   sandboxBackend: 'local' | 'appcontainer'
-  voidiaConfig?: VoidiaConfig
+  prtsConfig?: VoidiaConfig
 }
 
 export interface NativeCompactionCallbacks {

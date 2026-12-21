@@ -7,7 +7,7 @@
  */
 
 /**
- * VOIDIA 零外部依赖宿主上下文结构契约（替代 `@deepseek-ai/cordis` 的 `Context`）。
+ * Voidia 零外部依赖宿主上下文结构契约（替代 `@deepseek-ai/cordis` 的 `Context`）。
  * 由 `NativeRuntimeHost`（`src/runtime/native/native-host.ts`）直接满足。
  */
 export interface RuntimeContext {
@@ -69,7 +69,7 @@ export function adaptRuntimeHost(rawCtx: unknown): RuntimeHostSeam {
   const services = rawCtx as RuntimeServiceLocator
   const tools = services.get('tools') as RuntimeToolRegistry | undefined
   if (tools === undefined || typeof tools.guard !== 'function') {
-    throw new Error('voidia: tools 服务缺失或不可用，无法挂载 K2a 守卫，拒绝以无守卫状态启动')
+    throw new Error('prts: tools 服务缺失或不可用，无法挂载 K2a 守卫，拒绝以无守卫状态启动')
   }
   const maybeEvents = (rawCtx as { events?: RuntimeEventBus }).events
   const hooks = rawCtx as RuntimeHookBus

@@ -2,11 +2,11 @@
   "version": 1,
   "enabled": true,
   "pythonExe": "C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe",
-  "cliPath": "C:/voidia-data/zemax-adapter/v1/zemax_control/cli.py",
-  "probeScript": "C:/voidia-data/zemax-adapter/v1/read_first_order.py",
+  "cliPath": "C:/prts-data/zemax-adapter/v1/zemax_control/cli.py",
+  "probeScript": "C:/prts-data/zemax-adapter/v1/read_first_order.py",
   "cliSha256": "4bc193fc9826845f6723ff0c38be1a9517fda2af3d05debffb2a52962071c755",
   "probeSha256": "d52dd0de0e96a3c4289736a60162e335d95432b9f4751df1453c67e13c2232a0",
-  "sourceLens": "C:/voidia-data/zemax-adapter/lens/2-Singlet.zmx",
+  "sourceLens": "C:/prts-data/zemax-adapter/lens/2-Singlet.zmx",
   "lensSha256": "94c5d369b207f36dde17c64cb81d2db058ec9d3024f6f46ecf37d8b3599e96ba",
   "idleTimeoutSec": 600
 }

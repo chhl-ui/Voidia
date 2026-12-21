@@ -209,7 +209,7 @@ export interface MemoryQuery {
   includeOrigin?: Origin[]
   /** 所有者视图：退役行也参与检索（找回「淡忘的东西」用）。默认 false。 */
   includeRetired?: boolean
-  /** 第一版恒为 `'voidia'`；暴露出来是为了让多 scope 守卫测试能查到它。 */
+  /** 第一版恒为 `'prts'`；暴露出来是为了让多 scope 守卫测试能查到它。 */
   scope?: string
   /**
    * 排序后的多样性约束（P1b）：每个 session 最多返回 N 条 turn，0 = 关闭。
@@ -232,7 +232,7 @@ export interface MemoryQuery {
   profileQuota?: number
   /** M2：温层归档观察（`mem_observations.tier='archived'`）的独立名额，默认 0（保 479 题基线不变）。 */
   obsQuota?: number
-  /** P2-A：可见的观察人格域（如 `['shared', 'voidia']`）；缺省不按人格过滤，保持全量向后兼容。 */
+  /** P2-A：可见的观察人格域（如 `['shared', 'prts']`）；缺省不按人格过滤，保持全量向后兼容。 */
   personaScopes?: readonly PersonaScope[]
   /**
    * 阶段一（v2.12）：先按 session 级索引取多少个会话，默认 10。

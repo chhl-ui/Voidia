@@ -1,7 +1,7 @@
-# VOIDIA 整体架构“重量”分布与维护基线
+# Voidia 整体架构“重量”分布与维护基线
 
 > **用途**：为后续重构、减重、容量规划与模块治理提供可复测的实证基线。
-> **采集日期**：2026-11-30（代码基线 `voidia-system` `main @ 12b5e53`、`voidia-desktop` 跟踪源码、本机 `C:\voidia-data` 实测）。
+> **采集日期**：2026-11-30（代码基线 `voidia-system` `main @ 12b5e53`、`voidia-desktop` 跟踪源码、本机 `C:\prts-data` 实测）。
 > **维护纪律**：本文件记录的是快照事实，不是静态承诺；动大型重构或新增顶层子系统前，用文末 §5 命令重采样对照。
 
 ---
@@ -51,7 +51,7 @@
 
 ## 3. 运行期数据与上下文开销分布
 
-### 磁盘存储（`C:\voidia-data`，12 个 SQLite 库，合计 ~9.4 MB）
+### 磁盘存储（`C:\prts-data`，12 个 SQLite 库，合计 ~9.4 MB）
 
 | 归类 | 库文件 | 大小 | 占比 |
 | --- | --- | ---: | ---: |
@@ -100,8 +100,8 @@ git -C 'c:\voidia-desktop' ls-files '*.js' '*.cjs' '*.mjs' '*.ts' '*.html' '*.cs
   ForEach-Object { $p = Join-Path 'c:\voidia-desktop' $_; if (Test-Path $p) { [PSCustomObject]@{ File = $_; LOC = (Get-Content $p).Count } } } |
   Sort-Object LOC -Descending | Format-Table -AutoSize
 
-# 3) C:\voidia-data SQLite 体积分布
-Get-ChildItem 'C:\voidia-data' -File -Filter '*.sqlite' |
+# 3) C:\prts-data SQLite 体积分布
+Get-ChildItem 'C:\prts-data' -File -Filter '*.sqlite' |
   Select-Object Name, @{N='KB';E={[math]::Round($_.Length/1KB,1)}} |
   Sort-Object KB -Descending | Format-Table -AutoSize
 ```

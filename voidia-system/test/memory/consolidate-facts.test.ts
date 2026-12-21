@@ -128,11 +128,11 @@ test('F3 模型输出不是 JSON：不写库、水位线照常推进、不卡死
 test('F4 单条坏数据不拖累整批', async () => {
   const { store, cleanup } = open('voidia-facts-f4-')
   try {
-    seedTurns(store, ['我偏好光学镜头设计', '我住在杭州', '我在做 VOIDIA'])
+    seedTurns(store, ['我偏好光学镜头设计', '我住在杭州', '我在做 Voidia'])
     const gen = fakeGen([JSON.stringify([
       { subject: '博士', predicate: '偏好', object: '光学镜头设计', source_index: 0 },
       { subject: '博士', predicate: '住在' },
-      { subject: '博士', predicate: '正在做', object: 'VOIDIA', source_index: 2 },
+      { subject: '博士', predicate: '正在做', object: 'Voidia', source_index: 2 },
     ])])
     const r = await store.consolidateFacts({ generator: gen, limit: 10 })
     assert.equal(r.extracted, 2)
@@ -146,7 +146,7 @@ test('F4 单条坏数据不拖累整批', async () => {
 test('F5 limit 与 budget：取满即报 budget，分批推理', async () => {
   const { store, cleanup } = open('voidia-facts-f5-')
   try {
-    seedTurns(store, ['a 我偏好光学', 'b 我住在杭州', 'c 我在做 VOIDIA', 'd 我用 Windows', 'e 我喜欢咖啡'])
+    seedTurns(store, ['a 我偏好光学', 'b 我住在杭州', 'c 我在做 Voidia', 'd 我用 Windows', 'e 我喜欢咖啡'])
     const gen = fakeGen([JSON.stringify([
       { subject: '博士', predicate: '偏好', object: '记录', source_index: 0 },
     ])])

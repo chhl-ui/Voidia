@@ -31,7 +31,7 @@ test('EU3 core.js 为 evolution.reflect 配置长超时且 workbench.css 覆盖�
   assert.match(coreSrc, /EVOLUTION_REFLECT_TIMEOUT\s*=\s*90_000/)
   assert.match(coreSrc, /op === 'evolution\.reflect'/)
   assert.match(cssSrc, /\.rsi-capture-row/)
-  assert.match(cssSrc, /body\[data-view="voidia"\] \.rsi-capture-row/)
+  assert.match(cssSrc, /body\[data-view="prts"\] \.rsi-capture-row/)
 })
 
 test('EU4 panels.js / core.js / workbench.css 接通 L3 硬能力插件工厂、源码预览与批准/禁用操作', () => {

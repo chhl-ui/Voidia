@@ -25,4 +25,4 @@ if (existsSync(dest)) {
   }
 }
 console.log('Verified CUA rc.4 for Windows x64 at', dest)
-console.log('Enable computerUse.enabled in voidia.config.json and restart VOIDIA to register the tool.')
+console.log('Enable computerUse.enabled in prts.config.json and restart Voidia to register the tool.')

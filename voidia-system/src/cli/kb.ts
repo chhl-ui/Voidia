@@ -9,14 +9,15 @@
  * 库路径优先级：`--db` > `VOIDIA_KB_DB` > `<VOIDIA_DATA_ROOT>/kb.sqlite`。
  *
  * 用法：
- *   voidia kb ingest <目录或文件> [--db 路径] [--trust external|local|owner] [--tags a,b] [--prune] [--pdf]
- *   voidia kb list   [--db 路径]
- *   voidia kb search <查询> [--db 路径] [--limit 8]
+ *   prts kb ingest <目录或文件> [--db 路径] [--trust external|local|owner] [--tags a,b] [--prune] [--pdf]
+ *   prts kb list   [--db 路径]
+ *   prts kb search <查询> [--db 路径] [--limit 8]
  */
 import { formatUnknownError } from '../core/error-text.ts'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { KbStore, ingestPathToKb, type KbSourceTrust } from '../kb/index.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 interface Flags {
   db?: string
@@ -65,11 +66,11 @@ function parseArgs(argv: string[]): { rest: string[]; flags: Flags } {
 
 function resolveDbPath(explicit?: string): string {
   if (explicit !== undefined && explicit !== '') return resolve(explicit)
-  const env = process.env.VOIDIA_KB_DB
+  const env = readVoidiaEnv(process.env, 'VOIDIA_KB_DB')
   if (env !== undefined && env !== '') return resolve(env)
-  const root = process.env.VOIDIA_DATA_ROOT
+  const root = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
   if (root === undefined || root === '') {
-    throw new Error('voidia kb: 无法确定知识库路径——传 --db，或设置 VOIDIA_KB_DB / VOIDIA_DATA_ROOT')
+    throw new Error('prts kb: 无法确定知识库路径——传 --db，或设置 VOIDIA_KB_DB / VOIDIA_DATA_ROOT')
   }
   return join(resolve(root), 'kb.sqlite')
 }
@@ -77,7 +78,7 @@ function resolveDbPath(explicit?: string): string {
 function ingestCommand(rest: string[], flags: Flags): number {
   const target = rest[0]
   if (target === undefined || target === '') {
-    console.error('用法：voidia kb ingest <目录或文件> [--db 路径] [--trust external|local|owner] [--tags a,b] [--prune] [--pdf]')
+    console.error('用法：prts kb ingest <目录或文件> [--db 路径] [--trust external|local|owner] [--tags a,b] [--prune] [--pdf]')
     return 2
   }
   const root = resolve(target)
@@ -124,14 +125,14 @@ function ingestCommand(rest: string[], flags: Flags): number {
 function listCommand(flags: Flags): number {
   const dbPath = resolveDbPath(flags.db)
   if (!existsSync(dbPath)) {
-    console.error(`voidia kb list: 知识库不存在 ${dbPath}（先运行 voidia kb ingest <目录>）`)
+    console.error(`voidia kb list: 知识库不存在 ${dbPath}（先运行 prts kb ingest <目录>）`)
     return 2
   }
   const kb = KbStore.open(dbPath)
   try {
     const docs = kb.listDocuments()
     if (docs.length === 0) {
-      console.log('知识库为空。用 voidia kb ingest <目录> 导入。')
+      console.log('知识库为空。用 prts kb ingest <目录> 导入。')
       return 0
     }
     for (const d of docs) {
@@ -147,7 +148,7 @@ function listCommand(flags: Flags): number {
 function searchCommand(rest: string[], flags: Flags): number {
   const query = rest.join(' ').trim()
   if (query === '') {
-    console.error('用法：voidia kb search <查询> [--db 路径] [--limit 8]')
+    console.error('用法：prts kb search <查询> [--db 路径] [--limit 8]')
     return 2
   }
   const dbPath = resolveDbPath(flags.db)
@@ -179,7 +180,7 @@ function searchCommand(rest: string[], flags: Flags): number {
 
 function openExisting(dbPath: string, commandName: string): KbStore | undefined {
   if (!existsSync(dbPath)) {
-    console.error(`voidia kb ${commandName}: 知识库不存在 ${dbPath}（先运行 voidia kb ingest <目录>）`)
+    console.error(`voidia kb ${commandName}: 知识库不存在 ${dbPath}（先运行 prts kb ingest <目录>）`)
     return undefined
   }
   return KbStore.open(dbPath)
@@ -188,7 +189,7 @@ function openExisting(dbPath: string, commandName: string): KbStore | undefined 
 function historyCommand(rest: string[], flags: Flags): number {
   const uri = (rest[0] ?? '').trim()
   if (uri === '') {
-    console.error('用法：voidia kb history <uri> [--db 路径]')
+    console.error('用法：prts kb history <uri> [--db 路径]')
     return 2
   }
   const kb = openExisting(resolveDbPath(flags.db), 'history')
@@ -217,10 +218,10 @@ function relationCommand(kind: 'supersede' | 'retract' | 'conflict', rest: strin
     : rest.length >= 2
   if (!argumentsOk) {
     const usage = kind === 'supersede'
-      ? 'voidia kb supersede <old-uri> <new-uri> [--note 文本] [--db 路径]'
+      ? 'prts kb supersede <old-uri> <new-uri> [--note 文本] [--db 路径]'
       : kind === 'retract'
-        ? 'voidia kb retract <target-uri> --by <by-uri> [--note 文本] [--db 路径]'
-        : 'voidia kb conflict <uri-a> <uri-b> [--note 文本] [--db 路径]'
+        ? 'prts kb retract <target-uri> --by <by-uri> [--note 文本] [--db 路径]'
+        : 'prts kb conflict <uri-a> <uri-b> [--note 文本] [--db 路径]'
     console.error(`用法：${usage}`)
     return 2
   }

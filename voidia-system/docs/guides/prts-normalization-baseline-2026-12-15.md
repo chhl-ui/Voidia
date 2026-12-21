@@ -1,4 +1,4 @@
-# VOIDIA 规范化基线（2026-12-15）
+# Voidia 规范化基线（2026-12-15）
 
 > 目标：先把各部分的形状整理干净，再做功能推进。**不改变产品行为、安全红线、受保护核心的授权/账本语义**；每次整理先有度量，再做零行为变化的小步改造。
 > 证据：本轮采样与清理见 `git log`；体量为 PowerShell/Node 本地实测快照，不是静态承诺。重采样口径见 §5。
@@ -33,7 +33,7 @@
 ### 2.1 第二批：文档链接规范化（零行为变化）
 
 - 把 `docs/design-rsi-multi-agent-2026-12-04.md` 中 24 条指向移动后实现文件的 `file:///` 绝对链接改成相对当前路径的仓库内链接（`worker-profiles.ts`→`runtime/workers/…` 等）；仍存在的旧跨仓 `file://` 链接不动。
-- 其余已删除/已迁移（`l3-plugins.ts`、`prefix-stabilizer.ts`、`test/engine/step3/*`、旧 `dsh_optimize`/`C:/VOIDIA` 引用等）的 markdown 链接改成显式“历史路径”文本，不再冒充当前可点击链接；Step 1/3 文档顶部加历史验收记录说明，Charter 附录加历史本机路径备注。**结论、数字、历史路径原名不改**。
+- 其余已删除/已迁移（`l3-plugins.ts`、`prefix-stabilizer.ts`、`test/engine/step3/*`、旧 `dsh_optimize`/`C:/Voidia` 引用等）的 markdown 链接改成显式“历史路径”文本，不再冒充当前可点击链接；Step 1/3 文档顶部加历史验收记录说明，Charter 附录加历史本机路径备注。**结论、数字、历史路径原名不改**。
 - 新增 `scripts/check-doc-links.mjs` + `npm run docs:check`：扫描 `docs/`、`README.md`、`AGENTS.md` 的本地链接，忽略外链、锚点、行内代码与 fenced code，允许目录链接；有断链 `exit 1`。回归 `test/scripts/check-doc-links.test.ts`。当前结果：**files=135 checked=303 broken=0**（含 README 历史归档后；本轮前为相对 34 + file-url 13 条候选断链，已逐条处理）。
 
 ### 2.2 第三批：README 当前基线 / 历史轮次分层（零行为变化）
@@ -56,7 +56,7 @@
 ### 2.4 第五批：导出面收窄（零行为变化）
 
 - 用静态引用扫描（`src`/`test`/`scripts` + `voidia-desktop` 跟踪源码）列出 91 个无外部引用的运行时导出值：其中 **81 个仍在本文件内使用、只是不必要地 export** → 去掉 `export` 关键字，保留实现与调用；**未删除任何代码**。
-- 覆盖 44 个文件、81 处仅导出修饰变化；无外部引用证据见 `C:\voidia-benchmark\b1-remediation-20261215\normalization-export-surface.txt`，逐项清单 `normalization-unexported.json`。
+- 覆盖 44 个文件、81 处仅导出修饰变化；无外部引用证据见 `C:\prts-benchmark\b1-remediation-20261215\normalization-export-surface.txt`，逐项清单 `normalization-unexported.json`。
 - 另有 **10 个完全无引用的运行时导出**（如 `runNativePreflight`、`deepseekDriver`、`adaptRuntimeHost`、`isConfinedMode` 等）当时暂不删除，留给公共契约/外部集成复核；本轮不靠“看起来没人用”就删接口。**2026-12-15 已在 §12 按博士指示全部复核并确认为正式导出（保留 export）。**
 - 验证：`npm run typecheck` 0；全量 **406 文件 / 2,148 用例全过，466.6s**（`normalization-slice4-full-test.log`）。
 
@@ -277,10 +277,10 @@ Get-ChildItem src -Recurse -File -Filter *.ts | ForEach-Object { [pscustomobject
 
 ## 16. 第二轮收口复采样（2026-12-16，Session CO）
 
-**结论：VOIDIA 系统规范化 backlog 收口。** 二轮拆缝后，M5-3 新增的 `Ledger.lineageImpact` 便捷入口曾把 `src/ledger/ledger.ts` 从 998 行推到 1,008 行（复采样发现 1 个 >1,000 行回归）；通过合并 import 与压成单行方法回到 **999 行**，行为与 M5-3 测试不变。其余条目保持已收口状态。
+**结论：Voidia 系统规范化 backlog 收口。** 二轮拆缝后，M5-3 新增的 `Ledger.lineageImpact` 便捷入口曾把 `src/ledger/ledger.ts` 从 998 行推到 1,008 行（复采样发现 1 个 >1,000 行回归）；通过合并 import 与压成单行方法回到 **999 行**，行为与 M5-3 测试不变。其余条目保持已收口状态。
 
 - 复采样（2026-12-16）：`src/` **397 文件 / 104,028 行**，`test/` **439 文件 / 83,523 行**，`scripts/` **34 文件 / 9,090 行**。
 - >1,000 行源码 **0 个**：最大 `src/ledger/ledger.ts` 999，其次 `src/cli/evolve.ts` 995、`src/runtime/native/native-host.ts` 989、`src/runtime/native/owner-v2-server.ts` 978、`src/runtime/owner/owner-mutate.ts` 964。B3 新增的 `m4-trial.ts` 592 行、`m4-trial-report.ts` 654 行在阈值内。
 - 前置项全部关闭：重复夹具/导出面/大文件拆缝（§7–§15）；R4 剩余验收与 R0 历史证据治理已完成（见各自报告）；B3 试用仪表已落地（见 [M4 B3 试用仪表](m4-b3-trial-instrumentation-2026-12-16.md)）。
-- 验证：`npm run typecheck` 0；全量 `npm test` **417 文件 / 2,183 用例全过（0 失败，0 跳过，448.6s）**（日志 `C:\voidia-benchmark\m4-b3-20261216\full-test-final.log`）；`npm run docs:check` **files=153 · checked=384 · broken=0**。
+- 验证：`npm run typecheck` 0；全量 `npm test` **417 文件 / 2,183 用例全过（0 失败，0 跳过，448.6s）**（日志 `C:\prts-benchmark\m4-b3-20261216\full-test-final.log`）；`npm run docs:check` **files=153 · checked=384 · broken=0**。
 - 说明：本页 §1–§15 是各批次当时快照，数字不回改；本节是第二轮最终收口口径。

@@ -14,14 +14,14 @@ import {
   workspaceTraversalRisk,
 } from '../../src/sandbox/confine.ts'
 
-const RUNNER = 'C:\\voidia-system\\src\\sandbox\\runner.ts'
-const WS = 'C:\\voidia-workspace'
+const RUNNER = 'C:\\prts-system\\src\\sandbox\\runner.ts'
+const WS = 'C:\\prts-workspace'
 
 function base(over: Partial<Parameters<typeof confineArgv>[1]> = {}) {
   return {
     mode: 'workspace-write' as const,
     workspaceRoot: WS,
-    profile: 'VOIDIA.Sandbox',
+    profile: 'Voidia.Sandbox',
     runnerPath: RUNNER,
     execPath: 'C:\\node.exe',
     ...over,
@@ -33,7 +33,7 @@ test('confine: 产出 runner 形态的 argv，顺序为 exec → runner → 选�
   assert.deepEqual(out.argv, [
     'C:\\node.exe',
     RUNNER,
-    '--profile', 'VOIDIA.Sandbox',
+    '--profile', 'Voidia.Sandbox',
     '--workspace', WS,
     // 档位必须透传：read-only 时 runner 不授 workspace 写（/sandbox view）
     '--mode', 'workspace-write',
@@ -67,7 +67,7 @@ test('confine: 拒绝 %TEMP% 下的 workspace（AppContainer 无法 traverse 祖
 })
 
 test('confine: 浅层 workspace 不被误判', () => {
-  for (const ws of ['C:\\voidia-workspace', 'D:\\work', 'C:\\']) {
+  for (const ws of ['C:\\prts-workspace', 'D:\\work', 'C:\\']) {
     assert.equal(workspaceTraversalRisk(ws), undefined, `${ws} 不该被判为有风险`)
   }
 })

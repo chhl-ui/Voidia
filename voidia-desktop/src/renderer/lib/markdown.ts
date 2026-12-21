@@ -7,7 +7,7 @@
  * 由 styles.css 里的 `.md-align-*` 规则承载。
  */
 
-// @ts-ignore legacy IIFE 脚本（无类型声明）；运行时挂载 window.VOIDIAMarkdown
+// @ts-ignore legacy IIFE 脚本（无类型声明）；运行时挂载 window.VoidiaMarkdown
 import '../../../renderer/pixel/markdown.js'
 
 interface MarkdownApi {
@@ -16,7 +16,7 @@ interface MarkdownApi {
 }
 
 export function highlightCode(text:string, lang:string) {
-  const api = (window as unknown as { VOIDIAMarkdown?: MarkdownApi }).VOIDIAMarkdown
+  const api = (window as unknown as { VoidiaMarkdown?: MarkdownApi }).VoidiaMarkdown
   return api?.highlightCode(text,lang) ?? ''
 }
 
@@ -26,7 +26,7 @@ function sanitizeForCsp(html: string): string {
 
 /** 返回已做 CSP 清洗的 HTML；legacy 渲染器缺失或抛错时返回空串（调用方回退纯文本）。 */
 export function renderMarkdownHtml(text: string): string {
-  const api = (window as unknown as { VOIDIAMarkdown?: MarkdownApi }).VOIDIAMarkdown
+  const api = (window as unknown as { VoidiaMarkdown?: MarkdownApi }).VoidiaMarkdown
   if (!api || typeof api.renderMarkdown !== 'function') return ''
   try {
     return sanitizeForCsp(api.renderMarkdown(text))

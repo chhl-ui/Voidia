@@ -1,3 +1,4 @@
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /**
  * 压缩预算：与 `dsh-compaction-basic` 用**同一组规则**，其中压缩余量按窗口比例。
  *
@@ -26,17 +27,17 @@
  * ## 口径
  *
  * - `maxTokens`：单次请求预留输出（DSH `reservedCompletionTokens`），默认 16384，
- *   与 `config/voidia.yml` 的 `llm-deepseek.maxTokens` 同值（测试用源文件守卫钉住）。
+ *   与 `config/prts.yml` 的 `llm-deepseek.maxTokens` 同值（测试用源文件守卫钉住）。
  * - `headroomRatio`：默认 1/16；`VOIDIA_COMPACT_HEADROOM_RATIO` 可覆盖。
  * - `headroomTokens`：**显式固定值**，`VOIDIA_COMPACT_HEADROOM_TOKENS` 可覆盖。给了它
  *   就不再用比例——那是「我知道这个窗口该留多少」的人工判断，优先级高于比例。
  * - `pressureBudget = window − maxTokens − headroom(window)`，与 DSH 同一个算式；
- *   DSH 侧由 `config/voidia.yml` 的 `headroomTokens: !!js …DSH_CONTEXT_WINDOW / 16` 对齐。
+ *   DSH 侧由 `config/prts.yml` 的 `headroomTokens: !!js …DSH_CONTEXT_WINDOW / 16` 对齐。
  *
  * 本文件只做算术与告警，不改压缩行为：真正的开关仍在 DSH。
  */
 
-/** 单次请求预留输出，与 `config/voidia.yml` 的 `llm-deepseek.maxTokens` 同值。 */
+/** 单次请求预留输出，与 `config/prts.yml` 的 `llm-deepseek.maxTokens` 同值。 */
 export const DEFAULT_COMPACT_MAX_TOKENS = 16_384
 /**
  * 压缩余量占窗口的比例：1/16 = 6.25%。
@@ -89,17 +90,17 @@ function parseRatio(raw: string | undefined, problems: string[]): number | undef
 /**
  * 解析压缩预算。
  *
- * 默认值不是「随便挑的常数」：`maxTokens` 必须与 `config/voidia.yml` 同值，`headroomRatio`
- * 必须与 `config/voidia.yml` 的 `headroomTokens` 表达式同源（都是 `DSH_CONTEXT_WINDOW / 16`），
+ * 默认值不是「随便挑的常数」：`maxTokens` 必须与 `config/prts.yml` 同值，`headroomRatio`
+ * 必须与 `config/prts.yml` 的 `headroomTokens` 表达式同源（都是 `DSH_CONTEXT_WINDOW / 16`），
  * 否则两套数又分叉——那正是本次修掉的那个缺陷。
  */
 export function resolveCompactionBudget(
   env: Record<string, string | undefined> = process.env,
 ): CompactionBudget {
   const problems: string[] = []
-  const maxTokensOverride = parsePositiveInt(env.VOIDIA_COMPACT_MAX_TOKENS, 'VOIDIA_COMPACT_MAX_TOKENS', problems)
-  const ratioOverride = parseRatio(env.VOIDIA_COMPACT_HEADROOM_RATIO, problems)
-  const tokensOverride = parsePositiveInt(env.VOIDIA_COMPACT_HEADROOM_TOKENS, 'VOIDIA_COMPACT_HEADROOM_TOKENS', problems)
+  const maxTokensOverride = parsePositiveInt(readVoidiaEnv(env, 'VOIDIA_COMPACT_MAX_TOKENS'), 'VOIDIA_COMPACT_MAX_TOKENS', problems)
+  const ratioOverride = parseRatio(readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM_RATIO'), problems)
+  const tokensOverride = parsePositiveInt(readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM_TOKENS'), 'VOIDIA_COMPACT_HEADROOM_TOKENS', problems)
   return {
     maxTokens: maxTokensOverride ?? DEFAULT_COMPACT_MAX_TOKENS,
     headroomRatio: ratioOverride ?? DEFAULT_COMPACT_HEADROOM_RATIO,

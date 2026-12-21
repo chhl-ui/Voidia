@@ -1,10 +1,10 @@
 # Windows 电脑操作
 
-VOIDIA Native 在 Windows x64 上通过 `voidia_computer_use` 调用 CUA 0.3.0-rc.4。桌面工作台和命令行共用所有者审批。仓库默认关闭，本机按数据根开启。无需启动 DeepSeek Harness，也无需安装 DSH、Cordis 或 MCP 服务。
+Voidia Native 在 Windows x64 上通过 `voidia_computer_use` 调用 CUA 0.3.0-rc.4。桌面工作台和命令行共用所有者审批。仓库默认关闭，本机按数据根开启。无需启动 DeepSeek Harness，也无需安装 DSH、Cordis 或 MCP 服务。
 
 ## 使用
 
-重启 VOIDIA 服务后，在主会话里先试一条只读请求。
+重启 Voidia 服务后，在主会话里先试一条只读请求。
 
 > 列出正在运行的应用，找到记事本并读取它的窗口列表。不要启动应用，也不要改动任何内容。
 
@@ -20,13 +20,13 @@ VOIDIA Native 在 Windows x64 上通过 `voidia_computer_use` 调用 CUA 0.3.0-r
 从受信任的 rc.4 Windows x64 安装目录取完整的 `native\bin\win-x64`。以下是本机命令，其他机器按实际路径调整。
 
 ```powershell
-Set-Location C:\voidia-system
+Set-Location C:\prts-system
 $source = 'C:\dsh.86\resources\app.asar.unpacked\dsh\node_modules\@deepseek-ai\dsh-cua-windows\native\bin\win-x64'
-npm run install:computer-use -- $source C:\voidia-data
-npm run verify:computer-use -- C:\voidia-data
+npm run install:computer-use -- $source C:\prts-data
+npm run verify:computer-use -- C:\prts-data
 ```
 
-安装器先校验再复制到 `<dataRoot>\computer-use\win-x64`。已有目录仅做复核，不覆盖。安装命令不会修改配置。把下列字段合并到实际生效的 `voidia.config.json`（字段位置见[配置示例](../../voidia.config.example.json)），保留已有字段。指定了 `VOIDIA_CONFIG_PATH` 时使用该文件。
+安装器先校验再复制到 `<dataRoot>\computer-use\win-x64`。已有目录仅做复核，不覆盖。安装命令不会修改配置。把下列字段合并到实际生效的 `prts.config.json`（字段位置见[配置示例](../../voidia.config.example.json)），保留已有字段。指定了 `VOIDIA_CONFIG_PATH` 时使用该文件。
 
 ```json
 {

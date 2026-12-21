@@ -55,7 +55,7 @@ function rows(v: unknown): Row[] {
 }
 function external(data: unknown) {
   // A UIA string must not turn into a reference to an unrelated private attachment.
-  return JSON.stringify(data).replaceAll('[voidia:image', '\\u005bvoidia:image')
+  return JSON.stringify(data).replaceAll('[prts:image', '\\u005bprts:image')
 }
 
 function plan(session: Session | undefined, raw: unknown, mode?: string) {

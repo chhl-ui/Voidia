@@ -163,7 +163,7 @@ test('KB3 与 MemoryStore 物理隔离：KB 写入检索不改变对话记忆库
       provenance: 'stated',
       confirmationBasis: 'owner-stated',
     })
-    const factsBefore = mem.search({ text: '中文', scope: 'voidia' }).length
+    const factsBefore = mem.search({ text: '中文', scope: 'prts' }).length
 
     kb.ingest({
       uri: 'kb://ext/article.md',
@@ -175,8 +175,8 @@ test('KB3 与 MemoryStore 物理隔离：KB 写入检索不改变对话记忆库
     assert.equal(kbHits.length, 1)
 
     // 记忆库未受任何写入或污染
-    assert.equal(mem.search({ text: '文献', scope: 'voidia' }).length, 0)
-    assert.equal(mem.search({ text: '中文', scope: 'voidia' }).length, factsBefore)
+    assert.equal(mem.search({ text: '文献', scope: 'prts' }).length, 0)
+    assert.equal(mem.search({ text: '中文', scope: 'prts' }).length, factsBefore)
     assert.equal(mem.verifyChain().ok, true)
   } finally {
     kb.close()

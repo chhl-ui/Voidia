@@ -9,7 +9,7 @@
  * `args.sandbox_permissions === void 0 || args.justification === void 0` 时
  * 直接 `return standingPolicy`（不发审批）；带参数重试则要求
  * `this.escalationModes.length > 0`，即组合里必须有 confining fs backend。
- * `config/voidia.yml:27` 用的是 `@deepseek-ai/dsh-fs-local`，不是 confining 后端。
+ * `config/prts.yml:27` 用的是 `@deepseek-ai/dsh-fs-local`，不是 confining 后端。
  * 所以终端不提供审批提示；等接入 confining fs backend 后再补。
  */
 import { formatUnknownError } from '../core/error-text.ts'
@@ -108,6 +108,7 @@ function extractStreamText(payload: unknown): string {
 
 
 import type { ApprovalAsk, ChatDeps, ChatResult, TurnEndInfo } from './chat-types.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 export type { ApprovalAsk, ChatDeps, ChatResult, TurnEndInfo } from './chat-types.ts'
 
 /**
@@ -138,7 +139,7 @@ export async function runChat(deps: ChatDeps): Promise<ChatResult> {
         provider: 'deepseek-official',
         // 模型路由可覆盖：本地 Strata（qwen4-35b-a3b-ud-q4_k_xl）等通过 VOIDIA_LLM_MODEL 指定；
         // provider 名保持 deepseek-official（DSH 的 provider id），baseURL 由 DEEPSEEK_BASE_URL 覆盖。
-        model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+        model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
       },
     })
     : { agent: existing }
@@ -352,7 +353,7 @@ export async function runChat(deps: ChatDeps): Promise<ChatResult> {
               meta: { cwd: deps.cwd },
               agentOptions: {
                 provider: 'deepseek-official',
-                model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+                model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
               },
             })
             const prevSessionId = sessionId
@@ -392,7 +393,7 @@ export async function runChat(deps: ChatDeps): Promise<ChatResult> {
       }
       // 命令边界必须带空格：裸前缀会把 `/task-approvexx` 当成 `/task-approve`、
       // `/rejectxxx` 当成 `/reject`（理由取 x）去执行——错打一条命令的后果是
-      // 执行了一个破坏性动作，而不是报未知命令。2026-11-14 VOIDIA 自己的文档审计发现
+      // 执行了一个破坏性动作，而不是报未知命令。2026-11-14 Voidia 自己的文档审计发现
       // 这三条与其余 23 条不一致，`test/cli/command-boundary.test.ts` 钉住。
       if (line === '/task-approve' || line.startsWith('/task-approve ')) {
         await runTaskApprove(deps, line.slice('/task-approve'.length).trim(), sessionId)
@@ -596,7 +597,7 @@ export async function runChat(deps: ChatDeps): Promise<ChatResult> {
         provider: 'deepseek-official',
         // 模型路由可覆盖：本地 Strata（qwen4-35b-a3b-ud-q4_k_xl）等通过 VOIDIA_LLM_MODEL 指定；
         // provider 名保持 deepseek-official（DSH 的 provider id），baseURL 由 DEEPSEEK_BASE_URL 覆盖。
-        model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+        model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
       },
           })
         } catch (error) {

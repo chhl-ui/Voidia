@@ -63,7 +63,7 @@ export interface PersonaProfileMeta {
  * `core` 是底线（V1-09 管着它）；`style` 是表达方式；`profile` 是数据驱动的节奏/路由/语音扩展。
  */
 export interface PersonaPreset {
-  /** 预设名（支持任意非空自定义人格名，如 'voidia' / 'priestess' / 第三人格）。 */
+  /** 预设名（支持任意非空自定义人格名，如 'prts' / 'priestess' / 第三人格）。 */
   preset: string
   /** 乐观并发：每次成功变更 +1，调用方改核心须带对的 revision。 */
   revision: number

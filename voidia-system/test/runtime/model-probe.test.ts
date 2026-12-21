@@ -238,7 +238,7 @@ test('MP7 运行时启动时探一次并暴露同一个探针（源码守卫）'
   assert.match(
     preflight,
     /VOIDIA_LOCAL_BACKEND_STARTING/,
-    'VOIDIA 自己刚拉起后端时不能打「端点没起 / 去启动它」那句——那是加载中',
+    'Voidia 自己刚拉起后端时不能打「端点没起 / 去启动它」那句——那是加载中',
   )
   assert.match(start, /probeModelBackend: modelProbe/, 'chat 的停滞提示要复用同一个探针')
 })
@@ -246,7 +246,7 @@ test('MP7 运行时启动时探一次并暴露同一个探针（源码守卫）'
 /**
  * 以下三条（MP8—MP10）钉「配置窗口不得超过后端真实上限」。
  *
- * 背景（2026-11-14 排查本机 Strata）：VOIDIA 的装配窗口来自 `DSH_CONTEXT_WINDOW`
+ * 背景（2026-11-14 排查本机 Strata）：Voidia 的装配窗口来自 `DSH_CONTEXT_WINDOW`
  * （profile 里的一个数），后端的真实上限是引擎启动参数 `--max-context`，两者此前
  * 没有任何对照——profile 写 262144 而引擎按 65536 起时，超出的请求只会在后端被拒。
  * 架构需求 §5.3 的预算式是 `min(配置上限, 模型窗口 − 输出预留 − 安全余量)`：

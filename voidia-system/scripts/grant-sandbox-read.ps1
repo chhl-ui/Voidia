@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Grant read access on given directories to VOIDIA's AppContainer profile.
+  Grant read access on given directories to Voidia's AppContainer profile.
 
 .DESCRIPTION
   AppContainer read isolation only lets the container reach the workspace and the
@@ -30,7 +30,7 @@
   pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\grant-sandbox-read.ps1
 #>
 param(
-  [string]$ProfileName = 'VOIDIA.Sandbox',
+  [string]$ProfileName = 'Voidia.Sandbox',
   [string[]]$Paths = @('C:\Program Files\nodejs', 'C:\Program Files\Git')
 )
 
@@ -50,7 +50,7 @@ public static extern IntPtr LocalFree(IntPtr h);
 $sidPtr = [IntPtr]::Zero
 $hr = [Win32.AppContainerSid]::DeriveAppContainerSidFromAppContainerName($ProfileName, [ref]$sidPtr)
 if ($hr -ne 0 -or $sidPtr -eq [IntPtr]::Zero) {
-  Write-Error "Cannot derive AppContainer SID (hr=$hr). Profile '$ProfileName' may not exist yet - run VOIDIA once so ensureProfile creates it."
+  Write-Error "Cannot derive AppContainer SID (hr=$hr). Profile '$ProfileName' may not exist yet - run Voidia once so ensureProfile creates it."
   exit 1
 }
 
@@ -93,6 +93,6 @@ foreach ($p in $Paths) {
 }
 
 Write-Host ''
-Write-Host 'Done. Verify from inside the sandbox (voidia chat, let the model run):'
+Write-Host 'Done. Verify from inside the sandbox (prts chat, let the model run):'
 Write-Host '  where.exe node'
 Write-Host '  node --version'

@@ -4,7 +4,7 @@
  * - 基于已锁定的官方 `@modelcontextprotocol/sdk`（`Client` + `StdioClientTransport` +
  *   `StreamableHTTPClientTransport`）并复用零 DSH 的 `src/runtime/guards/mcp-registry.ts`；
  * - 无启用 MCP Server 时懒跳过 SDK 模块加载，保持默认启动零额外开销；
- * - 单个 Server 缺密钥、启动失败、超时或运行期崩溃均故障隔离，绝不阻断 VOIDIA 核心启动；
+ * - 单个 Server 缺密钥、启动失败、超时或运行期崩溃均故障隔离，绝不阻断 Voidia 核心启动；
  * - 全部注册工具以确定性公共名 `mcp__<serverName>__*`（<= 64 字符）挂入 Native `tools` 服务，
  *   经唯一同步强制点 K2a `Authority.guard` 与 `EgressFirewall` 管控，不污染 45 个 `voidia_*` 工具契约；
  * - 薄接线纪律：无后台重连定时器、不向 `systemPrompt` 注入外部 Server `instructions`；

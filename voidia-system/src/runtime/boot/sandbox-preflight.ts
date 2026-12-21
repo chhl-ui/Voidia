@@ -23,6 +23,7 @@ import { DEFAULT_READ_ONLY_SUBPATHS } from '../../authority/index.ts'
 import { PersonaStore } from '../../persona/index.ts'
 import { clampContextWindow, probeModelBackend, startupProbeWarning, type ModelBackendStatus } from '../providers/model-probe.ts'
 import { isLocalLoopbackBaseUrl } from '../providers/anthropic-sse-compat.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface BootAclOps {
   ensureWO?: typeof ensureWorkspaceWriteOwner
@@ -54,7 +55,7 @@ export interface BootPreflightResult {
 export async function runBootPreflight(o: BootPreflightOptions): Promise<BootPreflightResult> {
   assertSafeDataRoot(o.dataRoot)
   const backend: 'local' | 'appcontainer' =
-    o.sandboxBackend ?? (process.env.VOIDIA_SANDBOX_BACKEND === 'appcontainer' ? 'appcontainer' : 'local')
+    o.sandboxBackend ?? (readVoidiaEnv(process.env, 'VOIDIA_SANDBOX_BACKEND') === 'appcontainer' ? 'appcontainer' : 'local')
   const readIsolationNotice = readIsolationWarning(backend, o.dataRoot)
   if (readIsolationNotice !== undefined) console.warn(readIsolationNotice)
 
@@ -97,7 +98,7 @@ export async function runBootPreflight(o: BootPreflightOptions): Promise<BootPre
   let persona: PersonaStore | undefined
   try {
     mkdirSync(o.dataRoot, { recursive: true })
-    persona = PersonaStore.open(process.env.VOIDIA_PERSONA_DB ?? join(o.dataRoot, 'persona.sqlite'))
+    persona = PersonaStore.open(readVoidiaEnv(process.env, 'VOIDIA_PERSONA_DB') ?? join(o.dataRoot, 'persona.sqlite'))
     const chain = persona.verifyChain()
     if (!chain.ok) {
       console.error(`[voidia] persona chain broken at seq ${chain.brokenAtSeq} — 回落到默认系统前缀`)
@@ -108,7 +109,7 @@ export async function runBootPreflight(o: BootPreflightOptions): Promise<BootPre
     console.error(`[voidia] persona store unavailable: ${formatUnknownError(error)}`)
   }
 
-  const llmModel = process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash'
+  const llmModel = readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash'
   const llmBase = process.env.DEEPSEEK_BASE_URL ?? ''
   const backendLine = llmBase === ''
     ? `\n运行时事实：当前推理后端为 DeepSeek 官方 API（${llmModel}）。`
@@ -116,18 +117,18 @@ export async function runBootPreflight(o: BootPreflightOptions): Promise<BootPre
 
   const modelProbe = (): Promise<ModelBackendStatus> => probeModelBackend()
   const skipProbe =
-    process.env.VOIDIA_SKIP_MODEL_PROBE === '1'
+    readVoidiaEnv(process.env, 'VOIDIA_SKIP_MODEL_PROBE') === '1'
     || process.env.NODE_TEST_CONTEXT !== undefined
-    || (!isLocalLoopbackBaseUrl(process.env.DEEPSEEK_BASE_URL) && process.env.VOIDIA_LOCAL_BACKEND_STARTING !== '1')
+    || (!isLocalLoopbackBaseUrl(process.env.DEEPSEEK_BASE_URL) && readVoidiaEnv(process.env, 'VOIDIA_LOCAL_BACKEND_STARTING') !== '1')
   const startupProbe: ModelBackendStatus = skipProbe
     ? { ok: true, skipped: true, baseUrl: process.env.DEEPSEEK_BASE_URL ?? '', detail: 'skipped' }
     : await modelProbe()
 
   const probeWarning = startupProbeWarning(startupProbe)
-  if (process.env.VOIDIA_LOCAL_BACKEND_STARTING === '1' && !startupProbe.skipped && !startupProbe.ok) {
+  if (readVoidiaEnv(process.env, 'VOIDIA_LOCAL_BACKEND_STARTING') === '1' && !startupProbe.skipped && !startupProbe.ok) {
     console.error(
-      `[voidia] 本地模型后端加载中（${startupProbe.baseUrl ?? 'local'}，已由 VOIDIA 拉起）：`
-      + '就绪前发出的第一条消息会等它加载完成；VOIDIA 退出时模型随之停止。',
+      `[voidia] 本地模型后端加载中（${startupProbe.baseUrl ?? 'local'}，已由 Voidia 拉起）：`
+      + '就绪前发出的第一条消息会等它加载完成；Voidia 退出时模型随之停止。',
     )
   } else if (probeWarning !== null) {
     console.error(probeWarning)

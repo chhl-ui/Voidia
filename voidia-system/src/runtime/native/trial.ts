@@ -255,7 +255,7 @@ export function openIsolatedSession(layout: TrialLayout, options: Options) {
       },
       importSnapshot: (branch: string) => importSnapshot(root, journal, branch),
       switchPersona(preset: Persona) {
-        if (!['voidia', 'priestess'].includes(preset) || actor.busy ||
+        if (!['prts', 'priestess'].includes(preset) || actor.busy ||
             journal.events().some(e => e.kind === 'accepted' && actor.lookup(e.requestId)?.status !== 'completed')) {
           throw Error('invalid or busy persona')
         }

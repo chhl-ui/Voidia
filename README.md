@@ -57,7 +57,19 @@ flowchart LR
 
 ## 快速开始
 
-### 环境要求
+### 一键安装（推荐，Windows）
+
+直接双击根目录的 [`install.cmd`](install.cmd)，向导会自动完成：
+
+1. 检查 **Node.js 24+**（缺失时可选择通过 `winget` 安装）
+2. 在 `voidia-system/` 与 `voidia-desktop/` 执行 `npm ci` 并构建桌面端
+3. 初始化 `voidia-data/voidia.config.json` 与 `model-profile.json`（不覆盖已有文件）
+4. 可选配置 DeepSeek API Key（可直接跳过）
+5. 创建带重绘图标的桌面快捷方式 `Voidia.lnk` 并可选立即启动
+
+### 手动安装步骤
+
+#### 环境要求
 
 - **Node.js 24+**（依赖原生 TypeScript 类型剥离与内置 `node:sqlite`）
 - **Windows 10/11**（完整支持命名管道、Job Object 守护与 AppContainer 沙箱；其他平台仅适用于无桌面外壳的进程内运行）
@@ -132,7 +144,7 @@ npm run typecheck
 npm test
 ```
 
-> **验证边界声明**：本仓库已完成全量命名替换（`PRTS` → `Voidia`），并在无 `node_modules` 状态下核对过 JSON 解析、入口脚本 `node --check`（12/12）及 `DEFAULT_VOIDIA_CONFIG` 导入。`voidia-system` 与 `voidia-desktop` 的完整 `npm ci`、`typecheck` 与测试套件尚未在重命名后的本仓库内重跑；嵌套 ConPTY 或缺少 AppContainer 的环境请仅跑单元测试与构建检查。
+> **验证边界声明**：本仓库已同步工作仓最新代码（含 `src/core/env-compat.ts` 双读兼容层与重绘图标），并修复了启动器与主进程对同级相对目录 `voidia-system/`、`voidia-data/`、`voidia-workspace/` 的优先探测。完整 `npm ci`、`typecheck` 与测试套件需在安装依赖后于本仓库内执行；嵌套 ConPTY 或缺少 AppContainer 的环境请仅跑单元测试与构建检查。
 
 ---
 
@@ -148,4 +160,4 @@ npm test
 
 ## 许可
 
-Apache License 2.0。`voidia-system/package.json` 的 `repository.url` 保留原上游仓库地址用于溯源。
+Apache License 2.0。统一仓库地址：`https://github.com/chhl-ui/Voidia`。

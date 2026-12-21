@@ -1,20 +1,20 @@
 /**
- * 本地模型后端的自动拉起（生命周期**跟随 VOIDIA**）。
+ * 本地模型后端的自动拉起（生命周期**跟随 Voidia**）。
  *
- * 背景：VOIDIA 的本地预设（Strata / llama.cpp）此前只做探活，端点没起时只打印
+ * 背景：Voidia 的本地预设（Strata / llama.cpp）此前只做探活，端点没起时只打印
  * 「模型后端不可达」，要求博士先手动执行启动脚本。这里补上「启动时顺手拉起」。
  *
- * ## 生命周期：跟随 VOIDIA，不是脱离
+ * ## 生命周期：跟随 Voidia，不是脱离
  *
  * 2026-12-05 实测：`chat-serve` 跑在 supervisor 的 **kill-on-close Job Object** 内
  * （`src/supervisor/job-host.ts`），Node 的 `detached: true` 在 Windows 上**逃不出 Job**
  * ——它只影响控制台/CTRL 处理，不带 `CREATE_BREAKAWAY_FROM_JOB`。所以派生出来的后端
- * 必然随 VOIDIA（serve 一代 / 守护进程 / 桌面端）退出而被杀。这不是缺陷而是选定的口径：
- * 不留孤儿进程占 20 GiB 显存 + 44 GiB 提交。代价是每次启动 VOIDIA 都要重新加载（实测 ~20s）。
+ * 必然随 Voidia（serve 一代 / 守护进程 / 桌面端）退出而被杀。这不是缺陷而是选定的口径：
+ * 不留孤儿进程占 20 GiB 显存 + 44 GiB 提交。代价是每次启动 Voidia 都要重新加载（实测 ~20s）。
  *
  * ## 租约必须带持有者 pid（只比 mtime 会挡住拉起）
  *
- * 后端既然跟随 VOIDIA，上一代退出时它一定已经死了。旧实现只看锁文件 mtime（120s TTL），
+ * 后端既然跟随 Voidia，上一代退出时它一定已经死了。旧实现只看锁文件 mtime（120s TTL），
  * 于是「上一代刚退出、这一代马上启动」会判定成「另一实例正在拉起」而**不拉起**——
  * 2026-12-05 08:29:36 那一代正是这样带着死端点启动，用户看到的就是「模型根本没被拉起」。
  * 现在租约记 `{ pid, at }`：持有者进程不在了，租约立即失效。读不出 pid 的旧格式同样作废。
@@ -23,7 +23,7 @@
  *
  * 拉起后端到就绪有 20–120s。这期间发消息会挂到回合超时（默认 120s），所以入口把
  * `waitForLocalBackend` 接到首轮之前（见 `chat.ts` 的 `awaitBackendReady`）：等就绪再发，
- * 期间打进度。**不在 `startRuntime` 之前阻塞等待**——桌面端 `voidia:serve-restart` 只给
+ * 期间打进度。**不在 `startRuntime` 之前阻塞等待**——桌面端 `prts:serve-restart` 只给
  * 新端点 25s，阻塞启动会把它打成「未在 25s 内发布端点」。
  *
  * ## 引擎互斥（16 GB 卡只装得下一个本地模型）

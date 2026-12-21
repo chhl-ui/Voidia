@@ -68,7 +68,7 @@ bm25 守住 temporal 与专名类；multi-session 两路都不强、融合后 +8
 ## 复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 向量化（断点续跑，分片脚本负责重启 Ollama）
 bash .rivet/scratch/run-vectorize.sh

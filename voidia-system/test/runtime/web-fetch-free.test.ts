@@ -54,7 +54,7 @@ test('WF2 DuckDuckGoFreeSearchProvider 正常结果、反爬拦截与 HTTP 失�
       { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
     ),
   })
-  const res = await okProvider.search({ query: 'voidia', maxResults: 1 })
+  const res = await okProvider.search({ query: 'prts', maxResults: 1 })
   assert.equal(res.sources.length, 1)
   assert.equal(res.truncated, true)
   assert.equal(res.sources[0]?.url, 'https://a.example/1')
@@ -66,7 +66,7 @@ test('WF2 DuckDuckGoFreeSearchProvider 正常结果、反爬拦截与 HTTP 失�
     ),
   })
   await assert.rejects(
-    () => challengeProvider.search({ query: 'voidia' }),
+    () => challengeProvider.search({ query: 'prts' }),
     (err: unknown) => err instanceof Error && /anti-bot/i.test(err.message),
   )
 
@@ -74,7 +74,7 @@ test('WF2 DuckDuckGoFreeSearchProvider 正常结果、反爬拦截与 HTTP 失�
     fetchImpl: async () => new Response('too many requests', { status: 429 }),
   })
   await assert.rejects(
-    () => httpErrProvider.search({ query: 'voidia' }),
+    () => httpErrProvider.search({ query: 'prts' }),
     (err: unknown) => err instanceof Error && /429/.test(err.message),
   )
 })
@@ -96,8 +96,8 @@ test('WF3 运行时无 Firecrawl Key 时自动挂载免 Key web_fetch/web_search
     assert.ok(registered.includes('web_fetch'), '应注册 Native 内置 web_fetch')
     assert.ok(registered.includes('web_search'), '应注册 Native 内置 web_search')
     // 不增加任何 voidia_* 工具名（无 Firecrawl key 时 voidia_* 为 43 个）
-    const voidiaNames = app.toolNames.filter((n) => n.startsWith('voidia_'))
-    assert.equal(voidiaNames.length, 43)
+    const prtsNames = app.toolNames.filter((n) => n.startsWith('voidia_'))
+    assert.equal(prtsNames.length, 43)
 
     // 验证 web 服务已同时挂载 fetch(http) 与 search(duckduckgo-free)
     const webSvc = app.ctx.get('web') as {

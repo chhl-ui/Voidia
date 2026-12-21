@@ -8,7 +8,7 @@
  * - `dsh-fs-observation-policy`（写前必读）：新建文件不受限，**覆盖会话没读过的已存在文件**
  *   被拒（`FS_NOT_OBSERVED`），读过之后才能覆盖。
  *
- * 两者都在 `config/voidia.yml` 装配；本文件证明它们在真实 runtime 下按文档语义工作。
+ * 两者都在 `config/prts.yml` 装配；本文件证明它们在真实 runtime 下按文档语义工作。
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

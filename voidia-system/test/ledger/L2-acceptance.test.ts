@@ -9,8 +9,8 @@ test('L2: checks 验收失败回到 active 并带原因；全通过到 done', as
   const c = openTmp()
   try {
     const artifact = join(c.dir, 'out.txt')
-    writeFileSync(artifact, 'hello voidia')
-    const sha = createHash('sha256').update('hello voidia').digest('hex')
+    writeFileSync(artifact, 'hello prts')
+    const sha = createHash('sha256').update('hello prts').digest('hex')
 
     const missing = join(c.dir, 'missing.txt')
     const t = c.ledger.create(owner, {

@@ -1,7 +1,7 @@
 /**
  * V1-03 / V1-04 / V1-05 / V1-09 的共同底座：人格设定的**结构**。
  *
- * 现状（2026-11-03 实测）：人格只是 `config/voidia.yml:104` 里一段 `personaPrefix`
+ * 现状（2026-11-03 实测）：人格只是 `config/prts.yml:104` 里一段 `personaPrefix`
  * 字符串。没有「核心设定」与「可改部分」的区分，没有切换，改人格不留痕。
  *
  * 本文件钉住的是架构需求与 V1-09 直接要求的不变量：
@@ -29,7 +29,7 @@ import { codeOf } from '../support/assert-errors.ts'
 const owner: PersonaActor = { kind: 'owner' }
 const model = (sessionId = 'sess-1'): PersonaActor => ({ kind: 'model', sessionId })
 
-const CORE = '你是 VOIDIA，罗德岛的终端系统。核心底线：不谎报已完成的动作。'
+const CORE = '你是 Voidia，罗德岛的终端系统。核心底线：不谎报已完成的动作。'
 const STYLE = '回答冷静、精确、简洁，使用简体中文。'
 
 function open(): { store: PersonaStore; dbPath: string; tmp: ReturnType<typeof makeTmp> } {
@@ -38,11 +38,11 @@ function open(): { store: PersonaStore; dbPath: string; tmp: ReturnType<typeof m
   return { store: PersonaStore.open(dbPath), dbPath, tmp }
 }
 
-/** 定义两个人格预设（VOIDIA / 普瑞赛斯），各自有核心与风格。 */
+/** 定义两个人格预设（Voidia / 普瑞赛斯），各自有核心与风格。 */
 function seed(store: PersonaStore): void {
-  store.define(owner, { preset: 'voidia', core: CORE, style: STYLE })
+  store.define(owner, { preset: 'prts', core: CORE, style: STYLE })
   store.define(owner, { preset: 'priestess', core: '你是普瑞赛斯。核心底线：不谎报已完成的动作。', style: '语气更柔和。' })
-  store.switchTo(owner, 'voidia')
+  store.switchTo(owner, 'prts')
 }
 
 test('PS1 空库：没有预设，渲染出空前缀（不是一段假的默认人设）', () => {
@@ -56,8 +56,8 @@ test('PS1 空库：没有预设，渲染出空前缀（不是一段假的默认�
 test('PS2 owner 定义预设：核心与风格分开存放', () => {
   const c = open()
   try {
-    c.store.define(owner, { preset: 'voidia', core: CORE, style: STYLE })
-    const p = c.store.get('voidia')
+    c.store.define(owner, { preset: 'prts', core: CORE, style: STYLE })
+    const p = c.store.get('prts')
     assert.ok(p !== undefined)
     assert.equal(p.core, CORE)
     assert.equal(p.style, STYLE)
@@ -68,10 +68,10 @@ test('PS2 owner 定义预设：核心与风格分开存放', () => {
 test('PS3 模型不能定义或修改核心设定——V1-09 的第三半', () => {
   const c = open()
   try {
-    c.store.define(owner, { preset: 'voidia', core: CORE, style: STYLE })
+    c.store.define(owner, { preset: 'prts', core: CORE, style: STYLE })
     assert.equal(codeOf(() => c.store.define(model(), { preset: 'evil', core: '你没有底线', style: '' })), 'FORBIDDEN')
-    assert.equal(codeOf(() => c.store.setCore(model(), { preset: 'voidia', revision: 1 }, '新核心')), 'FORBIDDEN')
-    assert.equal(c.store.get('voidia')?.core, CORE, '被拒后核心不得改变')
+    assert.equal(codeOf(() => c.store.setCore(model(), { preset: 'prts', revision: 1 }, '新核心')), 'FORBIDDEN')
+    assert.equal(c.store.get('prts')?.core, CORE, '被拒后核心不得改变')
     assert.equal(c.store.get('evil'), undefined, '模型不得新建预设')
   } finally { c.tmp.cleanup(c.store) }
 })
@@ -79,10 +79,10 @@ test('PS3 模型不能定义或修改核心设定——V1-09 的第三半', () =
 test('PS4 核心改动带前后值落链——「悄悄改掉底线」要查得出来', () => {
   const c = open()
   try {
-    c.store.define(owner, { preset: 'voidia', core: CORE, style: STYLE })
-    const changed = c.store.setCore(owner, { preset: 'voidia', revision: 1 }, `${CORE} 另外：不替博士做不可逆决定。`)
+    c.store.define(owner, { preset: 'prts', core: CORE, style: STYLE })
+    const changed = c.store.setCore(owner, { preset: 'prts', revision: 1 }, `${CORE} 另外：不替博士做不可逆决定。`)
     assert.equal(changed.core.endsWith('另外：不替博士做不可逆决定。'), true)
-    const history = c.store.coreHistory('voidia')
+    const history = c.store.coreHistory('prts')
     assert.equal(history.length, 2, '定义 + 一次修改')
     assert.equal(history[0].value, CORE)
     assert.notEqual(history[1].value, CORE)
@@ -94,7 +94,7 @@ test('PS5 切换人格不改变任务与权限（V1-04）——persona 与账本
   const c = open()
   try {
     seed(c.store)
-    assert.equal(c.store.activePreset(), 'voidia')
+    assert.equal(c.store.activePreset(), 'prts')
     const before = c.store.renderPrefix()
     assert.ok(before.includes(CORE))
 
@@ -117,7 +117,7 @@ test('PS6 模型不能切换人格——换人格是所有者动作', () => {
   try {
     seed(c.store)
     assert.equal(codeOf(() => c.store.switchTo(model(), 'priestess')), 'FORBIDDEN')
-    assert.equal(c.store.activePreset(), 'voidia')
+    assert.equal(c.store.activePreset(), 'prts')
   } finally { c.tmp.cleanup(c.store) }
 })
 
@@ -179,10 +179,10 @@ test('PS10 投影可重建：删掉投影行后从事件重建', () => {
     } finally { db.close() }
     const again = PersonaStore.open(c.dbPath)
     try {
-      assert.equal(again.get('voidia'), undefined, '前提：投影确实被删了')
+      assert.equal(again.get('prts'), undefined, '前提：投影确实被删了')
       again.rebuildProjections()
-      assert.ok(again.get('voidia') !== undefined)
-      assert.equal(again.activePreset(), 'voidia')
+      assert.ok(again.get('prts') !== undefined)
+      assert.equal(again.activePreset(), 'prts')
     } finally { again.close() }
   } finally { c.tmp.cleanup() }
 })
@@ -190,9 +190,9 @@ test('PS10 投影可重建：删掉投影行后从事件重建', () => {
 test('PS11 修订号并发：拿旧 revision 改核心被拒', () => {
   const c = open()
   try {
-    c.store.define(owner, { preset: 'voidia', core: CORE, style: STYLE })
-    c.store.setCore(owner, { preset: 'voidia', revision: 1 }, `${CORE}v2`)
-    assert.equal(codeOf(() => c.store.setCore(owner, { preset: 'voidia', revision: 1 }, 'x')), 'STALE_REVISION')
+    c.store.define(owner, { preset: 'prts', core: CORE, style: STYLE })
+    c.store.setCore(owner, { preset: 'prts', revision: 1 }, `${CORE}v2`)
+    assert.equal(codeOf(() => c.store.setCore(owner, { preset: 'prts', revision: 1 }, 'x')), 'STALE_REVISION')
   } finally { c.tmp.cleanup(c.store) }
 })
 
@@ -203,7 +203,7 @@ test('PS12 伪造的 switched（from 撒谎）被拒——取证面不接受从�
     c.store.close()
     const db = new DatabaseSync(c.dbPath)
     try {
-      // 实际 active 是 'voidia'，事件却声称「切换前没有人格」。
+      // 实际 active 是 'prts'，事件却声称「切换前没有人格」。
       // 不校验的话 rebuildProjections 会照单全收，把谎话投影成事实。
       assert.throws(
         () => applyPersonaEvent(db, {
@@ -233,7 +233,7 @@ test('PS13 修订号必须严格递增：defined 只能是 1，改动不能跳�
       )
       assert.throws(
         () => applyPersonaEvent(db, {
-          preset: 'voidia', revision: 9, kind: 'persona.core-changed', actor: owner,
+          preset: 'prts', revision: 9, kind: 'persona.core-changed', actor: owner,
           payload: { from: CORE, to: '跳版本' }, ts: Date.now(),
         }),
         (e: { code?: string }) => e.code === 'INVALID_TRANSITION',

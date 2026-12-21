@@ -1,4 +1,4 @@
-# VOIDIA 已闭环历史归档（2026-11）
+# PRTS 已闭环历史归档（2026-11）
 
 > 本文件从 `docs/TODO.md` 迁出，完整保留 2026-11 月度已闭环条目的实测记录、锚点与回归证据，避免主待办文件膨胀。活跃待办与首版对照表见 [`../TODO.md`](../TODO.md)。
 
@@ -6,11 +6,11 @@
 
 ## 1. 已闭环的工程专项与实测条目（原 §C 已勾选项）
 
-- [x] **看门狗没打出来（第五次复现暴露；同晚已修）**：`C:\voidia-ops\strata-repro-watch.mjs` 无 verdict、无 kill 日志；采样在 19:32:18 之后彻底停写，而引擎日志继续写到 58s。**推断（待下一轮验证）**：3s 采样走 `spawnSync` 调 PowerShell/WMI + nvidia-smi，停滞瞬间阻塞了事件循环，0.5s 轮询与 5s 判定一起被饿死——不是 5s 阈值太慢（当时距崩还有 58s）。**修法（已落地）**：三进程拆分——`strata-stall-killer.mjs` 只读日志 + 5s 判定 + kill、不碰 WMI；`strata-sampler.mjs` 异步 `execFile` 采样并写心跳；`strata-repro2.mjs` 编排与收尾。假日志自检（停滞 kill / 正常退出）两条路径通过。
+- [x] **看门狗没打出来（第五次复现暴露；同晚已修）**：`C:\prts-ops\strata-repro-watch.mjs` 无 verdict、无 kill 日志；采样在 19:32:18 之后彻底停写，而引擎日志继续写到 58s。**推断（待下一轮验证）**：3s 采样走 `spawnSync` 调 PowerShell/WMI + nvidia-smi，停滞瞬间阻塞了事件循环，0.5s 轮询与 5s 判定一起被饿死——不是 5s 阈值太慢（当时距崩还有 58s）。**修法（已落地）**：三进程拆分——`strata-stall-killer.mjs` 只读日志 + 5s 判定 + kill、不碰 WMI；`strata-sampler.mjs` 异步 `execFile` 采样并写心跳；`strata-repro2.mjs` 编排与收尾。假日志自检（停滞 kill / 正常退出）两条路径通过。
 - [x] **受控复现第六次（2026-11-14 19:43）：看门狗生效，蓝屏照旧——进程级 kill 不能阻止 0x116**：r3 于 19:41:34 起，19:43:00 在 96,118 的预填写入停在 90,611（94.3%），**本轮没有发生压缩**；killer 在停滞 5.1s 时判定并 kill `strata.exe`（`kill.json` 19:43:06.755），编排器随即掐掉被验收子进程。**0x116 于 19:43:23.8 发生**（dump `111426-11390-01`；19:43:49 重启，BugCheck 1001 于 19:44:01，参数 `0xffffffffc000009a, 0x4` 同签名）——TDR 的 WATCHDOG dump 在 19:43:03.4 已生成，kill 落在 TDR 之后 3.4 秒、bugcheck 之前约 17 秒。cdb 分析：117 栈 `dxgmms2!VidSchiCheckHwProgress`→`VidSchiReportHwHang`→`dxgkrnl!TdrIsRecoveryRequired`，负责模块 nvlddmkm（+0x1992a30）；116 栈 `dxgkrnl!TdrBugcheckOnTimeout` ← `ADAPTER_RENDER::Reset` ← nvlddmkm+0x1992de0——**GPU 复位本身失败**。崩前最后健康采样 19:43:02：commit 20.85 GiB、显存 1,354 MiB、RSS 44.9 GB；19:43:05 的采样调 WMI 失败（`psError`），说明 system 在那一秒已经在恶化。**判读：0x116 是 GPU/驱动层的 TDR，`reading the prompt` 停滞是它的表现，引擎进程在不在不影响 bugcheck。** 因此本机不再跑 262144 长跑（这次在第 3 次请求 / 96k 就崩，不是轮数或压缩触发）；V1-08 长档走官方 API；128K 工作窗口保留，但本机 GPU 有同签名崩溃风险，长会话不在本机跑。
 
-- [x] **人格热切换（2026-11-14，G）**：`/persona` 不再提示「切换后需重启」。改法：人格前缀不再经 DSH config 下发（config 只收字符串，`dsh-system-prompt/lib/index.js:236` 在构造时把它固化成 section），改为运行时注册独立 section（`src/runtime/persona-section.ts`，名字 `voidia-persona`、order 0 对齐 `DEPLOYMENT_PERSONA_PREFIX`），`text` 传**函数**——DSH 每次装配都重算（`lib/index.js:386`），而 `PersonaStore.renderPrefix()` 进程内不缓存（`persona/store.ts:203`），两条合起来切换下一回合生效。注册点在 `start.ts` 的 `appReady.commit()` 之后（prepare 回调早于 config-tree 挂载，那里 `systemPrompt` 还不可用）；拿不到 service 时 `console.error` 大声报错，不静默丢人格。**验证**：`test/runtime/persona-section.test.ts` PS1—PS5（先红后绿，故意把 `text` 改回字符串时 PS2/PS5 红）；`test/runtime/persona-boundary-live.test.ts` PB1/PB2 用真实 `startRuntime` + `systemPrompt.assemble()` 端到端验证「另一连接切预设后同一进程装配跟着变」；runtime 全套 **582 pass / 0 fail**、`tsc` exit 0。**未验证**：真机 `voidia chat` 里手动 `/persona` 的实际观感（live 测试已覆盖同一路径，但没在真人会话里看输出）。
-- [x] **情绪峰值采样（2026-11-14，E；2026-11-21 升级为按 turn 发生时刻取值）**：修掉「惦记」路径在生产永不触发的机械原因。实测链条：`importance = 0.5 + 0.35×valence`，但写入时读的是 `emotion.get().valence`——**已按 3h 半衰期衰减的当前值**（`emotion/store.ts:123`），而事实巩固由空闲调度触发，等它跑起来峰值早衰减掉；生产 59 条事实最高 **0.542**（反推采样时 valence≈0.12），门槛是 `DEFAULT_FACT_MIN_IMPORTANCE = 0.6`。**降阈值救不了**：实测 0.55 仍 eligible=0（max 0.542 < 0.55），降到 0.5 才 50 条 —— 而 0.5 是 `assertFact` 的基线兜底值，等于取消筛选。改法：新增 `EmotionStore.peakValenceSince(sinceMs, untilMs?)` 只读查事件链取窗口内 `MAX(valence)`，`start.ts` 的 `currentValence(atMs?)` 回调改成「峰值优先、无事件才回落衰减值」，窗口默认 6h（2 个半衰期，`VOIDIA_EMOTION_PEAK_WINDOW_MS`）；**2026-11-21 补齐**：`consolidateFacts` 按来源 turn 的 `occurred_at_ms` 传入 `atMs`，在 `[atMs - 6h, atMs + 60_000]` 窗口内取峰值（同批同时间戳缓存复用），彻底消除「巩固延迟越久、情绪衰减越多」的时间错位。**验证**：`test/emotion/peak-valence.test.ts` PV1—PV5、`test/memory/importance-valence.test.ts` E1—E5、`tsc` exit 0。
+- [x] **人格热切换（2026-11-14，G）**：`/persona` 不再提示「切换后需重启」。改法：人格前缀不再经 DSH config 下发（config 只收字符串，`dsh-system-prompt/lib/index.js:236` 在构造时把它固化成 section），改为运行时注册独立 section（`src/runtime/persona-section.ts`，名字 `prts-persona`、order 0 对齐 `DEPLOYMENT_PERSONA_PREFIX`），`text` 传**函数**——DSH 每次装配都重算（`lib/index.js:386`），而 `PersonaStore.renderPrefix()` 进程内不缓存（`persona/store.ts:203`），两条合起来切换下一回合生效。注册点在 `start.ts` 的 `appReady.commit()` 之后（prepare 回调早于 config-tree 挂载，那里 `systemPrompt` 还不可用）；拿不到 service 时 `console.error` 大声报错，不静默丢人格。**验证**：`test/runtime/persona-section.test.ts` PS1—PS5（先红后绿，故意把 `text` 改回字符串时 PS2/PS5 红）；`test/runtime/persona-boundary-live.test.ts` PB1/PB2 用真实 `startRuntime` + `systemPrompt.assemble()` 端到端验证「另一连接切预设后同一进程装配跟着变」；runtime 全套 **582 pass / 0 fail**、`tsc` exit 0。**未验证**：真机 `prts chat` 里手动 `/persona` 的实际观感（live 测试已覆盖同一路径，但没在真人会话里看输出）。
+- [x] **情绪峰值采样（2026-11-14，E；2026-11-21 升级为按 turn 发生时刻取值）**：修掉「惦记」路径在生产永不触发的机械原因。实测链条：`importance = 0.5 + 0.35×valence`，但写入时读的是 `emotion.get().valence`——**已按 3h 半衰期衰减的当前值**（`emotion/store.ts:123`），而事实巩固由空闲调度触发，等它跑起来峰值早衰减掉；生产 59 条事实最高 **0.542**（反推采样时 valence≈0.12），门槛是 `DEFAULT_FACT_MIN_IMPORTANCE = 0.6`。**降阈值救不了**：实测 0.55 仍 eligible=0（max 0.542 < 0.55），降到 0.5 才 50 条 —— 而 0.5 是 `assertFact` 的基线兜底值，等于取消筛选。改法：新增 `EmotionStore.peakValenceSince(sinceMs, untilMs?)` 只读查事件链取窗口内 `MAX(valence)`，`start.ts` 的 `currentValence(atMs?)` 回调改成「峰值优先、无事件才回落衰减值」，窗口默认 6h（2 个半衰期，`PRTS_EMOTION_PEAK_WINDOW_MS`）；**2026-11-21 补齐**：`consolidateFacts` 按来源 turn 的 `occurred_at_ms` 传入 `atMs`，在 `[atMs - 6h, atMs + 60_000]` 窗口内取峰值（同批同时间戳缓存复用），彻底消除「巩固延迟越久、情绪衰减越多」的时间错位。**验证**：`test/emotion/peak-valence.test.ts` PV1—PV5、`test/memory/importance-valence.test.ts` E1—E5、`tsc` exit 0。
 - [x] **压缩摘要宿主桥（2026-11-21，P2 写入侧补齐）**：`src/runtime/compaction-summary-bridge.ts`（`attachCompactionSummaryBridge`）订阅 DSH `session/event` 的 `compaction/summary`，把每次上下文压缩生成的摘要自动落入 `MemoryStore.putSummary`（`summaryId: 'compact-' + compactionId`，`subjectKind: 'compaction'`，`subjectId: sessionId`，并从 `shadowedRange`/`shadowedSeqs` 提取 `sourceTurnIds`），同时触发 `compactedSessions.add(sessionId)` 释放 2400→4000 记忆注入压缩压力预算。回归：`test/runtime/compaction-summary-bridge.test.ts` CSB1—CSB2。
 - [x] **P2b 所有者通道「中止当前回合」（2026-11-21）**：`owner-protocol.ts` 新增 `AbortRequest { type: 'abort' }`；`terminal-server.ts` 收到 `{ type: 'abort' }` 或 `/abort` 走旁路，先按 `false`（fail-closed）结算待决审批，再调 `abortHandler`（由 `buildOwnerChatDeps` 接 `ChatDeps.onAbortRegister` → `agent.cancel({ kind: 'user' })`），不排入下一轮 prompt 队列。回归：`test/runtime/terminal-abort.test.ts` AB1—AB3。
 - [x] **本地推理底座切换至 `llama.cpp · Sage-A1.5` 并退役可选列表中的 `strata`（2026-11-22～11-23，`303c2ce` / `0e9e6a5` + 本轮收口）**：新增 `llama-sage-q4`（128K，`127.0.0.1:18080`）与 `llama-sage-q8`（64K）预设及 `src/runtime/anthropic-sse-compat.ts` 本地 Anthropic SSE `tool_use` 兼容层；`listSelectableProfiles()` 将 6 次触发 `0x116` 的 `strata` 移出可选清单（保留 `resolveProfile('strata')` 兼容历史文件）；本轮将 `DEFAULT_LOCAL_FALLBACK.targetProfile` 从残留的 `'strata'` 修正为 `'llama-sage-q4'`（回归 `test/runtime/model-profile.test.ts` MP11）。
@@ -18,10 +18,10 @@
 - [x] **玻璃盒工作台通道、`owner/mutate` 确定性直操、`/effort` 热切与 6 链库归档收口（2026-11-22～11-23，`c42f639` / `c17d547` / `cca8727` / `0e9e6a5` / `fd3711c` + 本轮收口）**：`chat-serve.ts` 接通 `owner-query`（含 `proactive` / `assets` / `devices` / `health` / `persona` / `model`）与 `owner-mutate`（固定 owner actor + `state/patch` + `[owner-ui]` 回执），桌面默认切入 `glass` 工作台；新增 `/effort <off|low|high|max>` 思考强度热切；本轮在 `src/cli/archive.ts` 补齐第 6 条哈希链库 `meta-assets.sqlite` 的导出、SHA256、表计数与断链校验（回归 `test/cli/archive-all-chains.test.ts` AC1—AC4）。
 - [x] **后台异步分派（`/dispatch --bg` · `/bg`）与科研盲验（`/verify-clean`）接入所有者通道（2026-11-23）**：`buildOwnerChatDeps` 透传 `app.backgroundActors`；新增 `/dispatch --bg [--task <id>] <指令>` 非阻塞入队（后台遇未授权动作经 `blockForApproval` 转 `blocked` 并推 `action.card`）与 `/bg [list | cancel <jobId>]`；新增 `/verify-clean [<taskId>] [--deny <源码,...>] [--bench <基准,...>] [--no-repro] [--apply]` 派生 Clean-Room 读隔离验证子会话并将盲验回执锚入账本 `task.noted`（回归 `test/cli/background-and-cleanroom-commands.test.ts` BG-CMD1/2、CR-CMD1/2）。
 - [x] **调优维护 M1–M2 + 本地 `Sage-A1.5` 与全库认知编译实测（2026-11-23）**：
-  1. **巩固与摘要去 Strata 硬编码（M1a）**：`src/runtime/memory-scheduler.ts` 新增 `resolveConsolidateOpenAiTarget` / `resolveSummaryOpenAiTarget`，默认指向 `127.0.0.1:18080/v1` + `sage-a1.5-q4` 并跟随本地 `DEEPSEEK_BASE_URL` / `VOIDIA_LLM_MODEL`；本机残留 `VOIDIA_CONSOLIDATE_MODEL=qwen3.8-flash-next-iq3_xxs` 在非 `:8080` 下自动迁移至当前本机模型（回归 `CP6`/`CP7`）。
+  1. **巩固与摘要去 Strata 硬编码（M1a）**：`src/runtime/memory-scheduler.ts` 新增 `resolveConsolidateOpenAiTarget` / `resolveSummaryOpenAiTarget`，默认指向 `127.0.0.1:18080/v1` + `sage-a1.5-q4` 并跟随本地 `DEEPSEEK_BASE_URL` / `PRTS_LLM_MODEL`；本机残留 `PRTS_CONSOLIDATE_MODEL=qwen3.8-flash-next-iq3_xxs` 在非 `:8080` 下自动迁移至当前本机模型（回归 `CP6`/`CP7`）。
   2. **哨兵双记账过滤与 `serve.log` 进程内落盘（M1b/M1c）**：`closure-sentinel.ts` 排除无 `chain` 的单链 `memory-inject` `skipped` 记录防 `assemblyDropRate=100%` 假告警并按 `recordLimit * 2` 采样（回归 `CS6`）；新增 `src/runtime/serve-log.ts` 由 `chat-serve.ts` 进程内追加并单级轮转 `<dataRoot>/serve.log`（回归 `SL1`/`SL2`）；`clean-room-verifier` 与 `background-actors` 默认超时统一接入 `resolveTurnTimeoutMs()`。
-  3. **生产库 `C:\voidia-data` 积压回填（M2）**：真机起 `llama-sage-q4` + CPU `bge-m3`，完成 12 条积压 turn 的事实抽取核验与向量补齐（现 `fact 59`、`policy_rule 15`、`turn 324`、`world_state 28` 全部 100% 入向量索引，`verifyChain` 1295 事件 ok）。
-  4. **本地 `Sage-A1.5-Q4` 真机边界实测与 `-np 1` 避坑结论（E2）**：① `OpenAIGenerator` 的 `enable_thinking: false` 在 `:18080` 原生生效（407ms、67.8 t/s、零多余 `reasoning_content`）；② `scripts/verify-v1-06-extract.mjs` 真机 **7/7 PASS**（命中 9/10、多余 0、3 条更正全取代、3 条删除全消失）；③ **`kv_unified` 关键避坑实测**：默认不传 `-np 1` 时 `llama-server b12626` 启用 `kv_unified = 'true'`（`C:\local-llm\logs\voidia-llama-auto.log` 实测单会话连续 7 轮至 `18,267` token、`71–74 t/s` 零崩溃，仅在 4 个独立会话同时灌满 4 个 slot 时会因显存紧缩减速）；而**裸传 `-np 1` 会使引擎自动切为 `kv_unified = 'false'`**，实测在 ~11.5K token 时触发用户态退出 `CUDA error: an illegal memory access was encountered`（`ggml-cuda.cu:1092`，日志 `C:\local-llm\logs\e2-llama-sage-q4-np1.log`，未触发 0x116 蓝屏）。结论：**保持默认参数（不传裸 `-np 1`，保留 `kv_unified='true'`）**。
+  3. **生产库 `C:\prts-data` 积压回填（M2）**：真机起 `llama-sage-q4` + CPU `bge-m3`，完成 12 条积压 turn 的事实抽取核验与向量补齐（现 `fact 59`、`policy_rule 15`、`turn 324`、`world_state 28` 全部 100% 入向量索引，`verifyChain` 1295 事件 ok）。
+  4. **本地 `Sage-A1.5-Q4` 真机边界实测与 `-np 1` 避坑结论（E2）**：① `OpenAIGenerator` 的 `enable_thinking: false` 在 `:18080` 原生生效（407ms、67.8 t/s、零多余 `reasoning_content`）；② `scripts/verify-v1-06-extract.mjs` 真机 **7/7 PASS**（命中 9/10、多余 0、3 条更正全取代、3 条删除全消失）；③ **`kv_unified` 关键避坑实测**：默认不传 `-np 1` 时 `llama-server b12626` 启用 `kv_unified = 'true'`（`C:\local-llm\logs\prts-llama-auto.log` 实测单会话连续 7 轮至 `18,267` token、`71–74 t/s` 零崩溃，仅在 4 个独立会话同时灌满 4 个 slot 时会因显存紧缩减速）；而**裸传 `-np 1` 会使引擎自动切为 `kv_unified = 'false'`**，实测在 ~11.5K token 时触发用户态退出 `CUDA error: an illegal memory access was encountered`（`ggml-cuda.cu:1092`，日志 `C:\local-llm\logs\e2-llama-sage-q4-np1.log`，未触发 0x116 蓝屏）。结论：**保持默认参数（不传裸 `-np 1`，保留 `kv_unified='true'`）**。
   5. **全库 24.6 万条认知编译规模化实测与 `PolicyMem` 强插门控修复（E1/E1b）**：详见 `docs/memory-eval-inventory-2026-11-14.md` §九。全库规则编译证明 `PolicyMem` 在无 LLM 抽取时无法覆盖隐式偏好（仍 `3.3%`），且暴露 `POLICY_SEMANTIC_EXPAND_WEIGHT=0.94` 对客观计数/时间查询无差别强插导致全库掉分 `-1.25pp`（`45.09% → 43.84%`）；已在 `src/memory/policy-mem.ts` 增加 `isPreferenceSeekingQuery` 意图门控修复（回归 `CC9` 先红后绿）。
 - [x] **大体积核心文件内聚子模块拆解（2026-11-21）**：
   - `src/runtime/start.ts`（1876→1529 行）：抽离 `src/runtime/authority-wiring.ts` 与 `src/runtime/ledger-wiring.ts`（回归 `test/runtime/modular-wiring.test.ts` MW1—MW2）；
@@ -49,31 +49,31 @@
 - [x] **`chat:serve` 缺 memory 接线 —— 2026-11-14 已修**：`src/cli/chat-serve.ts` 原来给 `runChat` 的 deps 没传 `memory: app.memory`，导致远端所有者通道的 `/memory` `/forget` `/correct` `/intent` 一律报「未配置记忆库」；连带 `/accept` 里的 `recordOutcomeEmotion`（DESIGN-05/08：skill-outcome 与经验事实）在远端被跳过。本地 `chat-main.ts:97` 有传，所以只在 serve 出现。**修法**：新增 `src/cli/owner-chat-deps.ts` 的 `buildOwnerChatDeps`，`chat-serve.ts` 与 `terminal-pipe.test.ts` 的 rig 共用同一组装点，`memory` 只在这里接一次。回归：`test/cli/owner-chat-deps.test.ts`（字段契约）、`terminal-pipe.test.ts` ⑥b（`/intent list` 不报未配置）与 ⑫c（入口必须走 builder）。全量 **1221 pass / 0 fail**（2026-11-14，干净 PSModulePath），`tsc -p .` exit 0；真实 `chat:serve` 冒烟：`/intent list` → 「没有未触发的意图」、`/memory 咖啡` → 「无命中」。
   **补记（同日 session O）**：上一句「干净 PSModulePath」的前提已不存在——该污染本身已被修掉（见下一条），现在继承 pwsh 7 的 `PSModulePath` 跑全量也全绿。
 
-- [x] **`PSModulePath` 污染：workspace-acl 读 ACL 假失败 —— 2026-11-14 已修**：从 pwsh 7 启动 VOIDIA（或从 DSH 的 pwsh 跑 `npm test`）时，子进程继承 `PSModulePath`；`src/sandbox/workspace-acl.ts` 里 `powershell.exe`（5.1）的 `Get-Acl` 会先命中 PS7 的 `Microsoft.PowerShell.Security` 并加载失败（`CouldNotAutoloadMatchingModule`），脚本**仍以 0 退出**、输出 `{"protected":null,"rules":[]}`——读回看着成功、实际是空壳。表现为约 8 条 workspace-acl 假红，以及「工作区含 `.git` 且从 pwsh 7 直接启动」时启动被拒（`C:\voidia-workspace` 无 `.git` 未触发，故生产未暴露）。**修法**：`realExec` 改走导出的 `aclChildEnv()`——合并 env 之后 `delete PSModulePath`，让 5.1 用自身 `$PSHOME` 的模块。**复现口径**：必须用 node 的 `spawnSync` 直 spawn `powershell.exe`；从 pwsh 里用 `&` 调用**不复现**（2026-11-14 实测，别据此判「没问题」）。回归：`test/sandbox/workspace-acl.test.ts` T11（剥变量、且显式传回也剥）/ T12（污染 env 下真实读回，先红后绿）；修后 T2（原本复现该假红）直接转绿，全量 1224 pass / 0 fail **未清洗 PSModulePath**（101.9s）。
+- [x] **`PSModulePath` 污染：workspace-acl 读 ACL 假失败 —— 2026-11-14 已修**：从 pwsh 7 启动 PRTS（或从 DSH 的 pwsh 跑 `npm test`）时，子进程继承 `PSModulePath`；`src/sandbox/workspace-acl.ts` 里 `powershell.exe`（5.1）的 `Get-Acl` 会先命中 PS7 的 `Microsoft.PowerShell.Security` 并加载失败（`CouldNotAutoloadMatchingModule`），脚本**仍以 0 退出**、输出 `{"protected":null,"rules":[]}`——读回看着成功、实际是空壳。表现为约 8 条 workspace-acl 假红，以及「工作区含 `.git` 且从 pwsh 7 直接启动」时启动被拒（`C:\prts-workspace` 无 `.git` 未触发，故生产未暴露）。**修法**：`realExec` 改走导出的 `aclChildEnv()`——合并 env 之后 `delete PSModulePath`，让 5.1 用自身 `$PSHOME` 的模块。**复现口径**：必须用 node 的 `spawnSync` 直 spawn `powershell.exe`；从 pwsh 里用 `&` 调用**不复现**（2026-11-14 实测，别据此判「没问题」）。回归：`test/sandbox/workspace-acl.test.ts` T11（剥变量、且显式传回也剥）/ T12（污染 env 下真实读回，先红后绿）；修后 T2（原本复现该假红）直接转绿，全量 1224 pass / 0 fail **未清洗 PSModulePath**（101.9s）。
 
 - [x] **`chat-main.ts` 收拢到共享 builder —— 2026-11-14 已修**：本地 REPL 此前自己拼 `ChatDeps`，比 `chat-serve` 少 `dispatch`（`/dispatch` 因此只在远端可用），上一轮「统一接线」只覆盖了 owner channel。现在两个入口都调 `buildOwnerChatDeps`：`out` 与 `onIdle` 显式传入，`term` 变可选——传 = 远端（模型增量/审批通道/回合结束接管道），不传 = 本地（增量由 `chat.ts` 落到 `out`，审批保留本地 `[y/N]` 交互，**不塞假通道**）。本地 `sessionId` 不传，保持「每次启动新会话」。**副作用（有意）**：`/dispatch` 本地也可用。回归：`test/cli/owner-chat-deps.test.ts` 新增本地形态用例（onAssistantDelta/approvalChannel/onTurnEnd 均缺省、memory/ledger 同一处组装）、`terminal-pipe.test.ts` ⑫c 改为同时检查 `chat-serve.ts` 与 `chat-main.ts`；terminal-pipe 15/15。
 
-- [x] **远端 `/accept` 学习回写真机复测 —— 2026-11-14 已验（Strata + 真 chat:serve）**：真机建冒烟任务 `task-3794f6d7-fe01-4ce4-a012-07b082b5f5d7`（标题带「冒烟：只验证验收回写链路」）→ 模型 `voidia_task_list` + `voidia_task_claim_done` → `/accept`。三条链路都落库，可逐条复查：
+- [x] **远端 `/accept` 学习回写真机复测 —— 2026-11-14 已验（Strata + 真 chat:serve）**：真机建冒烟任务 `task-3794f6d7-fe01-4ce4-a012-07b082b5f5d7`（标题带「冒烟：只验证验收回写链路」）→ 模型 `prts_task_list` + `prts_task_claim_done` → `/accept`。三条链路都落库，可逐条复查：
   - `skills.sqlite` `skill_events` seq 53–55：`skill.offered` 带 `taskId=task-3794f6d7…`（三条 active 技能在真实回合里被注入并记账，DESIGN-04 连接键成立）；
   - `emotion.sqlite` seq 55：`actor={component:'skill-outcome'}`、`payload={label:'欣慰',valence:0.5,arousal:0.35,reason:'任务 task-3794f6d7… 验收通过；在场技能：sk-6eada982-、sk-9a4d0782-、sk-30157493-'}`（DESIGN-05）；
   - `memory.sqlite` `memory_events` seq 1266：`fact.asserted`，`fact-cace207a`，`subject=我 / predicate=做过 / confirmation_basis=verifier / provenance=inferred / slot=任务标题 / derived_from_task_id=task-3794f6d7…`（DESIGN-08；经验事实在**远端 serve 进程**里写出，正是上一轮缺 `memory` 接线时被跳过的那一步）。
   即上一轮挂账的「接线已通、行为未验收」由此核销；也顺带修正上一轮的口径：serve 缺 `memory` 时被跳过的是**经验事实**，`skill-outcome` 情绪当时仍会写（它只依赖 emotion 库）。
 
-- [x] **默认沙箱的风险可见化 + 工具面清单自证 + 文档失真题（2026-11-14 审计后修）**：审计实测默认 `local` 后端**没有读隔离**——模型 shell 能读 `C:\voidia-data\secrets\deepseek.key`（`READ_OK len=35`），Low IL 只挡它连所有者管道，不挡读文件。默认值按 §E 的决定维持 local，因此只在启动时把风险说出来：新增 `src/sandbox/backend-warning.ts` 的纯函数 `readIsolationWarning`（local 返回一行含数据根与 appcontainer 出口的 `console.warn`，appcontainer 返回 undefined），`startRuntime` 在解析后端后调用。同轮修 `toolNames` 漏 `voidia_subtask`（注册回执 29 vs 实际 30，与 `start.ts` 自己的「漏一个工具集断言就静默变绿」注释冲突）：`createSubtaskTool` 补 `names`，`start.ts` 的 `toolNames` 汇入。回归：`test/sandbox/backend-warning.test.ts` BW1—BW3、`test/runtime/tool-surface.test.ts` TS1（均先红后绿）。**文档失真四条同轮修正**：README 的「local 写不了工作区」（实测可写，真正的差异是无读隔离）与「联网工具需 `VOIDIA_WEB_SEARCH` 挂载」（实际按 `secrets/firecrawl.key` 挂载）；AGENTS 的 `voidia verify`（无此命令）与 P0-2b「未做」（已在 `src/memory/session-purge.ts` + `/forget-session`）；另修 AGENTS 的 K2a 覆盖范围（net 早已纳入，只有 exec/system/tool 未管）与任务工具数 13→14。**同轮测试稳定性**：全量首跑暴露 `emotion-memory.test.ts` ME7 用真实时钟测 50ms 冷却——并发负载下两次 fire 间隔被拉长，冷却内也写了第二条（假红）；`attachMemoryInjection` 增可选 `now` 注入（缺省 `Date.now`），ME7 改为逐毫秒推进（40ms 内不写 / 60ms 写），确定性通过。修后全量 **1228 pass / 0 fail**（103.5s，228 个测试文件）、`tsc -p .` exit 0。
+- [x] **默认沙箱的风险可见化 + 工具面清单自证 + 文档失真题（2026-11-14 审计后修）**：审计实测默认 `local` 后端**没有读隔离**——模型 shell 能读 `C:\prts-data\secrets\deepseek.key`（`READ_OK len=35`），Low IL 只挡它连所有者管道，不挡读文件。默认值按 §E 的决定维持 local，因此只在启动时把风险说出来：新增 `src/sandbox/backend-warning.ts` 的纯函数 `readIsolationWarning`（local 返回一行含数据根与 appcontainer 出口的 `console.warn`，appcontainer 返回 undefined），`startRuntime` 在解析后端后调用。同轮修 `toolNames` 漏 `prts_subtask`（注册回执 29 vs 实际 30，与 `start.ts` 自己的「漏一个工具集断言就静默变绿」注释冲突）：`createSubtaskTool` 补 `names`，`start.ts` 的 `toolNames` 汇入。回归：`test/sandbox/backend-warning.test.ts` BW1—BW3、`test/runtime/tool-surface.test.ts` TS1（均先红后绿）。**文档失真四条同轮修正**：README 的「local 写不了工作区」（实测可写，真正的差异是无读隔离）与「联网工具需 `PRTS_WEB_SEARCH` 挂载」（实际按 `secrets/firecrawl.key` 挂载）；AGENTS 的 `prts verify`（无此命令）与 P0-2b「未做」（已在 `src/memory/session-purge.ts` + `/forget-session`）；另修 AGENTS 的 K2a 覆盖范围（net 早已纳入，只有 exec/system/tool 未管）与任务工具数 13→14。**同轮测试稳定性**：全量首跑暴露 `emotion-memory.test.ts` ME7 用真实时钟测 50ms 冷却——并发负载下两次 fire 间隔被拉长，冷却内也写了第二条（假红）；`attachMemoryInjection` 增可选 `now` 注入（缺省 `Date.now`），ME7 改为逐毫秒推进（40ms 内不写 / 60ms 写），确定性通过。修后全量 **1228 pass / 0 fail**（103.5s，228 个测试文件）、`tsc -p .` exit 0。
 
-- [x] **`chargeUsage` 接线：预算开始真的生效（D5，2026-11-14）**：此前 `ledger.chargeUsage` 在 `src/` 零调用点，usage 恒 0，`/budget` 设了也不会有任何效果。现在 `start.ts` 在**回合边界**（`agent/turn-stopping`）把本回合用量写进绑定任务：`rounds` +1（一次回合，不是一次模型调用——工具循环一回合可能多次调模型）、`ms` = `agent/inbox/claimed` → turn-stopping 的墙钟、`costUsd` = 该回合每个 `agent/assistant-stream` usage chunk 经 `priceOf` 折算后累加（与 cost.sqlite 同一价表；单价未配为 0）。只为 `taskForSession(sessionId)` 有绑定的会话计费（时钟/子任务会话不绑定），写失败只打日志、不改回合结果。回归 `test/runtime/task-usage-charging.test.ts` U1（rounds/ms/costUsd）/ U2（未绑定不计）/ U3（`maxRounds=0` → blocked，by=system）；`task-loop` 负向⑥改为查 `task.noted` 事件正文（不再钉 revision 差值——每回合会多一条 `usage.charged`）。全量 **1231 pass / 0 fail**（101.7s，229 个测试文件）、`tsc -p .` exit 0。**真机冒烟（同日晚）**：真 `chat:serve` + Strata，`/task 用量计费真机冒烟（D5）` → 一句「好了」的回合结束后账本 usage = `{"costUsd":0,"rounds":1,"ms":3031}`（task-f8f9a908，随后 `/cancel`，costUsd 0 因单价未配）；即真实入口的回合边界计费成立。**仍未做**：consolidation 侧费用（`cost.record` 只记 `kind:'model'`）；`VOIDIA_PRICE_*` 未配时 usd 恒 0。
+- [x] **`chargeUsage` 接线：预算开始真的生效（D5，2026-11-14）**：此前 `ledger.chargeUsage` 在 `src/` 零调用点，usage 恒 0，`/budget` 设了也不会有任何效果。现在 `start.ts` 在**回合边界**（`agent/turn-stopping`）把本回合用量写进绑定任务：`rounds` +1（一次回合，不是一次模型调用——工具循环一回合可能多次调模型）、`ms` = `agent/inbox/claimed` → turn-stopping 的墙钟、`costUsd` = 该回合每个 `agent/assistant-stream` usage chunk 经 `priceOf` 折算后累加（与 cost.sqlite 同一价表；单价未配为 0）。只为 `taskForSession(sessionId)` 有绑定的会话计费（时钟/子任务会话不绑定），写失败只打日志、不改回合结果。回归 `test/runtime/task-usage-charging.test.ts` U1（rounds/ms/costUsd）/ U2（未绑定不计）/ U3（`maxRounds=0` → blocked，by=system）；`task-loop` 负向⑥改为查 `task.noted` 事件正文（不再钉 revision 差值——每回合会多一条 `usage.charged`）。全量 **1231 pass / 0 fail**（101.7s，229 个测试文件）、`tsc -p .` exit 0。**真机冒烟（同日晚）**：真 `chat:serve` + Strata，`/task 用量计费真机冒烟（D5）` → 一句「好了」的回合结束后账本 usage = `{"costUsd":0,"rounds":1,"ms":3031}`（task-f8f9a908，随后 `/cancel`，costUsd 0 因单价未配）；即真实入口的回合边界计费成立。**仍未做**：consolidation 侧费用（`cost.record` 只记 `kind:'model'`）；`PRTS_PRICE_*` 未配时 usd 恒 0。
 
-- [x] **模型 profile 两个入口统一（2026-11-14 审计修正）**：此前只有 `chat-serve.ts` 读 `<dataRoot>/model-profile.json`；而 `voidia-chat.cmd` 跑的是 `npm run chat`（`chat-main.ts`），所以桌面端或 `/model` 切到 Strata 后，用 .cmd 启动仍打官方端点——切换看起来「没生效」。**修法**：`src/runtime/model-profile.ts` 抽 `applyProfileEnv(dataRoot, env?)`（文件不存在返回 undefined、不接管；`undefined` 值用于清 `DEEPSEEK_BASE_URL`/`VOIDIA_LLM_MODEL`），`chat-serve` 与 `chat-main` 共用；`/model` 的提示文案改为「重启当前入口」。回归 `test/runtime/model-profile-apply.test.ts` MP1—MP4（strata 四项 env、无文件不接管、切回官方清变量、源码守卫两个入口都必须调）。全量 **1235 pass / 0 fail**（103.7s，230 个测试文件）、`tsc -p .` exit 0。
+- [x] **模型 profile 两个入口统一（2026-11-14 审计修正）**：此前只有 `chat-serve.ts` 读 `<dataRoot>/model-profile.json`；而 `prts-chat.cmd` 跑的是 `npm run chat`（`chat-main.ts`），所以桌面端或 `/model` 切到 Strata 后，用 .cmd 启动仍打官方端点——切换看起来「没生效」。**修法**：`src/runtime/model-profile.ts` 抽 `applyProfileEnv(dataRoot, env?)`（文件不存在返回 undefined、不接管；`undefined` 值用于清 `DEEPSEEK_BASE_URL`/`PRTS_LLM_MODEL`），`chat-serve` 与 `chat-main` 共用；`/model` 的提示文案改为「重启当前入口」。回归 `test/runtime/model-profile-apply.test.ts` MP1—MP4（strata 四项 env、无文件不接管、切回官方清变量、源码守卫两个入口都必须调）。全量 **1235 pass / 0 fail**（103.7s，230 个测试文件）、`tsc -p .` exit 0。
 
-- [x] **巩固费用计量（V1-16 的另一半，2026-11-14）**：`cost.record` 此前只由对话 usage chunk 调用，`cost.summary().consolidation` 恒 0。**修法**：`TextGenerator` 加可选 `generateWithUsage`——Ollama 读 `prompt_eval_count`/`eval_count`，OpenAI 兼容读 `usage.prompt_tokens`/`completion_tokens`；后端不给就不记，**不估算**。新增 `withGenerationCost`（`src/cost/meter-generation.ts`），`start.ts` 的两处生成器（摘要工具、巩固调度器）都经 `meterGeneration` 包一层，记 `kind:'consolidation'`，单价用独立的 `VOIDIA_PRICE_CONSOLIDATION_INPUT_PER_M` / `..._OUTPUT_PER_M`（未配为 0，不拿模型价冒充）；记账失败只打日志，不改变生成结果。回归 `test/memory/generate-usage.test.ts` GU1—GU4、`test/cost/meter-generation.test.ts` CG1—CG5（含源码守卫两处都包）。全量 **1244 pass / 0 fail**（101.3s，232 个测试文件）、`tsc -p .` exit 0。**仍未做**：费用配额闸门（`cost.summary({capUsd})` 无消费方）与 owner 侧查看入口。
+- [x] **巩固费用计量（V1-16 的另一半，2026-11-14）**：`cost.record` 此前只由对话 usage chunk 调用，`cost.summary().consolidation` 恒 0。**修法**：`TextGenerator` 加可选 `generateWithUsage`——Ollama 读 `prompt_eval_count`/`eval_count`，OpenAI 兼容读 `usage.prompt_tokens`/`completion_tokens`；后端不给就不记，**不估算**。新增 `withGenerationCost`（`src/cost/meter-generation.ts`），`start.ts` 的两处生成器（摘要工具、巩固调度器）都经 `meterGeneration` 包一层，记 `kind:'consolidation'`，单价用独立的 `PRTS_PRICE_CONSOLIDATION_INPUT_PER_M` / `..._OUTPUT_PER_M`（未配为 0，不拿模型价冒充）；记账失败只打日志，不改变生成结果。回归 `test/memory/generate-usage.test.ts` GU1—GU4、`test/cost/meter-generation.test.ts` CG1—CG5（含源码守卫两处都包）。全量 **1244 pass / 0 fail**（101.3s，232 个测试文件）、`tsc -p .` exit 0。**仍未做**：费用配额闸门（`cost.summary({capUsd})` 无消费方）与 owner 侧查看入口。
 
-- [x] **上下文/压缩预算与 dsh-compaction-basic 同源（2026-11-14 只读核验后修）**：核验发现 VOIDIA 的压缩决策层拿装配层的 8192/2048 算阈值，而 DSH 实际用 maxTokens 16384 + headroom 65536 —— 1M 窗口下两者恰好一致（都 800k），窗口一小就分叉：131072 档 VOIDIA 阈值 104,857 vs DSH 49,152（2.1 倍）。后果不只是日志对不上：策略永不判 `compact`，而压缩后记忆回填开关（`compactPressure`）只在判 compact 时置位，于是**回填通道从未启用**（两轮验收日志各只有一行 `undetermined`，此后全是静默 skip）。**修法**：新增 `src/runtime/compaction-budget.ts`（maxTokens/headroom 与 DSH 同源，env 可覆盖、非法值报出），`start.ts` 用它；skip 决策改为「每会话变化时打一次」不再全静默；首次拿到窗口时按压力预算占比告警（131072 档 37.5% 触发）；`compactPressure` 全局布尔改为按会话 `Set`，`includeOwnSession(sessionId)` 按会话生效。回归：`test/runtime/compaction-budget.test.ts` CB1—CB6（含 `config/voidia.yml` 与 DSH 源文件的双重源文件守卫、131072 下 66,660 判 compact 且旧算法对照判 skip）、`memory-inject-own-session.test.ts` MI-OS5（别的会话压缩不得放开本会话）。核验全文见 `docs/context-compaction-audit-2026-11-14.md`。
-  **同日第二次修（博士指令「压缩改成按比例触发」）**：把固定 `headroomTokens=65536` 换成**窗口比例 1/16**（`DEFAULT_COMPACT_HEADROOM_RATIO`，可用 `VOIDIA_COMPACT_HEADROOM_RATIO` 覆盖；`VOIDIA_COMPACT_HEADROOM_TOKENS` 保留为显式固定值）。`config/voidia.yml` 的 `compaction-basic.headroomTokens` 改成 `!!js Math.floor(Number(process.env.DSH_CONTEXT_WINDOW ?? 1000000) / 16)`，与常量同源，CB1 用源文件守卫钉住。数值：1M → 65,536（**与上游默认完全一致，大窗口行为不变**）、262K → 16,384、131K → 8,192；131072 档压力预算从 49,152（37.5%）变成 106,496（81.3%），压缩阈值从 49,152 抬到 104,857.6。**推算**（未实测）：同一份 27 轮填充的压缩次数应从 19 次降到 4–6 次、前缀缓存与成本随之改善——要实测必须重跑一轮，本轮按要求只改不跑。
+- [x] **上下文/压缩预算与 dsh-compaction-basic 同源（2026-11-14 只读核验后修）**：核验发现 PRTS 的压缩决策层拿装配层的 8192/2048 算阈值，而 DSH 实际用 maxTokens 16384 + headroom 65536 —— 1M 窗口下两者恰好一致（都 800k），窗口一小就分叉：131072 档 PRTS 阈值 104,857 vs DSH 49,152（2.1 倍）。后果不只是日志对不上：策略永不判 `compact`，而压缩后记忆回填开关（`compactPressure`）只在判 compact 时置位，于是**回填通道从未启用**（两轮验收日志各只有一行 `undetermined`，此后全是静默 skip）。**修法**：新增 `src/runtime/compaction-budget.ts`（maxTokens/headroom 与 DSH 同源，env 可覆盖、非法值报出），`start.ts` 用它；skip 决策改为「每会话变化时打一次」不再全静默；首次拿到窗口时按压力预算占比告警（131072 档 37.5% 触发）；`compactPressure` 全局布尔改为按会话 `Set`，`includeOwnSession(sessionId)` 按会话生效。回归：`test/runtime/compaction-budget.test.ts` CB1—CB6（含 `config/prts.yml` 与 DSH 源文件的双重源文件守卫、131072 下 66,660 判 compact 且旧算法对照判 skip）、`memory-inject-own-session.test.ts` MI-OS5（别的会话压缩不得放开本会话）。核验全文见 `docs/context-compaction-audit-2026-11-14.md`。
+  **同日第二次修（博士指令「压缩改成按比例触发」）**：把固定 `headroomTokens=65536` 换成**窗口比例 1/16**（`DEFAULT_COMPACT_HEADROOM_RATIO`，可用 `PRTS_COMPACT_HEADROOM_RATIO` 覆盖；`PRTS_COMPACT_HEADROOM_TOKENS` 保留为显式固定值）。`config/prts.yml` 的 `compaction-basic.headroomTokens` 改成 `!!js Math.floor(Number(process.env.DSH_CONTEXT_WINDOW ?? 1000000) / 16)`，与常量同源，CB1 用源文件守卫钉住。数值：1M → 65,536（**与上游默认完全一致，大窗口行为不变**）、262K → 16,384、131K → 8,192；131072 档压力预算从 49,152（37.5%）变成 106,496（81.3%），压缩阈值从 49,152 抬到 104,857.6。**推算**（未实测）：同一份 27 轮填充的压缩次数应从 19 次降到 4–6 次、前缀缓存与成本随之改善——要实测必须重跑一轮，本轮按要求只改不跑。
   **仍未做**：262144 档验收、运行时对照两套阈值、比例余量对 API 成本的实测收益。
 
 - [x] **退出竞态修复：记忆巩固调度器的 dispose 要等在飞的一轮（2026-11-14 晚，接线审计发现）**：
-  真机 `/exit` 后偶发两行噪声——`[voidia] memory scheduler run failed: database is not open` 与
-  `[voidia] consolidation cost record failed: statement has been finalized`。根因是 `dispose()` 只停定时器就返回，
+  真机 `/exit` 后偶发两行噪声——`[prts] memory scheduler run failed: database is not open` 与
+  `[prts] consolidation cost record failed: statement has been finalized`。根因是 `dispose()` 只停定时器就返回，
   在飞的一轮在库关闭之后继续访问 store / 计量包装仍写 cost。修法：`MemoryScheduler.dispose()` 改为
   `Promise<void>`，abort 后**等在飞一轮收口**（上限 `DISPOSE_WAIT_MS=5s`，模型调用不能被无限等）；
   `startRuntime` 的 dispose 改成 `await memoryScheduler?.dispose()` 再关库，并把 `cost.close()` 挪到最后（记忆库之后）。
@@ -90,15 +90,15 @@
   1. **探针读后端真实上限，启动前收紧装配窗口**：`GET /models` 正文里的 `data[].meta.n_ctx`（Strata `serve/server.py:7770-7787`，
      等于引擎 `--max-context`）此前没人读；装配窗口只认 `DSH_CONTEXT_WINDOW`——profile 写 262144、引擎按 65536 起时，
      超出的请求只在后端被拒。新增 `parseBackendMaxContext` / `clampContextWindow`（`src/runtime/model-probe.ts`），
-     `start.ts` 在 `boot()` **之前**把 `min(配置, 后端上限)` 写回 `DSH_CONTEXT_WINDOW`——`config/voidia.yml` 的
+     `start.ts` 在 `boot()` **之前**把 `min(配置, 后端上限)` 写回 `DSH_CONTEXT_WINDOW`——`config/prts.yml` 的
      `defaultContextWindow` 与 `headroomTokens` 都从这一个变量求值，只改一处就又是两套预算。只在「配置 > 后端」时收紧并打一行说明；
      后端更大/相等、没报上限、不可达一律不动（活着的端点不因正文读不出被判成没起）。回归 MP8—MP10。
-  2. **嵌入默认只用 CPU**：`OllamaEmbedder` 新增 `gpuLayers`（Ollama `options.num_gpu`），默认 0；`VOIDIA_EMBED_GPU_LAYERS=<n|auto>`
+  2. **嵌入默认只用 CPU**：`OllamaEmbedder` 新增 `gpuLayers`（Ollama `options.num_gpu`），默认 0；`PRTS_EMBED_GPU_LAYERS=<n|auto>`
      显式放开（`env-registry` 登记为 `means-off`，0 是合法值）。理由：bge-m3 在 CPU 上约 20ms/条，而 Ollama 会在报
      `free="14.4 GiB"` 之后把 25/25 层放上卡（`C:\local-llm\ollama-serve.log:230,691`）——WDDM 下它看不到 Strata 已占的约 15 GiB。
-     运行时与 `voidia memory embed` 共用这条默认。回归 OE1—OE4。
+     运行时与 `prts memory embed` 共用这条默认。回归 OE1—OE4。
   **仍未做**：profile 的 `maxContextWindow`/`workingContextWindow` 拆分、冷启动 120k 一次性预填、
-  桌面磁贴文案（`C:\voidia-desktop` 有未提交 UI 改动，不碰；**实测仍写 256K**：`renderer/index.html:98` 的 `/model strata` 按钮，
+  桌面磁贴文案（`C:\prts-desktop` 有未提交 UI 改动，不碰；**实测仍写 256K**：`renderer/index.html:98` 的 `/model strata` 按钮，
   与 128K 工作窗口不一致，等 UI 工作线解冻再改）、0x116 的 WinDbg 根因。
   **页面文件（2026-11-14 晚，已解决）**：先试「自动管理」（17:15 重启后复测仍是 3968 MB / 65.5 GiB——按需增长、不预分配）；
   17:25 改为**自定义 32768 / 65536 MB** 并二次重启，实测 `AllocatedBaseSize = 32768 MB`、**commit 上限 93.6 GiB / 空闲 85.1 GiB**、
@@ -111,14 +111,14 @@
   `strata-iq3_xxs-128k.json`（safe 副本只改 `--max-context 131072`）经 `start-strata.cmd`（新增两个可选参数：配置/日志）启动，
   短请求 + 44,856 token 冷预填 + 多轮从 44k 涨到 127,188 token，**10 次请求全过**、每轮答对开头 `Line 00001`、引擎无重启、
   日志无 WARNING、GPU 余量 960–1013 MiB、commit 0.7–1.07 GiB，系统无新增 1001/41/153 与 dump。
-  VOIDIA 侧冒烟（临时数据根 + profile 选 strata）一问一答成功，启动行显示「本地 Strata（128K 工作窗口）（窗口 131072）」。
+  PRTS 侧冒烟（临时数据根 + profile 选 strata）一问一答成功，启动行显示「本地 Strata（128K 工作窗口）（窗口 131072）」。
   `src/runtime/model-profile.ts` 的 Strata 预设随之改为 `contextWindow: 131072`。证据：`C:\local-llm\logs\strata-serve-128k.log`、
-  `C:\voidia-ops\strata-128k-trial-1705.log`。**边界**：多轮阶段主要命中前缀缓存，冷启动 120k 一次性预填未测；
+  `C:\prts-ops\strata-128k-trial-1705.log`。**边界**：多轮阶段主要命中前缀缓存，冷启动 120k 一次性预填未测；
   这不是 27 轮长跑的证据；commit 余量全程 <1.1 GiB，页面文件仍是下次长跑前该先解决的环境项。
 
 - [x] **挂账收口（2026-11-14 session P：先起 Strata 再按序解决）**：本会话按顺序逐条处理，证据逐条附下。
   1. **费用配额闸门 + owner 查看入口（已做，V1-16 闭环）**：新增 `src/cost/gate.ts`（`checkCostGate` / `resolveCostCap` / `renderCostReport`）。
-     只有显式配 `VOIDIA_COST_CAP_USD` 才启用，`VOIDIA_COST_SINCE` 圈试用窗口，`0` 是合法额度，写错进 `problems` 并在启动时打出来。
+     只有显式配 `PRTS_COST_CAP_USD` 才启用，`PRTS_COST_SINCE` 圈试用窗口，`0` 是合法额度，写错进 `problems` 并在启动时打出来。
      两个消费点：`chat.ts` 每回合 followup 之前（含 `/dispatch`）、时钟 `attachWakeClock` 的 `canSpend`；超限**不发**、费用库读不出来**放行 + 告警**。
      `/cost`（owner）打两个账户 + 额度剩余 + 今日；金额为 0 时说清是「没配单价」还是「没花钱」。
      同轮修一个计量缺陷：`CostBucket` 新增缓存读/写两列——本机 Strata 的 Anthropic 端点实测返回
@@ -126,7 +126,7 @@
      看起来像「199,410 输入 token」而实际 prompt 全在缓存列。真机实测（临时数据根 + Strata）：首轮花掉 `$0.000806`，第二轮被拒并给出 `/cost` 出口。
      回归 `test/cost/gate.test.ts` CG-G1—CG-G6。
   2. **模型后端不可达可见化（已做）**：`src/runtime/model-probe.ts`。启动时只探显式配的 `DEEPSEEK_BASE_URL`（官方端点跳过），
-     不可达打一行含 URL / 原因 / 修复方式的警告且**不阻断启动**；回合停滞（`VOIDIA_TURN_PROGRESS_MS`）时再探一次，
+     不可达打一行含 URL / 原因 / 修复方式的警告且**不阻断启动**；回合停滞（`PRTS_TURN_PROGRESS_MS`）时再探一次，
      把「后端没起来」与「模型在生成」分开，结果晚于收敛则丢弃。真机：`DEEPSEEK_BASE_URL=http://127.0.0.1:18080` →
      `模型后端不可达（… 探测 …/models 失败：ECONNREFUSED）`。回归 `test/runtime/model-probe.test.ts` MP1—MP7。
   3. **会话日志保留策略（已做）**：`src/runtime/session-retention.ts` + `/sessions`（末尾汇总体量/过期数）+
@@ -145,7 +145,7 @@
   7. **V1-08① 262144 真实窗口**：见下条实测记录。
   **仍未做（不在本会话）**：§B 盲评（博士决定暂缓）；§F 四项外部条件（V1-07 / V1-13 / V1-12 停机权误报率 / V1-16 费用分账）；
   **K5/K3 未进生产入口**（无 manifest、`integrity.*` 事件 0；`Supervisor.start` 只被测试调用，`StopController` 只挂在 `src/runtime/main.ts`）；
-  V1-08② 跨天说出未完成事项；LongMemEval any8 45.09% 与 P2b 中止回合；`VOIDIA_PRICE_*` 仍未配 → 生产 usd 与预算 `costUsd` 恒 0（token 与 rounds/ms 已真）；
+  V1-08② 跨天说出未完成事项；LongMemEval any8 45.09% 与 P2b 中止回合；`PRTS_PRICE_*` 仍未配 → 生产 usd 与预算 `costUsd` 恒 0（token 与 rounds/ms 已真）；
   §D V1-18 扩样 100+（NInfer 崩溃，冻结）。
 
 - [x] **appcontainer 三档端到端 —— 全段已验（2026-11-09）**：**confine 层已有真机证据**——`mode: 'read-only'` 下 pwsh 写工作区被 OS 拒（`test\sandbox\live-wiring.test.ts` 新增 pwsh 用例；pwsh 7.6.9 实测：版本可读、workspace-write 能写、越界写与读密钥 denied）。
@@ -156,7 +156,7 @@
 - [x] **V1-08 ① 超窗口 3 倍仍答对 5 约束**（2026-11-14 本地 Strata 实跑）：
   `V108_LOCAL=1 node scripts/verify-v1-08.mjs` → **A1 PASS**（吞吐 213004 / 注入 24204，各 ≥ 24000）、
   **A2 PASS**（会话日志命中 `compaction/summary`）、**A3 PASS**（5 约束全答出）。24 轮填充，窗口 8000。
-  同轮修好产品路径：`config/voidia.yml` 的 llm-deepseek 补 `maxTokens: 16384`——缺省 256000 时
+  同轮修好产品路径：`config/prts.yml` 的 llm-deepseek 补 `maxTokens: 16384`——缺省 256000 时
   262144 窗口的 pressureBudget 是 **−59392**，切本地后端压缩永不触发；不变量由
   `test/runtime/compact-budget.test.ts` C1—C3 守住（漏写或取值挤爆任一侧都红）
 - [x] **V1-08 ② 跨天新会话说出未完成事项**（2026-11-21 `2630ded` 已验收 PASS）：`scripts/verify-v1-08-crossday.mjs` 脚本化与官方 API 真机双通过（B1—B3）
@@ -164,7 +164,7 @@
 - [x] **「error 提前收敛回合」这条路已被实测证伪**（2026-11-13 时间线探针）：
       曾有一个假设——`agent/error` 已经产生，但 `waitIdle` 唯一判据是 `agent.status==='idle'`，
       所以让 error 让回合提前收敛就能消除静默。探针（`.rivet/scratch/` 一次性脚本，指向
-      `127.0.0.1:1` 必然 ECONNREFUSED，`VOIDIA_TURN_TIMEOUT_MS=12000`，每 200ms 采样 status）
+      `127.0.0.1:1` 必然 ECONNREFUSED，`PRTS_TURN_TIMEOUT_MS=12000`，每 200ms 采样 status）
       实测时间线：**`agent/error` 发生在 15398ms**；`status` 从 200ms 到 15454ms **全程 running**，
       只变了一次 `running → idle`；`settled=false`；总时长 15518ms。
       结论：**error 产生在回合即将结束的那一刻，不早于 `waitIdle` 超时**（12s 超时 + 最多 3s
@@ -172,7 +172,7 @@
       `AgentStatus` 也只有 `idle|running`（`node_modules/@deepseek-ai/dsh-agent/runtime-types.d.ts:115`），
       不存在「status 卡在别的值」这回事。
       真正的延迟在**上游 provider**：ECONNREFUSED 本应立即失败，实测要 ~15s 才 emit `agent/error`
-      （疑为重试/退避，未定位到具体参数）。这条决定了一件事：`VOIDIA_TURN_PROGRESS_MS` 默认 20000
+      （疑为重试/退避，未定位到具体参数）。这条决定了一件事：`PRTS_TURN_PROGRESS_MS` 默认 20000
       在「15s 就失败」的场景下**来不及触发**，只有默认 120s 超时才用得上——若要让短超时场景也有
       反馈，阈值应低于 provider 的失败延迟，或改成「可配 + 按超时比例联动」，两者都未做。
 - [x] **`chat:serve` 的管道提示与行为不符**（2026-11-14 实测，2026-11-13 修复）：启动打印
@@ -203,18 +203,18 @@
 - [x] **① 时钟 / 自主唤醒（2026-11-10 落地，方案 B 离屏自主）**
   **落地**：`src\runtime\wake-clock.ts`（调度）+ `src\runtime\start.ts`（接线）；
   单测 `test\runtime\wake-clock.test.ts`（W1—W9）、live `test\runtime\wake-clock-live.test.ts`（CL1，真起回合 + 审计留痕）。
-  **博士批准的取舍**：方案 B——时钟自己起离屏会话（`voidia-clock-<ts>-<rand>`），
+  **博士批准的取舍**：方案 B——时钟自己起离屏会话（`prts-clock-<ts>-<rand>`），
   不依赖任何活跃会话，客户端断开也能触发。
   **四项语义**：① 会话身份每次唯一（复用 id 会撞 `SessionAlreadyExistsError`）；
   ② **不绑任务、不动账本**（自主回合只说一句话，不产生工作项）；③ 审计 actor
   `{kind:'system',component:'clock'}`，事件 `clock.fired` / `clock.stopped`；
   ④ 费用走 dsh 自己的 usage 记录，不记进任何任务预算。
-  **节流与自停**：`VOIDIA_CLOCK_MIN_GAP_MS`（默认 30min）、`VOIDIA_CLOCK_DAILY_CAP`（默认 8）、
+  **节流与自停**：`PRTS_CLOCK_MIN_GAP_MS`（默认 30min）、`PRTS_CLOCK_DAILY_CAP`（默认 8）、
   连续失败 3 次自停（不自动恢复）。数据源：`mem_intents` 到期 + 停滞任务
-  （blocked/verifying 超 `VOIDIA_CLOCK_STALE_HOURS`，默认 2h）。
+  （blocked/verifying 超 `PRTS_CLOCK_STALE_HOURS`，默认 2h）。
   **首版只说不做**：正文明确「不要调用工具」，且不改变模型可调用面——K2a 照常兜底。
-  `VOIDIA_CLOCK=off` 关闭；测试上下文默认关（`NODE_TEST_CONTEXT`），live 测试用 `VOIDIA_CLOCK=on` 打开。
-  **未做/已知**：`VOIDIA_CLOCK_STALE_HOURS=0`
+  `PRTS_CLOCK=off` 关闭；测试上下文默认关（`NODE_TEST_CONTEXT`），live 测试用 `PRTS_CLOCK=on` 打开。
+  **未做/已知**：`PRTS_CLOCK_STALE_HOURS=0`
   表达不出来（`envNum` 要求 `>0`，传 0 静默回落 2h，已实测）。
   **2026-11-13 已改判**：搬进专用解析函数 `resolveClockStaleMs`（0 原样返回，
   消费端 `collectStaleTaskReasons` 显式返回空），并纳入 env 数值解析守卫，
@@ -223,8 +223,8 @@
   寄生时钟 `onTick`，只写情绪不说话，不占 dailyCap。
   **2026-11-10 补第三路数据源「惦记着的事」**：`MemoryStore.lonelyFacts`（`store.ts`）——
   读 `importance` + `last_access_ms`，是唯一一条**不看时间截止**的理由。阈值
-  `VOIDIA_CLOCK_FACT_MIN_IMPORTANCE`（默认 0.6，基线 0.5 的事实不进候选）、
-  `VOIDIA_CLOCK_FACT_IDLE_DAYS`（默认 14）；去重复用 `proactive_mentions` 的冷却（7 天），
+  `PRTS_CLOCK_FACT_MIN_IMPORTANCE`（默认 0.6，基线 0.5 的事实不进候选）、
+  `PRTS_CLOCK_FACT_IDLE_DAYS`（默认 14）；去重复用 `proactive_mentions` 的冷却（7 天），
   不另造一套。一次只挑一条、提过就闭嘴。测试 `test/memory/lonely-facts.test.ts`（L1—L6）+
   `wake-clock-live.test.ts` 的 CL2（真机起回合 + 冷却生效）。
   **注意**：生产库现有 9 条事实 importance 全是 0.5，**这条路径目前不会触发**——
@@ -233,20 +233,20 @@
   `src\runtime\clock-tools.ts` + `start.ts` 的 `agents.create({setup})`：离屏会话在发布前
   调 `tools.restrict({ allow })`，名单外的工具对它**不可见**。此前 L1 的「不要调用任何工具」
   只是正文请求（机制上全量工具可用），这一步把边界从提示词搬到机制。
-  白名单 6 个：`voidia_memory_recall` / `voidia_session_recall` / `voidia_task_list` /
-  `voidia_intent_list` / `voidia_skill_list`（五个只读）+ `voidia_intent_create`（唯一的写：
+  白名单 6 个：`prts_memory_recall` / `prts_session_recall` / `prts_task_list` /
+  `prts_intent_list` / `prts_skill_list`（五个只读）+ `prts_intent_create`（唯一的写：
   给自己安排未来提醒，写 `mem_intents`，博士可 `/intent` 查看与取消）。
   两条工程约束：① **名单与真实注册集合取交集**——技能链断/记忆库打不开时那些工具
   根本没注册，而 `restrict` 对未注册名抛错；直接交静态名单会把「一个模块降级」放大成
   「时钟每次 tick 失败、连续失败后自停」。② 降级兜底——`restrict` 仍失败时退**空集**重试
   （更窄，绝不更宽），同一轮提示词跟着降级，不再宣称工具可用。
-  回滚开关 `VOIDIA_CLOCK_TOOLS=off`（只认字面量 off，拼错保持收紧）。
+  回滚开关 `PRTS_CLOCK_TOOLS=off`（只认字面量 off，拼错保持收紧）。
   **验证**：CT1—CT4（常量与 env 语义）、G1—G7（条件注册 / 降级 / 提示词与机制一致）、
-  CL5—CL6（真实运行时：`voidia_intent_create` 真落库 / `pwsh` 不执行、文件不产生）。
+  CL5—CL6（真实运行时：`prts_intent_create` 真落库 / `pwsh` 不执行、文件不产生）。
   **未做**：L2c（写文件/跑命令）、L2d（账本状态机）仍不开——判断力未验证。
   **2026-11-11 自主性第三步（反馈闭环）：应答闸门（DESIGN-09）**——
   时钟开始看自己说的话有没有被接住。`wake-clock.ts` 新增 `deps.lastOwnerTurnAtMs`
-  （口径复用 `MemoryStore.lastOwnerTurnAtMs`，排除 voidia-clock-*/subtask-*）与
+  （口径复用 `MemoryStore.lastOwnerTurnAtMs`，排除 prts-clock-*/subtask-*）与
   `deps.silentLimit`（默认 2，0=关闭）；`stats.unanswered` 记连续未获回应的开口数。
   规则：**有到期项时**判断「上次开口之后博士有没有说话」——没有则 streak+1，有则归零；
   连续到 `silentLimit` 次只保留 `kind==='intent'` 的到期项（博士自己定的时间承诺必须准时），
@@ -255,7 +255,7 @@
   **验证**：W13—W17（单元）+ S1—S6（`test\runtime\clock-silent-limit.test.ts`：默认阈值、
   streak 单调、缺 `lastOwnerTurnAtMs` 时闸门不工作、0 关闭、`parseSilentLimit` 允许 0）。
   接线：`start.ts:1452` 传 `lastOwnerTurnAtMs`、`:1453` 传 `silentLimit`；
-  `VOIDIA_CLOCK_SILENT_LIMIT` 单独解析（`envNum` 要求 >0，传 0 会被静默吃掉——第二个同类坑）。
+  `PRTS_CLOCK_SILENT_LIMIT` 单独解析（`envNum` 要求 >0，传 0 会被静默吃掉——第二个同类坑）。
   **未做**：回应质量（她只知道有没有人理，不知道自己说得好不好）。
   **2026-11-11 自主性第四步：`/clock` 观察位**——时钟会自主开口、会判断有没有人回应、
   会自停，但状态全在进程内（`WakeClockStats`），博士没有任何入口能看见。
@@ -271,7 +271,7 @@
   的 `query({kinds:['clock.fired'],limit:10})` 读最近 10 条；库缺/只读失败/表空一律按
   「还没有主动开口的记录」，脏 payload（`event===null`）逐条跳过且不冒充记录。
   **历史面不依赖进程内时钟**：`arg==='log'` 分支在 `clock===undefined` 检查之前——
-  `VOIDIA_CLOCK=off` 时恰恰最需要看昨天说过什么。`chat-serve.ts` 同步补 `dbPath`，
+  `PRTS_CLOCK=off` 时恰恰最需要看昨天说过什么。`chat-serve.ts` 同步补 `dbPath`，
   远端客户端也能读。验证：CLK10—CLK12 + CLK13—CLK17（`test\cli\clock-log-history.test.ts`）
   + CLK18—CLK20（时钟关闭可读、脏 payload 不崩、usage 行可发现）。
   ——以下为落地前的判断，保留作背景——
@@ -308,7 +308,7 @@
   **验证**：ME1–ME17 全绿，全量 **1020/1020**；`npm run verify:memory-emotion`
   27 项对照全绿、零真实模型调用（真实运行时想起+顾虑同轮两写、同会话去重、
   重启后链上冷却仍在、三库重建链逐字节不变）。
-  设计文档 `设计和计划\VOIDIA-DESIGN-07-MEMORY-TO-EMOTION-2026-11-10.md`
+  设计文档 `设计和计划\PRTS-DESIGN-07-MEMORY-TO-EMOTION-2026-11-10.md`
   （参考库审查：29+11 仓无「回忆→情绪」「失败史→情绪」实现，自建；
   mood/冷却/阈值为待验证假设）。
 - [x] **③ 效果反馈（2026-11-10 落地，归因这一半补上了）**
@@ -321,7 +321,7 @@
   **口径**：只认验收结局（owner-accepted / owner-rejected / verified ok±）；
   **claimDone 不算**——它是模型自报，判据要求 M 来自验收而非自述（做法句与判据句冲突时以判据句为准）。
   cancelled / stopped 不归因；无 taskId 的 offer 计 N 不归因；不溯及历史。
-  **验证**：设计文档 `设计和计划\VOIDIA-DESIGN-04-SKILL-ATTRIBUTION-2026-11-10.md`（A1–A7）；
+  **验证**：设计文档 `设计和计划\PRTS-DESIGN-04-SKILL-ATTRIBUTION-2026-11-10.md`（A1–A7）；
   新增/扩展测试 24 条（AT1–AT9 / OE1–OE4 / SU5–SU9 / SI11–SI14 / K9–K10），全量 969/969 过；
   `npm run verify:skill` 真实路径二跑全绿（真模型注入→claimDone→accept→show 成功 1，
   两库重建数字不变、链校验过；usage in 2592 / out 447）。
@@ -340,21 +340,21 @@
   重开库保留、重建后情绪链逐字节不变；usage in 2594 / out 775）。
   **顺带修既有缺陷**：/reject 把 `ref.id` 字符串传给 `ownerReject(TaskRef)`，命令自上线起
   必败（生产 owner-rejected=0、旧测试只走 /accept，一直没露）；已修 + 三条回归。
-  设计文档 `设计和计划\VOIDIA-DESIGN-05-LEARNING-TO-EMOTION-2026-11-10.md`（含参考库审查：
+  设计文档 `设计和计划\PRTS-DESIGN-05-LEARNING-TO-EMOTION-2026-11-10.md`（含参考库审查：
   全库 30 项目无「验收结局→持久情感」实现，自建；最接近的 Tianshu vigor 层不持久、非验收粒度）。
 - [x] **④ 情感事件源第四类：长时间未见**（2026-11-10 落地，DESIGN-06；依赖 ① 的时钟）
   §5.1 四类事件源至此接齐（error / turn 收尾 / 博士反馈 / 长时间未见）。
   时钟新增 `onTick` 依赖（守卫后、说话闸门前；抛错只 log 不计投递失败），
-  每次 tick 经 `memory.lastOwnerTurnAtMs()`（排除 voidia-clock-*/subtask-* 合成会话、
+  每次 tick 经 `memory.lastOwnerTurnAtMs()`（排除 prts-clock-*/subtask-* 合成会话、
   已删、NULL 时间戳）+ `emotion.lastEventAtMs('long-absence')`（链上去重，零新状态）
-  → 纯函数 `shouldWriteMiss` → 超 24h（`VOIDIA_MISS_AFTER_HOURS`）写一条
+  → 纯函数 `shouldWriteMiss` → 超 24h（`PRTS_MISS_AFTER_HOURS`）写一条
   「想念」-0.15/0.25，actor system{long-absence}。**只写情绪不说话**：不起离屏会话、
   不占 dailyCap；博士回来第一回合由既有 emotion-inject 自然带出语气。
   一次离别只写一条，回来后再离别才写第二条；重启/重建后判定不变。
   **验证**：新增 18 测试（AB1–AB13 / W10–W12 / CL3–CL4），全量 **1003/1003**；
   `npm run verify:absence` 26 断言全绿、零模型调用（含合成会话污染对照、
   重开库去重、两库重建链逐字节不变）。
-  设计文档 `设计和计划\VOIDIA-DESIGN-06-LONG-ABSENCE-EMOTION-2026-11-10.md`（含参考库审查：
+  设计文档 `设计和计划\PRTS-DESIGN-06-LONG-ABSENCE-EMOTION-2026-11-10.md`（含参考库审查：
   全库 29+11 仓无「缺席时长→持久情绪」实现，自建；阈值与 mood 为待验证假设）。
   **下游**：M→E（记忆→情感）已于 2026-11-10 随「④→M→E 连开」落地（见 §G2 ② 条目）。
   耦合边至此**全部接齐**（记忆↔学习 2026-11-11 落地，见下条）。
@@ -370,7 +370,7 @@
   **验证**：新增 15 测试（MX-S1a–f / MX-S2a–e / MX-S3 / MX-S4a–b / MX-S5），全量 **1035/1035**；
   `npm run verify:memory-experience` 26 项对照全绿、**零真实模型调用**（真实注入 offer 带 taskId→
   accept→经验事实落库 verifier 可追溯→话题召回命中/无关不命中→重开库去重仍在→三库重建链逐字节不变）。
-  设计文档 `设计和计划\VOIDIA-DESIGN-08-MEMORY-LEARNING-2026-11-11.md`（参考库审查：全库 29+11 仓
+  设计文档 `设计和计划\PRTS-DESIGN-08-MEMORY-LEARNING-2026-11-11.md`（参考库审查：全库 29+11 仓
   无「外部验收结局×技能归因→可回忆语义事实」实现，自建；importance 0.5 不分档、factQuota 竞争、
   召回质量为待验证假设）。
   **生产注意**：上线初期经验事实为 0 是预期（历史 offered=0，不溯及）。
@@ -378,18 +378,18 @@
 ## H. 已闭环（本会话）
 
 - [x] **真实任务循环第 1 轮：完成声明的独立复核（2026-11-14，本地 Strata）**
-  同一任务（统计 `C:\voidia-workspace` 下 `.md` 的文件数与总行数 → `report-lines.md`）跑两遍：
+  同一任务（统计 `C:\prts-workspace` 下 `.md` 的文件数与总行数 → `report-lines.md`）跑两遍：
   - **改造前**：13 次工具调用；报告 `files=24 total=876`；自校只做「条目求和 = 首行 total」
     ——同一份数据**内部自洽**。ground truth 是 **1251 行**（876 = 非空行：
     `Measure-Object -Line` 跳过空行；`tasks\S1-local-llm-bench.md` 实测 122 行 / 33 空行 / 89 非空）。
-  - **改造**：`voidia_task_claim_done` 的说明加「完成前必须做一次独立于主路径的复核（换工具 /
+  - **改造**：`prts_task_claim_done` 的说明加「完成前必须做一次独立于主路径的复核（换工具 /
     换口径 / 重新读落盘产物），写进 evidence——内部自洽不算复核」。约束落在**工具说明**层，
     不动账本权限（模型仍不能自裁，终裁仍是 `/accept`）。
   - **改造后**：21 次工具调用；模型自己写了 `.verify\verify-lines.ps1`（`ReadAllText` 数换行符，
     与主路径 `Get-Content | Measure-Object -Line` 不同法）并用 `glob` 二次计数；
     报告给出两种口径——`files=25 total=1277`（含报告自身：26 行 = 1 首行 + 25 条目，
     构成不动点）与「不含报告自身 **files=24 total=1251**」——**1251 正是 ground truth**。
-    另触发 `voidia_skill_propose`（候选 `sk-9af1f787`，自评 needs-work），其中一次
+    另触发 `prts_skill_propose`（候选 `sk-9af1f787`，自评 needs-work），其中一次
     `steps 必须是字符串数组` 参数错误后自我纠正重试成功。
   - 同轮修的两处「故障信息离根因太远」：① 回合超时提示补 `/tasks` + `/task-bind`
     （原句只写「已放弃等待」，而任务仍在账本里——启动恢复那句早就有接回指引，两个出口不一致）；
@@ -404,8 +404,8 @@
 
 - [x] **真实任务循环第 2 轮：中断-接回演练，unknown 步骤的模型侧收口（2026-11-14，本地 Strata）**
   演练固定：三步任务（建 a/b/c 三个 md → 核对行数 → 写 summary.txt），第 2 次
-  `voidia_task_step_begin` 出现时 `taskkill /F` 掉 serve，重启后 `/tasks` → `/task-bind` →
-  问「做到哪一步」。两轮同一脚本（`.rivet/scratch/voidia-loop/drill.mjs`）。
+  `prts_task_step_begin` 出现时 `taskkill /F` 掉 serve，重启后 `/tasks` → `/task-bind` →
+  问「做到哪一步」。两轮同一脚本（`.rivet/scratch/prts-loop/drill.mjs`）。
   - **第 1 轮（改造前）**：phase1 6 次调用到 step2 begin；接回 18 次调用。
     **正面**：未重建 a/b/c（只核对），「不从头再来」成立。**缺陷**：尝试 `step_end` 收口
     step2 被拒 `step 3 is not 'started'`（启动恢复已把它标 unknown），模型只能**另发新号**——
@@ -413,12 +413,12 @@
     `#3` 与 `#5`，任务仍进了 verifying。根因不是状态机：`retryUnknownStep` 库层早有
     （`ledger.ts:691`，`L4-crash-recovery.test.ts` 已覆盖「idempotent → model 可 retry」），
     缺的是**模型侧工具**——机制在库里，执行者够不着。
-  - **改造**：新增 `voidia_task_step_retry { stepNo }` → `ledger.retryUnknownStep`；登记进
+  - **改造**：新增 `prts_task_step_retry { stepNo }` → `ledger.retryUnknownStep`；登记进
     `LEDGER_TOOL_NAMES`（否则会被自动记账，步骤序列被工具自身写操作驱动）；`step_end`
     说明补「报 STEP_NOT_STARTED 时先 retry，不要另发新号」。
   - **第 2 轮（改造后）**：phase1 8 次调用、phase2 5 次（120s 内）。模型接回后主动点名
     「`#5 step2-verify-line-counts` 卡在 **unknown**（重启恢复遗留，一直没收口，账本里悬空）」，
-    并给出正确处置「`voidia_task_step_retry 5` 把 unknown 重开，再 `voidia_task_step_end 5 succeeded`」
+    并给出正确处置「`prts_task_step_retry 5` 把 unknown 重开，再 `prts_task_step_end 5 succeeded`」
     ——工具可被发现、可被正确引用。
   - **未验证（不掩盖）**：第 2 轮的提问是「做到哪一步、下一步该做什么」，模型按「只报告」理解、
     停在等人指示，**retry 没有被实际执行**；「retry → endStep → claim_done」整条收口链路在
@@ -442,7 +442,7 @@
     钉住的安全不变量（重跑写操作可能重复副作用）。缺的是 **owner 侧入口**：模型在 note 里
     写明「需要你重试或裁决」，而博士没有任何命令能重试（与 `/task-bind` 之前「看得见、动不了」同类）。
   - **改造**：新增 `/step-retry <taskId> <stepNo>`（owner 通道 → `retryUnknownStep`），启动提示
-    同步；模型侧 `voidia_task_step_retry` 保留（对 `idempotent=true` 的步骤有效）。
+    同步；模型侧 `prts_task_step_retry` 保留（对 `idempotent=true` 的步骤有效）。
   - 验证：`test/cli/step-retry-command.test.ts`（SRC1 unknown → started 后可正常收口；
     SRC2 用法错 / 未知步骤 / 未知任务均明确报错且不改账本）；定向 step-retry-command /
     task-bind / turn-timeout / clock-command / task-step-retry / task-tool 22 pass / 0 fail；
@@ -481,7 +481,7 @@
 
 - [x] **真实任务循环第 5 轮：完整链路 `/task` → 执行 → claim_done → `/accept` → done（2026-11-14）**
   此前几轮演练都停在 `verifying`，accept 之后的链路从未在真实后端跑过。本轮补上：
-  - 任务：在 `C:\voidia-workspace\accept-drill\` 写 README.md（三段、≥8 行）。模型 11 次工具
+  - 任务：在 `C:\prts-workspace\accept-drill\` 写 README.md（三段、≥8 行）。模型 11 次工具
     调用完成（`step_begin` → `write` → `pwsh` → `read` → `add_evidence` → `step_end` →
     `note` → `claim_done`），产物 10 行、三段与三个要点齐全、内容准确描述账本流程。
   - `/accept`：先打印「步骤 5（成功 5 / 失败 0），证据 1 条」，再 `已验收（done）`；
@@ -529,10 +529,10 @@
   - **遗留观察**：情绪 reason 仍记「在场技能：sk-9a4d0782」——`minScore=2` 只是挡住单 token
     噪声，「继续/任务」这类多 token 组合仍在线上。想更严需要停用词或 IDF（已知未做）。
 
-- [x] **让 VOIDIA 审自己的文档：发现 3 条命令边界缺陷（2026-11-14）**
+- [x] **让 PRTS 审自己的文档：发现 3 条命令边界缺陷（2026-11-14）**
   发布真实审计任务：核对 README 命令表与 `src/cli/chat.ts` 实现，分三组列差异、每条带
   file:line。它在 36 次工具调用里自行写 `.verify\cite-check.ps1` 校验引用行号，产出
-  `C:\voidia-workspace\doc-audit.md`：
+  `C:\prts-workspace\doc-audit.md`：
   - **组一**（README 有、代码没有）：**0 条**；
   - **组二**（代码有、README 表没有）：**4 条**——`/task-bind`、`/step-retry`、`/step-end`、
     `/clock`；我方独立 `grep -c` 复核四条在 README 全文命中数均为 0，属实；
@@ -550,8 +550,8 @@
   Strata 拉起（沿用 `install\run-iq3_xxs.bat` 的参数，去掉 `--open`）后一次完整联调：
   - **记忆**：首轮 `mem_turns` 292→296 但 `mem_facts` 零增量。查水位线：
     `cursor_turn_rowid=296`（规则巩固跟上）、`fact_cursor_turn_rowid=256`（事实抽取停住）。
-    根因：`VOIDIA_CONSOLIDATE_BACKEND` 在运行环境里是**空的** → 走默认 Ollama 后端探活
-    `127.0.0.1:11434`（没起）→ 事实抽取被静默跳过。显式设 `openai` + `VOIDIA_CONSOLIDATE_BASE`
+    根因：`PRTS_CONSOLIDATE_BACKEND` 在运行环境里是**空的** → 走默认 Ollama 后端探活
+    `127.0.0.1:11434`（没起）→ 事实抽取被静默跳过。显式设 `openai` + `PRTS_CONSOLIDATE_BASE`
     指向 8080 后：`mem_facts` 45→58、`fact_cursor` 256→298；重启后召回「索尼 A7C2 配腾龙
     35-150，咖啡美式不加糖」逐条命中。
   - **情感**：`emotion_events` 40→49，四类生产者齐：`turn-end`「顺利」、
@@ -563,7 +563,7 @@
   - **顺带修文档**：`/task-bind` 补「verifying 不接回」（`ledger.ts:474` 只放行
     draft/active/paused/blocked）；`/skill` 补五个动作的相位前提与「`rejected` 是终态」。
   - **环境事实（新）**：默认 `node --test` 在本沙箱报 `spawn EPERM`，加
-    `--experimental-test-isolation=none` 才能跑（VOIDIA 在任务里自己撞到并绕开）。
+    `--experimental-test-isolation=none` 才能跑（PRTS 在任务里自己撞到并绕开）。
 
 - [x] **巩固后端启动自检（2026-11-14，`ad22675`）**
   上一条「事实抽取静默跳过」的直接补救：新增 `probeConsolidateBackend`（`memory-scheduler.ts`），
@@ -571,7 +571,7 @@
   的中文警告，`start.ts:1360` 调用、`warning` 非空即 `console.error`。
   三条硬约束各有测试：绝不 reject；`withDeadline` 硬截止（不理会 signal 的 fetch 也放行）；
   超时归一化含 **2^31-1 上限**（`3e9` 会被 `setTimeout` 压成 1ms，自检就变成每天误报）。
-  - **真实环境实测**（无 `VOIDIA_CONSOLIDATE_BACKEND`、Ollama 未起）：
+  - **真实环境实测**（无 `PRTS_CONSOLIDATE_BACKEND`、Ollama 未起）：
     `backend=ollama url=http://127.0.0.1:11434/api/version ok=false`，warning 完整给出后果与修复方式。
   - 验证：`consolidate-probe` CP1—CP5 + boundaries/hardening + `memory-scheduler` 23 pass / 0 fail；
     `tsc -p .` 未报告错误。
@@ -579,8 +579,8 @@
     核实内容为独立边界用例、未动验收测试，予以接受并一并提交。
 
 - [x] **遗留三条的收口（2026-11-14）**
-  1. **自检接线的真实启动实证**：不带 `VOIDIA_CONSOLIDATE_BACKEND` 起 serve，stderr 确实打出
-     「[voidia] 事实抽取后端不可达（ollama @ http://127.0.0.1:11434/api/version）…」——
+  1. **自检接线的真实启动实证**：不带 `PRTS_CONSOLIDATE_BACKEND` 起 serve，stderr 确实打出
+     「[prts] 事实抽取后端不可达（ollama @ http://127.0.0.1:11434/api/version）…」——
      `ad22675` 的最后一跳验证完毕。
   2. **`step_begin` 的 `idempotent`**：不做「按工具名/步骤名自动推断」——那会削弱
      「非幂等步骤只有 owner 可重试」这条 L4 不变量（`pwsh` 里可能包着 `Remove-Item`，系统判不准）。
@@ -600,7 +600,7 @@
   写 `<dataRoot>\model-profile.json`，`chat-serve` 启动时读并覆盖 env。
   **必须重启 serve 才生效**——provider id 硬编码 `deepseek-official`
   （`dsh-llm-deepseek-api-key\lib\index.js:47`），同进程注册两个会互相覆盖；
-  上下文窗口也在启动期定（`config\voidia.yml:20` + `start.ts:1027`）。
+  上下文窗口也在启动期定（`config\prts.yml:20` + `start.ts:1027`）。
   端到端实测三种：strata → 「本地 Strata（256K）（窗口 262144）」、
   deepseek → 「官方（1M）（窗口 1000000）」、**没有 profile 文件 → 不接管**（保留手动 env）。
   **2026-11-14 更新**：窗口已按实测改为 `131072`（标签「本地 Strata（128K 工作窗口）」），
@@ -628,7 +628,7 @@
 
 - [x] **「模型永不绑定」收紧到库层**：`MODEL_OPS` 删掉 `bindSession`（`ledger.ts:121`），model 调用抛 `FORBIDDEN`；补库层负向断言（`test/ledger/task-binding.test.ts`，先红后绿）；owner 通道不受影响
 
-- [x] **沙箱三档 `/sandbox view|edit|full`**：confine → runner `--mode` → appcontainer 授 RX / RX,W，fs 侧守卫拒写删；`voidia-chat.cmd` 切 `appcontainer`（`55339e9`）
+- [x] **沙箱三档 `/sandbox view|edit|full`**：confine → runner `--mode` → appcontainer 授 RX / RX,W，fs 侧守卫拒写删；`prts-chat.cmd` 切 `appcontainer`（`55339e9`）
 - [x] **工具活动推送 M3**：`attachToolFeed` 把 tools/execute·result 翻成 `type:'tool'` 推给客户端（`77d1307`）；README 修正 local 后端档位语义（`109c1f9`）
 - [x] 全量 **843 pass / 0 fail**（2026-11-06 实测，49.8s），`tsc -p .` exit=0
 - [x] 全量 **1139 pass / 0 fail**（2026-11-14 实测，99.8s，218 文件），`tsc -p .` exit=0
@@ -654,8 +654,8 @@
    loader 1.1.0 随传递依赖上来）。
 2. **tool executor 被拆成独立 provider**：0.2.1 里它是 `dsh-tools` 的隐式部分，
    0.2.2 缺它则**启动不报错**、跑第一个真实回合才以 `TOOL_EXECUTOR_UNAVAILABLE`
-   失败（第一次全量 46 个测试全红、3 次完全一致）。`config\voidia.yml` 的 `tools`
-   之后必须装配 `@deepseek-ai/dsh-tool-executor-native`（PTC 走 `run_code`，VOIDIA 不用）。
+   失败（第一次全量 46 个测试全红、3 次完全一致）。`config\prts.yml` 的 `tools`
+   之后必须装配 `@deepseek-ai/dsh-tool-executor-native`（PTC 走 `run_code`，PRTS 不用）。
 3. **旧 lock 与已装 node_modules 会挡住解析**：npm 拿 lock 里的旧树当基线，
    `npm install` 与 `--package-lock-only` 都会报 peer 冲突。必须把旧 lock 与
    node_modules 移开，从 `package.json` 全新解析。
@@ -665,8 +665,8 @@
 
 ## J. env 数值解析守卫（附属说明，2026-11-13）
 
-**不是验收物，是 §G2 ① 两次踩坑的补救**：:199-200 记 `VOIDIA_CLOCK_STALE_HOURS=0`
-被 `envNum` 静默吃掉、:237 记 `VOIDIA_CLOCK_SILENT_LIMIT` 是「第二个同类坑」——
+**不是验收物，是 §G2 ① 两次踩坑的补救**：:199-200 记 `PRTS_CLOCK_STALE_HOURS=0`
+被 `envNum` 静默吃掉、:237 记 `PRTS_CLOCK_SILENT_LIMIT` 是「第二个同类坑」——
 同一判据在文档里写了两次，一次也没拦住。判据写进文档只证明「有人知道」，
 不证明「改坏会红」。所以这次落的是可执行守卫。
 
@@ -675,32 +675,32 @@
 + `test\runtime\env-zero-registry.test.ts`（G1—G3 自证 + a—d 不变式）。
 
 **覆盖范围（分三种形态，能扫的才扫）**：
-- P1 `envNum('VOIDIA_X', ...)` 调用点，正则扫描；当前 `src/` 实测 13 个调用点 /
+- P1 `envNum('PRTS_X', ...)` 调用点，正则扫描；当前 `src/` 实测 13 个调用点 /
   12 个名字（复现：`grep -c "envNum(" src\runtime\start.ts`）。全部登记。
 - P2 `MANUAL_NUMERIC_ENV`：手写解析点，正则无法安全识别（同名 env 可能在别处只做
-  字符串比较），人工登记 + 每条带理由。当前 4 项：`VOIDIA_TURN_TIMEOUT_MS`、
-  `VOIDIA_TURN_PROGRESS_MS`、`VOIDIA_CLOCK_SILENT_LIMIT`、`VOIDIA_CLOCK_STALE_HOURS`。
+  字符串比较），人工登记 + 每条带理由。当前 4 项：`PRTS_TURN_TIMEOUT_MS`、
+  `PRTS_TURN_PROGRESS_MS`、`PRTS_CLOCK_SILENT_LIMIT`、`PRTS_CLOCK_STALE_HOURS`。
 - P3（P2 的子类）专用解析函数：`resolveTurnTimeoutMs` / `resolveProgressHintMs` /
   `parseSilentLimit` / `resolveClockStaleMs`。`zero='means-off'` 的条目必须有
   `resolver` 且有一条断言证明解析函数真接受 0（d 项），不靠注释自称。
 
 **盲区（写进代码注释，不假装全覆盖）**：不经 `envNum`、又不在 `MANUAL_NUMERIC_ENV`
-里的数值读取点扫不到。典型漏法：`const raw = process.env.VOIDIA_X` 之后隔几行才
+里的数值读取点扫不到。典型漏法：`const raw = process.env.PRTS_X` 之后隔几行才
 `Number(raw)`；经通用 helper 中转（名字是参数不是字面量）；名字动态拼出。
-首版靠一次性人工清点 `src/` 下 80 处 `process.env.VOIDIA_*`（11 文件）挑名单，
+首版靠一次性人工清点 `src/` 下 80 处 `process.env.PRTS_*`（11 文件）挑名单，
 之后靠 code review。扫描器是词法级的，注释/字符串里同形状也算调用点——假红而非假绿。
 
-**同族已改判（2026-11-14）**：`VOIDIA_CLOCK_MIN_GAP_MS`（0＝不节流）与 `VOIDIA_CLOCK_DAILY_CAP`
+**同族已改判（2026-11-14）**：`PRTS_CLOCK_MIN_GAP_MS`（0＝不节流）与 `PRTS_CLOCK_DAILY_CAP`
 （0＝今天不开口）已搬进专用解析函数（`parseMinGapMs` / `parseDailyCap`），登记改
 `means-off`，消费端无需新分支——`at - lastFiredAtMs < 0` 恒 false（放行）、`dayCount >= 0`
 恒 true（拦截）天然成立，前提只是解析层别把 0 吃掉。落地与验证见 §L。
-`VOIDIA_CLOCK_INTERVAL_MS` 仍判 `invalid`——0 会让 `setInterval` 忙循环，要停时钟用
-`VOIDIA_CLOCK=off`。
+`PRTS_CLOCK_INTERVAL_MS` 仍判 `invalid`——0 会让 `setInterval` 忙循环，要停时钟用
+`PRTS_CLOCK=off`。
 以下为改判前的判断，保留作背景——
-~~`VOIDIA_CLOCK_MIN_GAP_MS`（`wake-clock-live.test.ts` 传 `'0'` 想表达「不节流」，
+~~`PRTS_CLOCK_MIN_GAP_MS`（`wake-clock-live.test.ts` 传 `'0'` 想表达「不节流」，
 实际被回落成 30 分钟，只因该测只手动 tick 一次才绿）、
-`VOIDIA_CLOCK_DAILY_CAP`（0 本该是「今天不开口」）、`VOIDIA_CLOCK_INTERVAL_MS`（0 语义上无意义，
-是 `VOIDIA_CLOCK=off` 的活）。前两者若要支持「用 0 表达」，须各自搬进专用解析函数并由消费端
+`PRTS_CLOCK_DAILY_CAP`（0 本该是「今天不开口」）、`PRTS_CLOCK_INTERVAL_MS`（0 语义上无意义，
+是 `PRTS_CLOCK=off` 的活）。前两者若要支持「用 0 表达」，须各自搬进专用解析函数并由消费端
 显式处理，在那之前它们如实登记为「0 不被接受」，不在表里写假话。~~
 
 ## K. env 数值解析登记表审计（2026-11-13，workOrder `team:env-registry-audit`）
@@ -709,7 +709,7 @@
 ### env-registry-audit
 
 **审计对象**：`src\runtime\env-registry.ts` 的 `ENV_NUMERIC_REGISTRY`，共 **16 条**
-（复现：`grep -c "name: 'VOIDIA_" src\runtime\env-registry.ts` → 16）。其中 12 条
+（复现：`grep -c "name: 'PRTS_" src\runtime\env-registry.ts` → 16）。其中 12 条
 `source='envNum'`，解析点是 `src\runtime\start.ts:941-944` 的闭包
 `Number.isFinite(raw) && raw > 0 ? raw : fallback`——**0 与非法值同样回落默认**；
 4 条 `source='manual'`（`MANUAL_NUMERIC_ENV`），各有专用解析函数。3 条 `means-off`
@@ -738,27 +738,27 @@
 
 | env 名 | zero | 归属 | 消费端 file:line（解析点 → 消费模块） | 结论 |
 | --- | --- | --- | --- | --- |
-| VOIDIA_RERANK_TIMEOUT_MS | invalid | envNum | start.ts:982（reranker 构造的 timeoutMs，调用点即消费点） | 合格 |
-| VOIDIA_CONSOLIDATE_TIMEOUT_MS | invalid | envNum | start.ts:1329 / :1335（openai / ollama 两分支） → 生成器 timeoutMs | 合格 |
-| VOIDIA_EMBED_MAX | invalid | envNum | start.ts:1339 → memory-scheduler.ts:90 embedLimit → :153 store.embedPending({limit}) | 合格 |
-| VOIDIA_CONSOLIDATE_IDLE_MS | invalid | envNum | start.ts:1340 → memory-scheduler.ts:86 idleMs（空闲后多久跑一轮） | 合格 |
-| VOIDIA_CONSOLIDATE_RULES_MAX | invalid | envNum | start.ts:1341 → memory-scheduler.ts:87 rulesMaxTurns → :119 consolidateRules({maxTurns}) | 应改判 undetermined |
-| VOIDIA_CONSOLIDATE_FACTS_MAX | invalid | envNum | start.ts:1342 → memory-scheduler.ts:88 factsLimit → :130 consolidateFacts({limit}) | 应改判 undetermined |
-| VOIDIA_CLOCK_STALE_HOURS | means-off | manual | wake-clock.ts:157 resolveClockStaleMs → :228 `if (clockStaleMs === 0) return []` | 合格 |
-| VOIDIA_CLOCK_FACT_IDLE_DAYS | invalid | envNum | start.ts:1437 → wake-clock.ts:287 → :291 lonelyFacts({minIdleMs}) → memory\store.ts:1891 | 合格 |
-| VOIDIA_CLOCK_FACT_MIN_IMPORTANCE | invalid | envNum | start.ts:1438 → wake-clock.ts:288 → :291 lonelyFacts({minImportance}) → memory\store.ts:1879 | 合格 |
-| VOIDIA_MISS_AFTER_HOURS | invalid | envNum | start.ts:1519 → emotion-absence.ts:38 `nowMs - lastOwnerTurnAtMs <= afterMs` | 合格 |
-| VOIDIA_CLOCK_INTERVAL_MS | invalid | envNum | start.ts:1522 → wake-clock.ts:310 intervalMs → setInterval 周期 | 合格 |
-| VOIDIA_CLOCK_MIN_GAP_MS | invalid | envNum | start.ts:1523 → wake-clock.ts:311 minGapMs → :372 节流比较 | 应改判 undetermined |
-| VOIDIA_CLOCK_DAILY_CAP | invalid | envNum | start.ts:1524 → wake-clock.ts:312 dailyCap → :376 日计数比较 | 应改判 undetermined |
-| VOIDIA_TURN_TIMEOUT_MS | invalid | manual | cli\chat.ts:155 resolveTurnTimeoutMs → :1621 waitIdle(agent, …) | 合格 |
-| VOIDIA_TURN_PROGRESS_MS | means-off | manual | cli\chat.ts:173 resolveProgressHintMs → :1601-1604 `if (progressHintMs <= 0) return undefined` | 合格 |
-| VOIDIA_CLOCK_SILENT_LIMIT | means-off | manual | wake-clock.ts:136 parseSilentLimit → :396 / :412 `silentLimit > 0` 短路 | 合格 |
+| PRTS_RERANK_TIMEOUT_MS | invalid | envNum | start.ts:982（reranker 构造的 timeoutMs，调用点即消费点） | 合格 |
+| PRTS_CONSOLIDATE_TIMEOUT_MS | invalid | envNum | start.ts:1329 / :1335（openai / ollama 两分支） → 生成器 timeoutMs | 合格 |
+| PRTS_EMBED_MAX | invalid | envNum | start.ts:1339 → memory-scheduler.ts:90 embedLimit → :153 store.embedPending({limit}) | 合格 |
+| PRTS_CONSOLIDATE_IDLE_MS | invalid | envNum | start.ts:1340 → memory-scheduler.ts:86 idleMs（空闲后多久跑一轮） | 合格 |
+| PRTS_CONSOLIDATE_RULES_MAX | invalid | envNum | start.ts:1341 → memory-scheduler.ts:87 rulesMaxTurns → :119 consolidateRules({maxTurns}) | 应改判 undetermined |
+| PRTS_CONSOLIDATE_FACTS_MAX | invalid | envNum | start.ts:1342 → memory-scheduler.ts:88 factsLimit → :130 consolidateFacts({limit}) | 应改判 undetermined |
+| PRTS_CLOCK_STALE_HOURS | means-off | manual | wake-clock.ts:157 resolveClockStaleMs → :228 `if (clockStaleMs === 0) return []` | 合格 |
+| PRTS_CLOCK_FACT_IDLE_DAYS | invalid | envNum | start.ts:1437 → wake-clock.ts:287 → :291 lonelyFacts({minIdleMs}) → memory\store.ts:1891 | 合格 |
+| PRTS_CLOCK_FACT_MIN_IMPORTANCE | invalid | envNum | start.ts:1438 → wake-clock.ts:288 → :291 lonelyFacts({minImportance}) → memory\store.ts:1879 | 合格 |
+| PRTS_MISS_AFTER_HOURS | invalid | envNum | start.ts:1519 → emotion-absence.ts:38 `nowMs - lastOwnerTurnAtMs <= afterMs` | 合格 |
+| PRTS_CLOCK_INTERVAL_MS | invalid | envNum | start.ts:1522 → wake-clock.ts:310 intervalMs → setInterval 周期 | 合格 |
+| PRTS_CLOCK_MIN_GAP_MS | invalid | envNum | start.ts:1523 → wake-clock.ts:311 minGapMs → :372 节流比较 | 应改判 undetermined |
+| PRTS_CLOCK_DAILY_CAP | invalid | envNum | start.ts:1524 → wake-clock.ts:312 dailyCap → :376 日计数比较 | 应改判 undetermined |
+| PRTS_TURN_TIMEOUT_MS | invalid | manual | cli\chat.ts:155 resolveTurnTimeoutMs → :1621 waitIdle(agent, …) | 合格 |
+| PRTS_TURN_PROGRESS_MS | means-off | manual | cli\chat.ts:173 resolveProgressHintMs → :1601-1604 `if (progressHintMs <= 0) return undefined` | 合格 |
+| PRTS_CLOCK_SILENT_LIMIT | means-off | manual | wake-clock.ts:136 parseSilentLimit → :396 / :412 `silentLimit > 0` 短路 | 合格 |
 
 **汇总：合格 12 条 / 应改判 undetermined 4 条 / 误标 0 条。本轮「不合格」共 4 条。**
 
-议事会预期候选是 3 条（`VOIDIA_CLOCK_MIN_GAP_MS`、`VOIDIA_CLOCK_DAILY_CAP`、
-`VOIDIA_CONSOLIDATE_RULES_MAX`）；实审多出 1 条 `VOIDIA_CONSOLIDATE_FACTS_MAX`
+议事会预期候选是 3 条（`PRTS_CLOCK_MIN_GAP_MS`、`PRTS_CLOCK_DAILY_CAP`、
+`PRTS_CONSOLIDATE_RULES_MAX`）；实审多出 1 条 `PRTS_CONSOLIDATE_FACTS_MAX`
 （reason 写作「同上，0 回落默认」，继承的正是同一条缝隙），说明结论没被稀释。
 
 **本轮误标条数：0**（单独记一个数字，不并入「合格」）。为什么是 0：`误标` 的定义是
@@ -772,7 +772,7 @@
 **4 条不合格各自的证据与处置**（不写成「合格」换门槛全绿；每行同时给 file:line 与
 「为什么不改源码」）：
 
-- `VOIDIA_CONSOLIDATE_RULES_MAX`：reason「0 等于关掉规则巩固这一路，但语义是「不配」而非
+- `PRTS_CONSOLIDATE_RULES_MAX`：reason「0 等于关掉规则巩固这一路，但语义是「不配」而非
   「关闭」，故不宣称 means-off」——它自己承认 0 有确定语义（关掉那一路），与 `invalid`
   要求 (b)「为什么 0 非法」相反。→ 改判 `undetermined`。
   file:line：`src\runtime\start.ts:1341`（envNum 解析点）→ `src\runtime\memory-scheduler.ts:87`
@@ -780,19 +780,19 @@
   不改源码：本条目写面只有 `docs\TODO.md`（工单 files 仅此一个），改分类属
   `env-registry.ts`、补专用解析函数属 `start.ts`/`memory-scheduler.ts`，均超出写面，
   留给下一轮计划项，避免「审计顺便重构」把证据链搅浑。
-- `VOIDIA_CONSOLIDATE_FACTS_MAX`：reason「同上，0 回落默认」——理由靠前一条继承，前一条
+- `PRTS_CONSOLIDATE_FACTS_MAX`：reason「同上，0 回落默认」——理由靠前一条继承，前一条
   本身不成立，这条拿不出独立证据。→ 同族同一改判。
   file:line：`src\runtime\start.ts:1342` → `src\runtime\memory-scheduler.ts:88` `factsLimit`
   → `:130` `consolidateFacts({limit})`。
   不改源码：同属 `env-registry.ts` 分类与 `start.ts` 解析侧，超出本条目写面。
-- `VOIDIA_CLOCK_MIN_GAP_MS`：reason 自述「0 语义上是「不节流」，但 envNum 吃掉了它」，并点名
+- `PRTS_CLOCK_MIN_GAP_MS`：reason 自述「0 语义上是「不节流」，但 envNum 吃掉了它」，并点名
   `test\runtime\wake-clock-live.test.ts:47` 传 `'0'` 被回落成 30 分钟（该测只手动 tick 一次
   所以绿）。语义已定、表达不出 → `undetermined`。
   file:line：`src\runtime\start.ts:1523` → `src\runtime\wake-clock.ts:311` `minGapMs`
   → `:372` 节流比较。
   不改源码：要让它成立得把该 env 搬出 `envNum`、加专用解析函数并改消费端，均在
   `wake-clock.ts`/`start.ts`，超出本条目写面。
-- `VOIDIA_CLOCK_DAILY_CAP`：reason 自述「0 语义上是「今天不开口」，但 envNum 吃掉了它」。同上。
+- `PRTS_CLOCK_DAILY_CAP`：reason 自述「0 语义上是「今天不开口」，但 envNum 吃掉了它」。同上。
   file:line：`src\runtime\start.ts:1524` → `src\runtime\wake-clock.ts:312` `dailyCap`
   → `:376` 日计数比较。
   不改源码：同上，消费端与解析侧都在写面之外。
@@ -800,7 +800,7 @@
 **本条目不改源码与测试**（边界只允许写 `docs\TODO.md`）：4 条的改标与专用解析函数是下一轮
 的计划项，不在本次审计里顺手改，避免「审计顺便重构」把证据链和政治账一起搅浑。
 
-**运行时证据**（不只读码；Node 原生类型剥离，均在 `C:\voidia-system` 下实跑）：
+**运行时证据**（不只读码；Node 原生类型剥离，均在 `C:\prts-system` 下实跑）：
 
 ```
 $ node --disable-warning=ExperimentalWarning -e "import('./src/runtime/wake-clock.ts').then(m=>{console.log('stale(0)=',m.resolveClockStaleMs('0'),'stale(1)=',m.resolveClockStaleMs('1'));console.log('silent(0)=',m.parseSilentLimit('0'));console.log('staleReasons(0)=',JSON.stringify(m.collectStaleTaskReasons([{id:'t',phase:'blocked',updatedAt:0}],1e12,0)))})"
@@ -808,10 +808,10 @@ stale(0)= 0 stale(1)= 3600000
 silent(0)= 0
 staleReasons(0)= []
 
-$ VOIDIA_TURN_PROGRESS_MS=0 node --disable-warning=ExperimentalWarning -e "import('./src/cli/chat.ts').then(m=>console.log('progressHint(0)=',m.resolveProgressHintMs()))"
+$ PRTS_TURN_PROGRESS_MS=0 node --disable-warning=ExperimentalWarning -e "import('./src/cli/chat.ts').then(m=>console.log('progressHint(0)=',m.resolveProgressHintMs()))"
 progressHint(0)= 0
 
-$ VOIDIA_TURN_TIMEOUT_MS=0 node --disable-warning=ExperimentalWarning -e "import('./src/cli/chat.ts').then(m=>console.log('turnTimeout(0)=',m.resolveTurnTimeoutMs()))"
+$ PRTS_TURN_TIMEOUT_MS=0 node --disable-warning=ExperimentalWarning -e "import('./src/cli/chat.ts').then(m=>console.log('turnTimeout(0)=',m.resolveTurnTimeoutMs()))"
 turnTimeout(0)= 120000
 ```
 
@@ -821,7 +821,7 @@ turnTimeout(0)= 120000
 **星流复跑记录（starflow-rerun-trace）**
 
 - **council 评审结论**（工单载明）：天权 + 天府已过评，提出 3 项暂缓挑战。本 worker 处置：
-  ① 「判据只有合格/误标两档，`VOIDIA_CONSOLIDATE_RULES_MAX` 落在缝里」→ **采纳**，本表固定
+  ① 「判据只有合格/误标两档，`PRTS_CONSOLIDATE_RULES_MAX` 落在缝里」→ **采纳**，本表固定
   三档取值域（见上）；② 「星流复跑产出与验收门解耦，short-circuit 复现也会 passed」→
   **采纳**，`short_circuit` / `stages` 两行必须取值明确，且条目结论如实标；③ 「消费端只抄
   `start.ts` 调用点等于没定位行为」→ **采纳**，每行写「解析点 → 消费模块」两段。
@@ -840,7 +840,7 @@ turnTimeout(0)= 120000
 - `node --disable-warning=ExperimentalWarning --test test/runtime/env-zero-registry.test.ts`
   → `TEST_EXIT=0`（8 tests / 8 pass / 0 fail）。
 - `grep -c "env-registry-audit" docs\TODO.md` → 6（≥1 即过；含标记段 begin/end 与正文引用）。
-- `grep -cE '^| *VOIDIA_[A-Z0-9_]+ *|' docs\TODO.md` → 16（= 登记表条目数）。
+- `grep -cE '^| *PRTS_[A-Z0-9_]+ *|' docs\TODO.md` → 16（= 登记表条目数）。
 
 <!-- env-registry-audit:end -->
 
@@ -852,14 +852,14 @@ turnTimeout(0)= 120000
 
 | # | env 名 | 现分类 → 应改判 | 一句话问题 | 证据锚点（解析点 → 消费端） |
 | --- | --- | --- | --- | --- |
-| L1 | `VOIDIA_CLOCK_MIN_GAP_MS` | `invalid` → `undetermined` | reason 自述 0＝「不节流」，`envNum` 却把 0 回落成 30 分钟；`wake-clock-live.test.ts:47` 传 `'0'` 只因只 tick 一次才绿 | `start.ts:1523` → `wake-clock.ts:311` / `:372` |
-| L2 | `VOIDIA_CLOCK_DAILY_CAP` | `invalid` → `undetermined` | reason 自述 0＝「今天不开口」，同样被 `envNum` 吃掉 | `start.ts:1524` → `wake-clock.ts:312` / `:376` |
-| L3 | `VOIDIA_CONSOLIDATE_RULES_MAX` | `invalid` → `undetermined` | reason 自述 0＝「关掉规则巩固这一路」，与 `invalid` 要求的「0 非法」相反 | `start.ts:1341` → `memory-scheduler.ts:87` / `:119` |
-| L4 | `VOIDIA_CONSOLIDATE_FACTS_MAX` | `invalid` → `undetermined` | reason 靠 L3 继承（「同上」），L3 不成立它也拿不出独立证据 | `start.ts:1342` → `memory-scheduler.ts:88` / `:130` |
+| L1 | `PRTS_CLOCK_MIN_GAP_MS` | `invalid` → `undetermined` | reason 自述 0＝「不节流」，`envNum` 却把 0 回落成 30 分钟；`wake-clock-live.test.ts:47` 传 `'0'` 只因只 tick 一次才绿 | `start.ts:1523` → `wake-clock.ts:311` / `:372` |
+| L2 | `PRTS_CLOCK_DAILY_CAP` | `invalid` → `undetermined` | reason 自述 0＝「今天不开口」，同样被 `envNum` 吃掉 | `start.ts:1524` → `wake-clock.ts:312` / `:376` |
+| L3 | `PRTS_CONSOLIDATE_RULES_MAX` | `invalid` → `undetermined` | reason 自述 0＝「关掉规则巩固这一路」，与 `invalid` 要求的「0 非法」相反 | `start.ts:1341` → `memory-scheduler.ts:87` / `:119` |
+| L4 | `PRTS_CONSOLIDATE_FACTS_MAX` | `invalid` → `undetermined` | reason 靠 L3 继承（「同上」），L3 不成立它也拿不出独立证据 | `start.ts:1342` → `memory-scheduler.ts:88` / `:130` |
 
 - **命中情况**：议事会预期候选 3 条（L1 / L2 / L3）全部命中；L4 是实审多出的第 4 条。
   误标条数 **0**，理由见 §K「本轮误标条数：0」。
-- **与 §J 的关系**：§J 写这三条（L1 / L2 加 `VOIDIA_CLOCK_INTERVAL_MS`）「如实登记为
+- **与 §J 的关系**：§J 写这三条（L1 / L2 加 `PRTS_CLOCK_INTERVAL_MS`）「如实登记为
   0 不被接受」——那描述的是当前代码行为，成立；§K 判的是**分类标签与 reason 自述语义**
   不一致。两者不矛盾：行为上 0 确实被吃掉，标签却写 `invalid`、reason 却写「0 有意义」。
   下一轮给它们加专用解析函数后，两条结论同时消解。
@@ -874,7 +874,7 @@ turnTimeout(0)= 120000
   | L3 | `src\runtime\memory-scheduler.ts:parseRulesMaxTurns` | `runOnce` 在 0 时**整段跳过** `consolidateRules`——不传 0（0 预算返回 `stopped:'budget'`，末尾排 500ms 下一轮，关一路变每 500ms 空转） |
   | L4 | `src\runtime\memory-scheduler.ts:parseFactsLimit` | `runOnce` 在 0 时连 `generator` 都不调用（探活也是一次 HTTP），也不记 `modelSkips` |
 
-  - **接线**：`start.ts` 四处 `envNum(...)` 已换成 `parseX(process.env.VOIDIA_X)`；四条名字
+  - **接线**：`start.ts` 四处 `envNum(...)` 已换成 `parseX(process.env.PRTS_X)`；四条名字
     从 P1 迁到 `MANUAL_NUMERIC_ENV`，`findManualListViolations` 新增可选 `scannedNames`
     参数——「解析函数落地了、接线没迁完」会当场红，不必等部署后才发现配了 0 仍按默认开。
   - **验证**：`test\runtime\env-zero-clock-scheduler.test.ts`（P1—P4 解析 + C1—C5 消费端，

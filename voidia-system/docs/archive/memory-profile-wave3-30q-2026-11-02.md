@@ -127,7 +127,7 @@ grep -n "memory\.|MemoryStore" src/runtime/start.ts              → 只有 reco
 ## 复现命令
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 判分器校准（改判分 prompt 后必跑）
 N=6 node --disable-warning=ExperimentalWarning .rivet/scratch/probe-judge-calib.mjs

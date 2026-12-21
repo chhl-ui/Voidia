@@ -101,7 +101,7 @@ function append(node) {
 function entry(role, text) {
   const wrap = el('div', `entry ${role}`)
   const meta = el('div', 'meta')
-  meta.append(el('span', 'who', role === 'user' ? '博士' : 'VOIDIA'), el('time', '', hhmmss()))
+  meta.append(el('span', 'who', role === 'user' ? '博士' : 'Voidia'), el('time', '', hhmmss()))
   const body = el('div', role === 'assistant' ? 'text md' : 'text', role === 'assistant' ? '' : text)
   body._raw = text ?? ''
   if (role === 'assistant' && text) renderAssistantBody(body)
@@ -111,7 +111,7 @@ function entry(role, text) {
 }
 
 function renderAssistantBody(body) {
-  if (window.VOIDIAMarkdown) body.innerHTML = window.VOIDIAMarkdown.renderMarkdown(body._raw || '')
+  if (window.VoidiaMarkdown) body.innerHTML = window.VoidiaMarkdown.renderMarkdown(body._raw || '')
   else body.textContent = body._raw || ''
 }
 
@@ -254,9 +254,9 @@ function tickClock() {
 tickClock()
 setInterval(tickClock, 10000)
 
-/** VOICE 框：VOIDIA 最近一句宿主播报（首行），完整内容仍在消息流里。 */
+/** VOICE 框：Voidia 最近一句宿主播报（首行），完整内容仍在消息流里。 */
 function voice(text) {
-  const first = text.replace(/^\[voidia\]\s*/, '').split('\n').find((l) => l.trim() !== '') ?? ''
+  const first = text.replace(/^\[prts\]\s*/, '').split('\n').find((l) => l.trim() !== '') ?? ''
   const v = $('voice')
   v.textContent = first
   if (!REDUCED) { v.classList.remove('swap'); void v.offsetWidth; v.classList.add('swap') }
@@ -419,7 +419,7 @@ window.voidia.onPush((push) => {
         if (linkState !== 'up') linkedAt = Date.now()
         if (!bootDone) { bootWaitLine.className = 'ok'; bootWaitLine.textContent = BOOT_LINES.at(-1); bootLine('连接已建立', 'ok final'); bootReady() }
         else sysLine('link up', '所有者通道已接入')
-        voice('博士，VOIDIA 已接入，随时待命。')
+        voice('博士，Voidia 已接入，随时待命。')
       } else if (push.state === 'retry') {
         const msg = `连不上服务端：${push.message}；${Math.round(push.delayMs / 1000)}s 后第 ${push.attempt + 1} 次重试`
         const full = `${msg}\n服务端没在运行时，用 voidia-desktop.cmd 启动会自动拉起 chat:serve`
@@ -446,7 +446,7 @@ window.voidia.onPush((push) => {
       setLink(push.state)
       setPhase(serverPhase)
       // 必须在 setLink 之后：查询客户端按 linkState 判断能否发请求
-      if (push.state === 'up') { window.VOIDIAQuery?.reset(); window.VOIDIAPages?.onLinkUp() }
+      if (push.state === 'up') { window.PRTSQuery?.reset(); window.PRTSPages?.onLinkUp() }
       return
     case 'event':
       if (push.kind === 'delta') {
@@ -466,7 +466,7 @@ window.voidia.onPush((push) => {
         parseModeFromHost(push.text)
         sysLine('host', push.text.replace(/\n$/, ''))
         voice(push.text)
-        window.VOIDIAPages?.onHost(push.text)
+        window.PRTSPages?.onHost(push.text)
       } else if (push.kind === 'turn-end') {
         openBody?.classList.remove('streaming')
         openBody = null
@@ -503,11 +503,11 @@ window.voidia.onPush((push) => {
       }
       return
     case 'query.result':
-      window.VOIDIAQuery?.settle(push)
+      window.PRTSQuery?.settle(push)
       return
     case 'error':
       // 旧服务端不认识 query，会回一条无 id 的 bad-request：由查询客户端吞掉并标记「不支持」
-      if (push.code === 'bad-request' && window.VOIDIAQuery?.absorbBadRequest() === true) return
+      if (push.code === 'bad-request' && window.PRTSQuery?.absorbBadRequest() === true) return
       sysLine('error', `[${push.code}] ${push.message}`)
       return
   }

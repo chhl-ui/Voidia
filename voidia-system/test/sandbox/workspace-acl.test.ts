@@ -280,7 +280,7 @@ test('T9 .git 为 gitfile：两后端保护读回满足 + 内容不可改', { ti
 })
 
 /**
- * T11/T12 钉的是 2026-11-14 的假红根因：从 pwsh 7 启动 VOIDIA（或 npm test）时，
+ * T11/T12 钉的是 2026-11-14 的假红根因：从 pwsh 7 启动 Voidia（或 npm test）时，
  * 子进程继承 `PSModulePath`，Windows PowerShell 5.1 的 `Get-Acl` 会命中 PS7 的
  * `Microsoft.PowerShell.Security` 并加载失败，读回退化成 `{"protected":null,"rules":[]}`。
  * 先红后绿：修复前 T11 缺导出、T12 抛「读回 JSON 解析失败」。
@@ -330,7 +330,7 @@ test('T13 aclChildEnv 按大小写无关剥离所有 PSModulePath 变体', () =>
 
 test('T10 .git 是 junction：两后端 protect 都 throw，目标 ACL 不变', async () => {
   const ws = newWs('junc', false)
-  const target = `C:\voidia-test-acl-jt-${hex()}`
+  const target = `C:\\voidia-test-acl-jt-${hex()}`
   mkdirSync(target); created.push(target)
   sh(`cmd /c mklink /J "${join(ws, '.git')}" "${target}"`)
   const snapBefore = await readAcl(target)

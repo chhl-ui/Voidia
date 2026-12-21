@@ -23,7 +23,7 @@ export function resolvePageRoute(raw: string): { page: Page; memoryTab?: MemoryS
   return null
 }
 export type Link = 'up' | 'retry' | 'down'
-export type Preset = 'priestess' | 'voidia'
+export type Preset = 'priestess' | 'prts'
 type OnResult = (error?: string) => void
 export type Mutate = (op: OwnerMutateOp, args: Record<string,unknown>, done?: OnResult) => void
 export type Submit = (text:string, attachments?:unknown[], opts?:{ branch?: string }) => Promise<unknown>
@@ -48,7 +48,7 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
   const [notice, notify] = useState('')
   const [revision, refresh] = useState(0)
   const [sessionId, setSession] = useState('')
-  const [view, setView] = useState<Preset>('voidia')
+  const [view, setView] = useState<Preset>('prts')
   const pending = useRef(new Map<QueryWhat,string>())
   const mutation = useRef('')
   const activeSession = useRef('')
@@ -141,7 +141,7 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
         setLoading(!!pending.current.size)
         if (p.ok && (p.what === 'persona' || p.what === 'sessions')) {
           const sessionChanged = p.data?.currentSessionId ? activateSession(p.data.currentSessionId) : false
-          if (p.what === 'persona') setView(p.data.active === 'priestess' ? 'priestess' : 'voidia')
+          if (p.what === 'persona') setView(p.data.active === 'priestess' ? 'priestess' : 'prts')
           // A query-observed session change has no state/patch behind it. Re-query instead of
           // leaving the replies dropped above (e.g. another client switched sessions).
           if (sessionChanged) schedule()
@@ -156,7 +156,7 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
         if (!p.ok) { (done ?? notify)(p.error?.message || '操作失败'); return }
         done?.()
         if (p.op === 'persona.switch') {
-          setView(p.data.active === 'priestess' ? 'priestess' : 'voidia')
+          setView(p.data.active === 'priestess' ? 'priestess' : 'prts')
           if (p.data.sessionId) activateSession(p.data.sessionId)
         } else if (p.op === 'model.effort' && p.data?.sessionId === activeSession.current) {
           pending.current.delete('model')

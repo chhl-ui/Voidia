@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
-<title>空想 · Voidia</title>
+<title>Voidia</title>
 <link id="theme-css" rel="stylesheet">
 <script src="theme.js"></script>
 </head>
@@ -12,7 +12,7 @@
   <div class="scene" aria-hidden="true">
     <div class="scene-far"></div>
     <div class="scene-mid"></div>
-    <div class="scene-word">VOIDIA</div>
+    <div class="scene-word">RHODES ISLAND</div>
   </div>
 
   <!-- 开机 -->
@@ -23,8 +23,8 @@
         <path class="s2" d="M60 26 L94 60 L60 94 L26 60 Z" />
         <path class="s3" d="M60 46 L74 60 L60 74 L46 60 Z" />
       </svg>
-      <div class="boot-title">空想</div>
-      <div class="boot-sub">Voidia</div>
+      <div class="boot-title">Voidia</div>
+      <div class="boot-sub">Primitive Rhodes Island Terminal Service</div>
       <ol id="boot-log" class="boot-log"></ol>
       <div class="boot-bar"><i></i><span id="boot-pct">0%</span></div>
       <button id="boot-start" class="boot-start" type="button"><b>开始唤醒</b><small>START</small></button>
@@ -35,7 +35,7 @@
 
   <header class="titlebar">
     <span class="sigil" aria-hidden="true"></span>
-    <span class="logo">VOIDIA</span>
+    <span class="logo">Voidia</span>
     <span class="crumb">罗德岛本舰 · 博士终端</span>
     <span class="spacer"></span>
     <span class="clock"><i class="rule-l"></i><time id="clock">----/--/-- --:--</time><i class="rule-r"></i></span>
@@ -63,7 +63,7 @@
         <main id="log" tabindex="-1">
           <div id="empty" class="empty">
             <div class="empty-title">欢迎回来，博士</div>
-            <p>直接输入消息与 VOIDIA 对话。输入 <kbd>/</kbd> 打开命令列表，<kbd>Shift</kbd>+<kbd>Enter</kbd> 换行，<kbd>↑</kbd> 调出上一条。</p>
+            <p>直接输入消息与 Voidia 对话。输入 <kbd>/</kbd> 打开命令列表，<kbd>Shift</kbd>+<kbd>Enter</kbd> 换行，<kbd>↑</kbd> 调出上一条。</p>
           </div>
         </main>
         <button id="jump" class="jump hidden" type="button">有新消息</button>
@@ -71,7 +71,7 @@
         <footer>
           <ul id="palette" class="palette hidden" role="listbox"></ul>
           <div class="composer">
-            <textarea id="input" rows="1" placeholder="向 VOIDIA 下达指令" autocomplete="off" spellcheck="false"></textarea>
+            <textarea id="input" rows="1" placeholder="向 Voidia 下达指令" autocomplete="off" spellcheck="false"></textarea>
             <button id="send" class="btn send" title="Enter 发送"><b>发送</b><small>SEND</small></button>
           </div>
           <div class="composer-meta">
@@ -118,7 +118,7 @@
         </button>
       </div>
       <button class="tile cmd new" data-cmd="/new"><b>新会话</b><small>NEW SESSION</small></button>
-      <div class="voice"><span class="voice-tag">VOICE</span><p id="voice">博士，VOIDIA 随时待命。</p></div>
+      <div class="voice"><span class="voice-tag">VOICE</span><p id="voice">博士，Voidia 随时待命。</p></div>
     </aside>
   </div>
 
@@ -131,7 +131,7 @@
       <div id="page-tools" class="page-tools"></div>
     </header>
     <div id="page-body" class="page-body"></div>
-    <div id="page-toast" class="page-toast hidden"><span class="voice-tag">VOIDIA</span><p></p></div>
+    <div id="page-toast" class="page-toast hidden"><span class="voice-tag">Voidia</span><p></p></div>
   </section>
 
   <!-- 本地确认带：删除/取消等破坏性操作先在这里确认，再发 / 命令 -->

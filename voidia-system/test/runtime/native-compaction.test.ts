@@ -331,7 +331,7 @@ test('NC5+NC6+NC7 退化拒写保留原文、遗忘自动失效旧摘要、VOIDI
     })
     const entries0 = buildEntries()
     const offRes = await offCompactor.prepareEntries({
-      sessionId: 's', branch: 'main', preset: 'voidia', provider: 'p', model: 'm',
+      sessionId: 's', branch: 'main', preset: 'prts', provider: 'p', model: 'm',
       journal, entries: entries0, overheadTokens: 100, signal: new AbortController().signal,
     })
     assert.equal(offRes.compacted, false)
@@ -360,7 +360,7 @@ test('NC5+NC6+NC7 退化拒写保留原文、遗忘自动失效旧摘要、VOIDI
       })(),
     })
     const badRes = await badCompactor.prepareEntries({
-      sessionId: 's', branch: 'main', preset: 'voidia', provider: 'p', model: 'm',
+      sessionId: 's', branch: 'main', preset: 'prts', provider: 'p', model: 'm',
       journal, entries: entries0, overheadTokens: 100, signal: new AbortController().signal,
     })
     assert.equal(badRes.compacted, false)
@@ -370,7 +370,7 @@ test('NC5+NC6+NC7 退化拒写保留原文、遗忘自动失效旧摘要、VOIDI
     assert.equal(badRes.entries.length, entries0.length, '拒写后必须完整保留原文')
     // 同一会话紧邻下一步：退避窗口内不得再次打模型。
     const badRes2 = await badCompactor.prepareEntries({
-      sessionId: 's', branch: 'main', preset: 'voidia', provider: 'p', model: 'm',
+      sessionId: 's', branch: 'main', preset: 'prts', provider: 'p', model: 'm',
       journal, entries: entries0, overheadTokens: 100, signal: new AbortController().signal,
     })
     assert.equal(badRes2.compacted, false)
@@ -394,7 +394,7 @@ test('NC5+NC6+NC7 退化拒写保留原文、遗忘自动失效旧摘要、VOIDI
         yield* tail
       })(),
     }).prepareEntries({
-      sessionId: 's', branch: 'main', preset: 'voidia', provider: 'p', model: 'm',
+      sessionId: 's', branch: 'main', preset: 'prts', provider: 'p', model: 'm',
       journal, entries: entries0, overheadTokens: 100, signal: new AbortController().signal,
     })
     const stop: NativeStreamChunk = { type: 'finish', reason: 'stop' }
@@ -414,7 +414,7 @@ test('NC5+NC6+NC7 退化拒写保留原文、遗忘自动失效旧摘要、VOIDI
     const refs = removals(journal.events(), 2)
     journal.commit(journal.head(), [{ kind: 'forgotten', turnId: '', target: 2, refs }])
     const entriesAfterForget = buildEntries()
-    const activeAfterForget = resolveActiveSummary(journal.events(), entriesAfterForget, 'main', 'voidia')
+    const activeAfterForget = resolveActiveSummary(journal.events(), entriesAfterForget, 'main', 'prts')
     assert.equal(activeAfterForget, undefined, '单条遗忘后旧摘要必须自动失效')
   } finally {
     journal.close()

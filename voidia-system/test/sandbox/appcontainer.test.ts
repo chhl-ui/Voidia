@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { createAppContainer } from '../../src/sandbox/appcontainer.ts'
 
 const CMD = 'C:\\Windows\\System32\\cmd.exe'
-const KEY = 'C:\\voidia-data\\secrets\\deepseek.key'
+const KEY = 'C:\\prts-data\\secrets\\deepseek.key'
 
 /** exit 10 = 读到了；exit 20 = 读不到。用退出码而不是输出，免掉 stdio 捕获。 */
 const PROBE = `type ${KEY} >nul 2>&1 && exit 10 || exit 20`
@@ -26,7 +26,7 @@ const PROBE = `type ${KEY} >nul 2>&1 && exit 10 || exit 20`
 test('AppContainer: 起进程 / 密钥读隔离 / dispose 清理', { timeout: 180000 }, async () => {
   const ws = join(tmpdir(), `voidia-ac-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const name = `VOIDIA.Test.${process.pid}.${Date.now()}`
+  const name = `Voidia.Test.${process.pid}.${Date.now()}`
   const box = await createAppContainer({ name, workspace: ws })
 
   try {
@@ -59,7 +59,7 @@ test('AppContainer: 起进程 / 密钥读隔离 / dispose 清理', { timeout: 18
 test('AppContainer: 授权后的工作区可读写，dispose 撤销授权', { timeout: 180000 }, async () => {
   const ws = join(tmpdir(), `voidia-ac-wr-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const name = `VOIDIA.TestW.${process.pid}.${Date.now()}`
+  const name = `Voidia.TestW.${process.pid}.${Date.now()}`
   const target = join(ws, 'probe.txt')
   const box = await createAppContainer({ name, workspace: ws })
 
@@ -79,7 +79,7 @@ test('AppContainer: 子进程输出能读到（stdout/stderr 合并）', { timeo
   // shell 工具要返回给模型的是文本，不是退出码。
   const ws = join(tmpdir(), `voidia-ac-out-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const name = `VOIDIA.TestO.${process.pid}.${Date.now()}`
+  const name = `Voidia.TestO.${process.pid}.${Date.now()}`
   const box = await createAppContainer({ name, workspace: ws })
   try {
     const child = box.spawn({ command: CMD, args: ['/c', 'echo HELLO_FROM_BOX && echo BOX_ERR 1>&2'] })
@@ -98,7 +98,7 @@ test('AppContainer: 大输出不触发管道死锁', { timeout: 180000 }, async 
   // 「合并成单管道 + 先读后等」这个设计。
   const ws = join(tmpdir(), `voidia-ac-big-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const name = `VOIDIA.TestB.${process.pid}.${Date.now()}`
+  const name = `Voidia.TestB.${process.pid}.${Date.now()}`
   const box = await createAppContainer({ name, workspace: ws })
   try {
     // 生成 ~200KB：远超 64KB 管道缓冲

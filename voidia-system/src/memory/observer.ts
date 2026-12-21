@@ -160,7 +160,7 @@ export function buildObserverPrompt(
       ? ''
       : `\nRecent observations (do not duplicate):\n${recentObservations.slice(0, 5).map((s) => `- ${s}`).join('\n')}\n`
 
-    return `You are VOIDIA's memory compiler. Extract durable facts, user preferences, and key experiential observations from the dialogue below.
+    return `You are Voidia's memory compiler. Extract durable facts, user preferences, and key experiential observations from the dialogue below.
 
 Return ONLY one valid JSON object (no explanation, no markdown fences):
 {
@@ -196,7 +196,7 @@ ${lines.join('\n')}`
     ? ''
     : `\n近期已记录观察（避免重复输出相同内容）：\n${recentObservations.slice(0, 5).map((s) => `- ${s}`).join('\n')}\n`
 
-  return `你是 VOIDIA 的记忆编译器。从下面的对话片段中抽取长期有效事实、工作偏好与关键经历观察。
+  return `你是 Voidia 的记忆编译器。从下面的对话片段中抽取长期有效事实、工作偏好与关键经历观察。
 
 只返回一个 JSON 对象，不要任何解释文字或 Markdown 代码块：
 {

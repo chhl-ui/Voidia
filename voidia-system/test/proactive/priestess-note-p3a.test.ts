@@ -13,7 +13,7 @@ import { MemoryStore } from '../../src/memory/index.ts'
 import { attachProactiveRecall } from '../../src/runtime/context/proactive-recall.ts'
 import { makeTmp } from '../support/tmp.ts'
 
-test('PN1 严守方案 A：VOIDIA 前台仅在极高情感事件产生不泄密提示，切入 priestess 才解锁正文', () => {
+test('PN1 严守方案 A：Voidia 前台仅在极高情感事件产生不泄密提示，切入 priestess 才解锁正文', () => {
   const t = makeTmp('voidia-pnote-1-')
   const dbPath = join(t.dir, 'proactive.sqlite')
   const store = openPriestessNoteStore(dbPath)
@@ -21,7 +21,7 @@ test('PN1 严守方案 A：VOIDIA 前台仅在极高情感事件产生不泄密�
   try {
     // 普通情绪不触发
     const mild = evaluatePriestessNoteTrigger({
-      activePersona: 'voidia',
+      activePersona: 'prts',
       valence: 0.3,
       arousal: 0.4,
       silenceBudget: budget,
@@ -32,7 +32,7 @@ test('PN1 严守方案 A：VOIDIA 前台仅在极高情感事件产生不泄密�
     // 专注静默期间即使极高情感也不越过统一沉默预算
     budget.setFocusSilent(true)
     const silenced = evaluatePriestessNoteTrigger({
-      activePersona: 'voidia',
+      activePersona: 'prts',
       valence: -0.9,
       arousal: 0.85,
       silenceBudget: budget,
@@ -44,7 +44,7 @@ test('PN1 严守方案 A：VOIDIA 前台仅在极高情感事件产生不泄密�
     // 解除专注静默后极高情感触发留言提示
     budget.setFocusSilent(false)
     const triggered = evaluatePriestessNoteTrigger({
-      activePersona: 'voidia',
+      activePersona: 'prts',
       valence: -0.88,
       arousal: 0.82,
       silenceBudget: budget,
@@ -72,8 +72,8 @@ test('PN1 严守方案 A：VOIDIA 前台仅在极高情感事件产生不泄密�
     assert.equal(metaList.length, 1)
     assert.equal('content' in metaList[0]!, false)
 
-    // voidia 态下试图解锁被方案 A 物理拒绝
-    const locked = store.unlockForPersona('voidia', note.noteId)
+    // prts 态下试图解锁被方案 A 物理拒绝
+    const locked = store.unlockForPersona('prts', note.noteId)
     assert.equal(locked.unlocked, false)
     if (!locked.unlocked) {
       assert.equal(locked.reason, 'scheme-a-persona-locked')
@@ -94,12 +94,12 @@ test('PN1 严守方案 A：VOIDIA 前台仅在极高情感事件产生不泄密�
   }
 })
 
-test('PN2 分人格主动节奏：voidia 极简静默 vs priestess 放宽配额且受全局沉默预算制约', async () => {
-  const voidiaPace = resolvePersonaProactiveProfile('voidia')
+test('PN2 分人格主动节奏：prts 极简静默 vs priestess 放宽配额且受全局沉默预算制约', async () => {
+  const prtsPace = resolvePersonaProactiveProfile('prts')
   const priestessPace = resolvePersonaProactiveProfile('priestess')
-  assert.equal(voidiaPace.maxPerSession, 1)
-  assert.equal(voidiaPace.minTurnsBetween, 4)
-  assert.equal(voidiaPace.allowEmotionalCare, false)
+  assert.equal(prtsPace.maxPerSession, 1)
+  assert.equal(prtsPace.minTurnsBetween, 4)
+  assert.equal(prtsPace.allowEmotionalCare, false)
   assert.equal(priestessPace.maxPerSession, 4)
   assert.equal(priestessPace.minTurnsBetween, 1)
   assert.equal(priestessPace.allowEmotionalCare, true)
@@ -117,7 +117,7 @@ test('PN2 分人格主动节奏：voidia 极简静默 vs priestess 放宽配额�
       provenance: 'stated', confirmationBasis: 'owner-stated',
     })
 
-    let currentPersona = 'voidia'
+    let currentPersona = 'prts'
     const budget = createSilenceBudget({ dailyCap: 5 })
     const handlers: Array<(p: unknown, next: () => Promise<unknown>) => Promise<unknown>> = []
     const hookCtx = {
@@ -148,7 +148,7 @@ test('PN2 分人格主动节奏：voidia 极简静默 vs priestess 放宽配额�
       }>
     }
 
-    // voidia 下第 1 轮提起 1 条后达到 voidia maxPerSession=1
+    // prts 下第 1 轮提起 1 条后达到 prts maxPerSession=1
     const r1 = await invoke(1, '今天聊聊量子光学干涉仪吧')
     assert.ok(r1.messages.some((m) => m.id?.startsWith('proactive-')))
     const r2 = await invoke(2, '再说说量子光学激光器')

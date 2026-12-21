@@ -9,7 +9,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const SYSTEM_DIR = process.env.VOIDIA_SYSTEM_DIR || 'C:\\voidia-system'
+const SYSTEM_DIR = process.env.VOIDIA_SYSTEM_DIR || 'C:\\prts-system'
 const PROTO = path.join(SYSTEM_DIR, 'src', 'runtime', 'owner-protocol.ts')
 const ROOT = path.join(__dirname, '..')
 

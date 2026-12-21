@@ -155,7 +155,7 @@ interface CheckResult {
 ## 6. 复现本评估
 
 ```sh
-cd C:\voidia-system
+cd C:\prts-system
 sed -n '20,22p' src/ledger/types.ts          # CheckSpec 两种
 sed -n '880,903p' src/ledger/ledger.ts       # runCheck 同步
 sed -n '11,19p' src/ledger/types.ts          # TaskPhase 无 uncertain

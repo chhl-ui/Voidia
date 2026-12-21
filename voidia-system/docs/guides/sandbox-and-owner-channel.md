@@ -9,7 +9,7 @@
 - **它解决什么**：模型 shell 能读 `<数据根>/secrets/deepseek.key`。四条传统路径与「专用账号 + CreateProcessAsUser」都已实测证伪（`docs/u3-key-read-isolation.md`），AppContainer 是唯一在**未提权**上下文中可用的读隔离机制。
 - **与 K2b 的分工**：`dsh-sandbox-windows-acl` 管**写**（WRITE_RESTRICTED token，restricting SID 只参与写检查）；`src/sandbox/appcontainer.ts` 是**读**侧的另一条通道。两者不是替代关系，不要拿一个去解释另一个的行为。
 - **local 后端在 `C:\` 下 workspace 的 shell 故障根因是 WRITE_OWNER**（实测 2026-11-02，三轮 E2E ACL 实验）：`dsh-sandbox-windows-acl` 的 `grantWrite` 对 workspace 根做 `SetNamedSecurityInfoW(securityInfo=20=DACL|LABEL)`，目录必须被调用者所有**且授予 WRITE_OWNER**。UAC 未提权下 `C:\` 自建目录只有继承 ACL（`Authenticated Users:(M)`），没有显式 WO，于是 Win32 5。**修法已实现**：`src/sandbox/workspace-acl.ts` 的 `ensureWorkspaceWriteOwner` 启动时给当前用户 SID 授 `(OI)(CI)(WO)`（实测仅 WO 即可），local 现在在 `C:\` 浅层 workspace 上可用。WO 授权失败只降级为 shell 不可用（warn 给出管理员命令），不阻断启动；`.git` 保护失败则拒绝启动。
-- **两个后端的位置要求不同**：appcontainer 要浅层（`C:\voidia-workspace`，否则祖先链 traverse 失败，见 `confine.ts` 的 `workspaceTraversalRisk`）；local 在 WO 自动授权后对浅层 `C:\` 路径也可用（深层路径未实测，仍不推荐）。
+- **两个后端的位置要求不同**：appcontainer 要浅层（`C:\prts-workspace`，否则祖先链 traverse 失败，见 `confine.ts` 的 `workspaceTraversalRisk`）；local 在 WO 自动授权后对浅层 `C:\` 路径也可用（深层路径未实测，仍不推荐）。
 - **`.git` 对 shell 只读**（`workspace-acl.ts`，与 K2a `readOnlySubpaths` 共用 `DEFAULT_READ_ONLY_SUBPATHS`）：K2a 只挡 `fs.write`/`fs.delete`，pwsh 不受管，shell 层另有机制。
   - **local**：`.git` 上对能力 SID（`workspaceWriteSid(realpathSync.native(ws))`，`S-1-4-…`）加显式 DENY `DE,WDAC,WO,WD,AD,WEA,DC,WA`——必须与 DSH `canonicalPath` 同源用 `realpathSync.native`（JS 版 `realpathSync` 保留传入拼写如小写盘符，SID 算错会让 DENY 落在错误 SID 上而保护静默失效）。
   - **appcontainer**：容器包 SID **忽略 DENY_ACCESS ACE**（allow-only 模型），只能 `icacls .git /inheritance:d` → `/remove:g *CSID /T` → `/grant *CSID:(OI)(CI)(RX) /T`。
@@ -18,14 +18,14 @@
 - **模型在容器里跑 node / git 的授权机制**（实测 2026-11-01）：
   - 访问检查发生在**发起方**上下文：宿主直接 `CreateProcess` 能跑 `node.exe` / `git`，但容器内 pwsh 受限于 read-path 列表。写探针必须让容器内 pwsh 去执行目标程序。
   - **修法（已验证）**：用管理员权限运行 `scripts/grant-sandbox-read.ps1`（未提权时只打印 SID 与待执行命令，不改动）对 Node/Git 路径做 AppContainer SID 读授权。授权后 appcontainer 内 `node` 与 `git` 均可正常跑。
-- **横向对比**：见 `docs/harness-sandbox-comparison.md`（Codex / NanoClaw / pi / goose / DSH / VOIDIA）。VOIDIA 与 NanoClaw 同走「白名单而非黑名单」路线。
+- **横向对比**：见 `docs/harness-sandbox-comparison.md`（Codex / NanoClaw / pi / goose / DSH / Voidia）。Voidia 与 NanoClaw 同走「白名单而非黑名单」路线。
 - **依赖 koffi**（`^3.3.6`）：原生模块，install 时有预编译下载脚本——新机器 `npm ci` 若被 `allow-scripts` 拦下，`require('koffi')` 会失败。这是部署约束，不是代码缺陷。
 - **Win32 与 PowerShell 实现要点（踩过的坑，别重踩）**：
   - `DWORD_PTR`（`UpdateProcThreadAttribute` 的 attr 参数）是 64 位，传 Number 会被 koffi 拒，必须 `BigInt`；`lpReturnSize` 可传 `NULL`。
   - `CreateProcessW` 的 `lpCommandLine` 必须可写缓冲区（UTF-16LE `Buffer`），传 `string` 会落到只读内存。
   - 模块加载时自检 `STARTUPINFOEX=112 / STARTUPINFO=104 / SECURITY_CAPABILITIES=24`，对不上直接抛。`cb` 错了会得到 `87 (ERROR_INVALID_PARAMETER)`，权限类是 `5` / `740`。
   - **PowerShell 7 迁移与 `PSModulePath` 剥离**：`909d268` 已通过 `src/sandbox/pwsh-bin.ts` 将 Windows PowerShell 5.1 调用迁移至 PowerShell 7（`pwsh.exe`，找不到时回落）。若调用 Windows PowerShell 5.1（`powershell.exe`），从 pwsh 7 启动时继承 `PSModulePath` 会导致 `Get-Acl` 命中 PS7 模块并静默输出空壳（`CouldNotAutoloadMatchingModule` 仍以 0 退出）；`workspace-acl.ts` 的 `realExec` 统一走导出的 `aclChildEnv()`（合并后再 `delete PSModulePath`），回归 `test/sandbox/workspace-acl.test.ts` T11/T12。
-  - **受控 PATH 与 `PATHEXT`**：Win32 运行子进程的 base PATH 只有「执行程序目录 + System32 + Windows」，不继承调用方的完整用户 PATH。需要 Python/Node/Git 等工具链时由 owner 在 `voidia.config.json` 的 `sandbox.toolchainPaths` 写绝对目录（默认 `[]`）；`Policy.pathAppend` 会只追加这些目录。baseEnv 还必须带标准 `PATHEXT`，否则 PowerShell 的 native 子命令（python、cmd shim）虽然执行成功，stdout 会被管线吞掉；回归 `native-tools-hardening.test.ts` NTH7/NTH8。
+  - **受控 PATH 与 `PATHEXT`**：Win32 运行子进程的 base PATH 只有「执行程序目录 + System32 + Windows」，不继承调用方的完整用户 PATH。需要 Python/Node/Git 等工具链时由 owner 在 `prts.config.json` 的 `sandbox.toolchainPaths` 写绝对目录（默认 `[]`）；`Policy.pathAppend` 会只追加这些目录。baseEnv 还必须带标准 `PATHEXT`，否则 PowerShell 的 native 子命令（python、cmd shim）虽然执行成功，stdout 会被管线吞掉；回归 `native-tools-hardening.test.ts` NTH7/NTH8。
   - 任何 Win32 失败都抛，不降级成不受限运行。
 - **第一版边界（写死的，不要当成 bug 去"修"）**：
   - **stdio 合并捕获**：stdout 与 stderr 走**同一个**管道，避免 64KB 缓冲双向死锁；`wait()` 返回合并文本 `{ exitCode, output }`。不要为了区分 stderr 改回双管道，除非同时实现异步并发读。
@@ -34,7 +34,7 @@
   - **接线形态**：`src/sandbox/provider.ts` 的 `AppContainerSandboxProvider`（继承 `SandboxProvider`）在 `VOIDIA_SANDBOX_BACKEND=appcontainer` 时顶替 `ctx.sandbox`，DSH shell 经由 `src/sandbox/runner.ts`（`node runner.ts --profile <名称> --workspace <路径> [--mode <read-only|workspace-write>] -- <命令> [参数...]`）执行；自身失败用 sysexits（64/70），绝不返回 0。默认 `local` 时走 `dsh-sandbox-local`。
 - **两条硬约束**：
   1. **spawn 必须显式设 `cwd` 到已授权的工作区**（否则 `pwsh` 直接报「当前目录无效」）。
-  2. **workspace 必须在祖先链可 traverse 的浅层路径下**（`C:\voidia-workspace` 可用，`%TEMP%` 深层目录不可用）。
+  2. **workspace 必须在祖先链可 traverse 的浅层路径下**（`C:\prts-workspace` 可用，`%TEMP%` 深层目录不可用）。
 - **`denialSignatures` 只能留空**：AppContainer 下越界错误文本是系统本地化的（中文为「拒绝访问。」/「对路径 … 的访问被拒绝。」），沙箱是否生效靠退出码与 ACL 本身，不靠文本嗅探。
 - **容器生命周期**：空工作区 `create` ~9.8ms、`spawn+wait` ~6.5ms、`dispose` ~7.3ms；但 `icacls (OI)(CI)` 是递归的，授权前先检查是否已有该 SID，避免大树重复全扫。
 - **沙箱三档切换 `/sandbox <view|edit|full>`**（`runSandbox`，owner 通道）：
@@ -59,4 +59,4 @@
 - **单客户端**：`runChat` 是单会话长循环，后来者收 `busy` 并断开。这是会话语义，不是性能限制。
 - **断开语义**：未结算审批按 `false` 结算（fail-closed），送 EOF。**不中断飞行中的回合**，衡量「是否停止接新活」的指标是**新回合起始数**，不是模型调用次数。
 - **中止当前回合用 `abort` / `/abort`（P2b）**：`/cancel` 是账本 `ledger.cancel`。协议请求 `{ type: 'abort' }` 或 `/abort` 走 `terminal-server` 旁路：先按 `false` 结算待决审批，再经 `ChatDeps.onAbortRegister` 调活跃会话 `agent.cancel({ kind: 'user' })`，不入队。回归：`test/runtime/terminal-abort.test.ts` AB1—AB3。
-- **`type:'tool'` 推送（M3）**：`attachToolFeed(ctx, term)` 把 `tools/execute` → `phase:'call'`、`tools/result` → `phase:'result'` 翻译成推送，纯观测、绝不否决（execute 臂必须调 `next()`）。`chat-serve` 与 `terminal-pipe` rig 都要挂它；桌面端（`C:\voidia-desktop`）靠它渲染活动流水。
+- **`type:'tool'` 推送（M3）**：`attachToolFeed(ctx, term)` 把 `tools/execute` → `phase:'call'`、`tools/result` → `phase:'result'` 翻译成推送，纯观测、绝不否决（execute 臂必须调 `next()`）。`chat-serve` 与 `terminal-pipe` rig 都要挂它；桌面端（`C:\prts-desktop`）靠它渲染活动流水。

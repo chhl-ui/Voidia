@@ -38,7 +38,7 @@ import { MemoryStore } from '../memory/index.ts'
 import { PersonaStore } from '../persona/index.ts'
 import { MetaAssetGraph, SkillStore } from '../skills/index.ts'
 
-const MAGIC = Buffer.from('VOIDIABK01', 'ascii')
+const MAGIC = Buffer.from('PRTSBK01', 'ascii')
 const SALT_LEN = 16
 const IV_LEN = 12
 const TAG_LEN = 16
@@ -247,7 +247,7 @@ export function decryptBytes(blob: Uint8Array, passphrase: string): Buffer {
     throw new Error('backup: 密文帧长度非法')
   }
   if (!buf.subarray(0, MAGIC.length).equals(MAGIC)) {
-    throw new Error('backup: 密文魔数不匹配（非 VOIDIABK01 格式）')
+    throw new Error('backup: 密文魔数不匹配（非 PRTSBK01 格式）')
   }
   let pos = MAGIC.length
   const salt = buf.subarray(pos, pos + SALT_LEN); pos += SALT_LEN

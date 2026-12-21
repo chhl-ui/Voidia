@@ -161,7 +161,7 @@ console.log(`臂C' 对照臂连通     = ${cpOk}`)
 temp.cleanup()
 
 if (aOk && bOk && bpOk && cpOk) {
-  console.log('[e10] PASS — Low 完整性进程发起命名管道连接一律被拒；所有者通道的隔离依赖 Windows 完整性控制，VOIDIA 未额外加安全描述符。')
+  console.log('[e10] PASS — Low 完整性进程发起命名管道连接一律被拒；所有者通道的隔离依赖 Windows 完整性控制，Voidia 未额外加安全描述符。')
   process.exit(0)
 }
 console.error('[e10] FAIL — 四臂未全部符合，E10 不成立。不得据此认为所有者通道安全。')

@@ -5,7 +5,7 @@
  * sha256 链），`persona_presets` 与 `persona_active` 是**投影**（只能由
  * `fold.ts` 的 `applyPersonaEvent` 更新，可随时 `rebuildProjections` 重建）。
  *
- * 为什么不塞进 config/voidia.yml 或 memory.sqlite：
+ * 为什么不塞进 config/prts.yml 或 memory.sqlite：
  * - 配置文件改了就没了——没有「谁在什么时候把底线从 A 改成了 B」。V1-09 要的正是这个。
  * - 记忆要遗忘衰减，人格不能衰减：人格不参与任何衰减/淘汰，只参与取证。
  *   混在一条链里，「这条记录为什么消失」的口径就漂移了。

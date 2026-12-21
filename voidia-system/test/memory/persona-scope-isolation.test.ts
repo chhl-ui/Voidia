@@ -4,7 +4,7 @@
  * 契约：
  * - 共享事实/世界状态/原则（mem_facts 等）双向共享；
  * - 关系观察（mem_observations.persona_scope）按频道隔离：
- *   - voidia 频道可见 ['shared', 'voidia']
+ *   - prts 频道可见 ['shared', 'prts']
  *   - priestess 频道可见 ['shared', 'priestess']
  *   - 未绑定/未知预设可见 ['shared']
  *   - 调用方不传 personaScopes 时保持全量向后兼容（保 479 题检索门禁逐位不变）
@@ -24,8 +24,8 @@ import { createMemoryTools } from '../../src/runtime/tools/memory-tools.ts'
 import { makeTmp } from '../support/tmp.ts'
 
 test('PS1 resolvePersonaScope 与 visiblePersonaScopes 映射规则', () => {
-  assert.equal(resolvePersonaScope('voidia'), 'voidia')
-  assert.equal(resolvePersonaScope('VOIDIA'), 'voidia')
+  assert.equal(resolvePersonaScope('prts'), 'prts')
+  assert.equal(resolvePersonaScope('Voidia'), 'prts')
   assert.equal(resolvePersonaScope('priestess'), 'priestess')
   assert.equal(resolvePersonaScope('Priestess'), 'priestess')
   assert.equal(resolvePersonaScope('shared'), 'shared')
@@ -34,7 +34,7 @@ test('PS1 resolvePersonaScope 与 visiblePersonaScopes 映射规则', () => {
   // M2-3: 任意非空自定义人格预设名归规整小写专属域，不再硬编码双人格
   assert.equal(resolvePersonaScope('custom-preset'), 'custom-preset')
 
-  assert.deepEqual(visiblePersonaScopes('voidia'), ['shared', 'voidia'])
+  assert.deepEqual(visiblePersonaScopes('prts'), ['shared', 'prts'])
   assert.deepEqual(visiblePersonaScopes('priestess'), ['shared', 'priestess'])
   assert.deepEqual(visiblePersonaScopes('custom-preset'), ['shared', 'custom-preset'])
   assert.deepEqual(visiblePersonaScopes('shared'), ['shared'])
@@ -54,9 +54,9 @@ test('PS2 MemoryStore 观察读写与 search(obsQuota) 按 personaScopes 双向�
     })
     store.recordObservation({
       entityKey: '关系备注',
-      summary: 'VOIDIA 战术台专属：汇报保持冷峻三段式',
+      summary: 'Voidia 战术台专属：汇报保持冷峻三段式',
       priority: 'P1',
-      personaScope: 'voidia',
+      personaScope: 'prts',
       sourceTurnIds: [],
     })
     store.recordObservation({
@@ -68,25 +68,25 @@ test('PS2 MemoryStore 观察读写与 search(obsQuota) 按 personaScopes 双向�
     })
 
     // 1) listHotObservations 按 personaScopes 过滤
-    const voidiaHot = store.listHotObservations({ personaScopes: visiblePersonaScopes('voidia') })
-    assert.equal(voidiaHot.length, 2)
-    assert.ok(voidiaHot.some((o) => o.personaScope === 'shared'))
-    assert.ok(voidiaHot.some((o) => o.personaScope === 'voidia'))
-    assert.ok(!voidiaHot.some((o) => o.personaScope === 'priestess'), 'voidia 不得看到 priestess 观察')
+    const prtsHot = store.listHotObservations({ personaScopes: visiblePersonaScopes('prts') })
+    assert.equal(prtsHot.length, 2)
+    assert.ok(prtsHot.some((o) => o.personaScope === 'shared'))
+    assert.ok(prtsHot.some((o) => o.personaScope === 'prts'))
+    assert.ok(!prtsHot.some((o) => o.personaScope === 'priestess'), 'prts 不得看到 priestess 观察')
 
     const priestessHot = store.listHotObservations({ personaScopes: visiblePersonaScopes('priestess') })
     assert.equal(priestessHot.length, 2)
     assert.ok(priestessHot.some((o) => o.personaScope === 'shared'))
     assert.ok(priestessHot.some((o) => o.personaScope === 'priestess'))
-    assert.ok(!priestessHot.some((o) => o.personaScope === 'voidia'), 'priestess 不得看到 voidia 观察')
+    assert.ok(!priestessHot.some((o) => o.personaScope === 'prts'), 'priestess 不得看到 prts 观察')
 
     // 2) searchObservations 按 personaScopes 过滤
-    const voidiaSearch = store.searchObservations({
+    const prtsSearch = store.searchObservations({
       text: '专属 关系备注',
-      personaScopes: visiblePersonaScopes('voidia'),
+      personaScopes: visiblePersonaScopes('prts'),
     })
-    assert.equal(voidiaSearch.length, 1)
-    assert.equal(voidiaSearch[0]!.personaScope, 'voidia')
+    assert.equal(prtsSearch.length, 1)
+    assert.equal(prtsSearch[0]!.personaScope, 'prts')
 
     const priestessSearch = store.searchObservations({
       text: '专属 关系备注',
@@ -98,9 +98,9 @@ test('PS2 MemoryStore 观察读写与 search(obsQuota) 按 personaScopes 双向�
     // 3) search(obsQuota) 归档观察隔离 + 不传 personaScopes 全量兼容
     const archivedVoidia = store.recordObservation({
       entityKey: '历史归档',
-      summary: '归档信号：VOIDIA 内部巡检暗号 ALPHA',
+      summary: '归档信号：Voidia 内部巡检暗号 ALPHA',
       tier: 'archived',
-      personaScope: 'voidia',
+      personaScope: 'prts',
       sourceTurnIds: [],
     })
     const archivedPriestess = store.recordObservation({
@@ -115,7 +115,7 @@ test('PS2 MemoryStore 观察读写与 search(obsQuota) 按 personaScopes 双向�
     const hitsVoidia = store.search({
       text: '归档信号',
       obsQuota: 5,
-      personaScopes: visiblePersonaScopes('voidia'),
+      personaScopes: visiblePersonaScopes('prts'),
     })
     const obsHitsVoidia = hitsVoidia.filter((h) => h.kind === 'observation')
     assert.equal(obsHitsVoidia.length, 1)
@@ -160,7 +160,7 @@ test('PS3 consolidateFacts 按来源会话 resolveSessionPersonaScope 写入对�
           ],
         }),
       },
-      resolveSessionPersonaScope: (sid) => (sid.includes('priestess') ? 'priestess' : 'voidia'),
+      resolveSessionPersonaScope: (sid) => (sid.includes('priestess') ? 'priestess' : 'prts'),
     })
     assert.equal(res.turns, 1)
 
@@ -168,8 +168,8 @@ test('PS3 consolidateFacts 按来源会话 resolveSessionPersonaScope 写入对�
     assert.equal(priestessObs.length, 1)
     assert.equal(priestessObs[0]!.personaScope, 'priestess')
 
-    const voidiaVisible = store.listHotObservations({ personaScopes: visiblePersonaScopes('voidia') })
-    assert.equal(voidiaVisible.length, 0, 'priestess 会话抽出的观察不得泄漏给 voidia')
+    const prtsVisible = store.listHotObservations({ personaScopes: visiblePersonaScopes('prts') })
+    assert.equal(prtsVisible.length, 0, 'priestess 会话抽出的观察不得泄漏给 prts')
   } finally {
     store.close()
     tmp.cleanup()
@@ -180,9 +180,9 @@ test('PS4 Reflector 按 personaScope 分桶合并，禁止跨人格合并串台'
   const tmp = makeTmp('voidia-ps4')
   const store = MemoryStore.open(join(tmp.dir, 'memory.sqlite'))
   try {
-    // 同一 entityKey 下：voidia 有 2 条，priestess 有 2 条
-    store.recordObservation({ entityKey: '称呼习惯', summary: 'VOIDIA 称呼记录 1：严格称博士', personaScope: 'voidia', priority: 'P1', sourceTurnIds: [] })
-    store.recordObservation({ entityKey: '称呼习惯', summary: 'VOIDIA 称呼记录 2：战报开头带编号', personaScope: 'voidia', priority: 'P1', sourceTurnIds: [] })
+    // 同一 entityKey 下：prts 有 2 条，priestess 有 2 条
+    store.recordObservation({ entityKey: '称呼习惯', summary: 'Voidia 称呼记录 1：严格称博士', personaScope: 'prts', priority: 'P1', sourceTurnIds: [] })
+    store.recordObservation({ entityKey: '称呼习惯', summary: 'Voidia 称呼记录 2：战报开头带编号', personaScope: 'prts', priority: 'P1', sourceTurnIds: [] })
     store.recordObservation({ entityKey: '称呼习惯', summary: '普瑞赛斯记录 1：偶尔用亲昵称呼', personaScope: 'priestess', priority: 'P1', sourceTurnIds: [] })
     store.recordObservation({ entityKey: '称呼习惯', summary: '普瑞赛斯记录 2：不带战报编号', personaScope: 'priestess', priority: 'P1', sourceTurnIds: [] })
 
@@ -194,11 +194,11 @@ test('PS4 Reflector 按 personaScope 分桶合并，禁止跨人格合并串台'
         generate: async (prompt) => {
           // 确认每次合并 prompt 不会同时把两者的文本混在一个候选组里
           assert.ok(
-            !(prompt.includes('VOIDIA 称呼记录 1') && prompt.includes('普瑞赛斯记录 1')),
+            !(prompt.includes('Voidia 称呼记录 1') && prompt.includes('普瑞赛斯记录 1')),
             '同一次 Reflector 合并组不得混入不同 persona_scope 的观察',
           )
-          const summary = prompt.includes('VOIDIA 称呼记录')
-            ? 'VOIDIA 汇总：严格称博士且带战报编号'
+          const summary = prompt.includes('Voidia 称呼记录')
+            ? 'Voidia 汇总：严格称博士且带战报编号'
             : '普瑞赛斯汇总：亲昵称呼不带编号'
           return JSON.stringify({ merged: [{ entity: '称呼习惯', summary, priority: 'P1', eventDate: null }] })
         },
@@ -207,11 +207,11 @@ test('PS4 Reflector 按 personaScope 分桶合并，禁止跨人格合并串台'
     assert.equal(res.triggered, true)
     assert.equal(res.mergedGroups, 2)
 
-    const voidiaRows = store.listHotObservations({ personaScopes: ['voidia'] })
+    const prtsRows = store.listHotObservations({ personaScopes: ['prts'] })
     const priestessRows = store.listHotObservations({ personaScopes: ['priestess'] })
-    assert.equal(voidiaRows.length, 1)
+    assert.equal(prtsRows.length, 1)
     assert.equal(priestessRows.length, 1)
-    assert.match(voidiaRows[0]!.summary, /VOIDIA 汇总/)
+    assert.match(prtsRows[0]!.summary, /Voidia 汇总/)
     assert.match(priestessRows[0]!.summary, /普瑞赛斯汇总/)
   } finally {
     store.close()
@@ -234,14 +234,14 @@ test('PS5 Tier 1 冻结快照按 personaScope 隔离观察，共享 pinned 事�
     })
     store.pinFact({ actor: 'owner', factId: fid })
     store.recordObservation({ entityKey: '共享动态', summary: '正在整理光学文档', personaScope: 'shared', priority: 'P1', sourceTurnIds: [] })
-    store.recordObservation({ entityKey: '战术台', summary: 'VOIDIA 专属巡检备忘', personaScope: 'voidia', priority: 'P1', sourceTurnIds: [] })
+    store.recordObservation({ entityKey: '战术台', summary: 'Voidia 专属巡检备忘', personaScope: 'prts', priority: 'P1', sourceTurnIds: [] })
     store.recordObservation({ entityKey: '私语', summary: '普瑞赛斯专属夜晚约定', personaScope: 'priestess', priority: 'P1', sourceTurnIds: [] })
 
-    const snapVoidia = buildTier1SnapshotFromMemory(store, { includeObservations: true, personaScope: 'voidia' })
+    const snapVoidia = buildTier1SnapshotFromMemory(store, { includeObservations: true, personaScope: 'prts' })
     assert.ok(snapVoidia !== null)
     assert.match(snapVoidia.text, /Zemax/)
     assert.match(snapVoidia.text, /正在整理光学文档/)
-    assert.match(snapVoidia.text, /VOIDIA 专属巡检备忘/)
+    assert.match(snapVoidia.text, /Voidia 专属巡检备忘/)
     assert.doesNotMatch(snapVoidia.text, /普瑞赛斯专属夜晚约定/)
 
     const snapPriestess = buildTier1SnapshotFromMemory(store, { includeObservations: true, personaScope: 'priestess' })
@@ -249,7 +249,7 @@ test('PS5 Tier 1 冻结快照按 personaScope 隔离观察，共享 pinned 事�
     assert.match(snapPriestess.text, /Zemax/)
     assert.match(snapPriestess.text, /正在整理光学文档/)
     assert.match(snapPriestess.text, /普瑞赛斯专属夜晚约定/)
-    assert.doesNotMatch(snapPriestess.text, /VOIDIA 专属巡检备忘/)
+    assert.doesNotMatch(snapPriestess.text, /Voidia 专属巡检备忘/)
   } finally {
     store.close()
     tmp.cleanup()
@@ -262,9 +262,9 @@ test('PS6 Tier 3 memory-inject 与 voidia_memory_recall 按会话人格自动隔
   try {
     store.recordObservation({
       entityKey: '星图约定',
-      summary: '星图信号：VOIDIA 专属校准坐标',
+      summary: '星图信号：Voidia 专属校准坐标',
       tier: 'archived',
-      personaScope: 'voidia',
+      personaScope: 'prts',
       sourceTurnIds: [],
     })
     store.recordObservation({
@@ -275,8 +275,8 @@ test('PS6 Tier 3 memory-inject 与 voidia_memory_recall 按会话人格自动隔
       sourceTurnIds: [],
     })
 
-    const personaMap = new Map<string, 'voidia' | 'priestess'>([
-      ['sess-voidia', 'voidia'],
+    const personaMap = new Map<string, 'prts' | 'priestess'>([
+      ['sess-prts', 'prts'],
       ['sess-priestess', 'priestess'],
     ])
 
@@ -297,9 +297,9 @@ test('PS6 Tier 3 memory-inject 与 voidia_memory_recall 按会话人格自动隔
     const recall = registered.get('voidia_memory_recall')!
     const rVoidia = await recall(
       { query: '星图信号', mode: 'observations' },
-      { agent: { session: { id: 'sess-voidia' } } },
+      { agent: { session: { id: 'sess-prts' } } },
     ) as { message: string }
-    assert.match(rVoidia.message, /VOIDIA 专属校准坐标/)
+    assert.match(rVoidia.message, /Voidia 专属校准坐标/)
     assert.doesNotMatch(rVoidia.message, /普瑞赛斯专属观星纪念/)
 
     const rPriestess = await recall(
@@ -307,7 +307,7 @@ test('PS6 Tier 3 memory-inject 与 voidia_memory_recall 按会话人格自动隔
       { agent: { session: { id: 'sess-priestess' } } },
     ) as { message: string }
     assert.match(rPriestess.message, /普瑞赛斯专属观星纪念/)
-    assert.doesNotMatch(rPriestess.message, /VOIDIA 专属校准坐标/)
+    assert.doesNotMatch(rPriestess.message, /Voidia 专属校准坐标/)
     tools.dispose()
 
     // 2) attachMemoryInject (obsQuota > 0)
@@ -337,13 +337,13 @@ test('PS6 Tier 3 memory-inject 与 voidia_memory_recall 按会话人格自动隔
       ) as { kind: string; messages: Array<{ content?: unknown }> }
       return JSON.stringify(res.messages)
     }
-    const outVoidia = await runPreStep('sess-voidia')
-    assert.match(outVoidia, /VOIDIA 专属校准坐标/)
+    const outVoidia = await runPreStep('sess-prts')
+    assert.match(outVoidia, /Voidia 专属校准坐标/)
     assert.doesNotMatch(outVoidia, /普瑞赛斯专属观星纪念/)
 
     const outPriestess = await runPreStep('sess-priestess')
     assert.match(outPriestess, /普瑞赛斯专属观星纪念/)
-    assert.doesNotMatch(outPriestess, /VOIDIA 专属校准坐标/)
+    assert.doesNotMatch(outPriestess, /Voidia 专属校准坐标/)
     inj.dispose()
   } finally {
     store.close()

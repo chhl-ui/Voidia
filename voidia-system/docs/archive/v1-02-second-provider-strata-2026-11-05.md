@@ -28,9 +28,9 @@
 # 启动 Strata（与 NInfer 显存互斥，两套不能同时开）
 "C:\Users\Administrator\Desktop\Strata-FlashNext.bat"
 
-# 切到第二提供方（VOIDIA 侧只换环境变量，不改配置、不改代码）
+# 切到第二提供方（PRTS 侧只换环境变量，不改配置、不改代码）
 DEEPSEEK_BASE_URL=http://127.0.0.1:8080 \
-VOIDIA_LLM_MODEL=qwen3.8-flash-next-iq3_xxs \
+PRTS_LLM_MODEL=qwen3.8-flash-next-iq3_xxs \
 DEEPSEEK_API_KEY=strata-local \
 DSH_CONTEXT_WINDOW=32768 \
 node src/cli/chat-main.ts

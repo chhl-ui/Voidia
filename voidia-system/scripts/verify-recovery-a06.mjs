@@ -1,6 +1,6 @@
 /**
  * A06 故障恢复与无重复外部效果冻结套件验收脚本（20/20）：
- * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\voidia-data；
+ * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\prts-data；
  * - 包含真实 Node 子进程 SIGKILL 崩溃、非幂等/幂等重试、无重复写、网络/超时重试、
  *   WAL 崩溃、projection 重建与加密灾备复活。
  */
@@ -557,7 +557,7 @@ const report = {
   results,
 }
 
-const outPath = process.env.A06_OUT ?? 'C:/voidia-benchmark/recovery-a06-2026-11-24/verify-result.json'
+const outPath = process.env.A06_OUT ?? 'C:/prts-benchmark/recovery-a06-2026-11-24/verify-result.json'
 mkdirSync(join(outPath, '..'), { recursive: true })
 writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8')
 console.log(`[A06] ${report.verdict}: ${passed}/${report.total} passed -> ${outPath}`)

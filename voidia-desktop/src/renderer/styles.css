@@ -573,7 +573,7 @@ dialog.jump-dialog { padding:0; width:min(510px,80vw); margin-top:14vh; box-shad
 }
 @media (prefers-reduced-motion:reduce) { button:not(:disabled) { transition:none } }
 
-/* ================================================================ comms markdown (legacy VOIDIAMarkdown output, CSP-safe) */
+/* ================================================================ comms markdown (legacy VoidiaMarkdown output, CSP-safe) */
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md p { margin: 5px 0; }

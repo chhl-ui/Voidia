@@ -3,7 +3,7 @@
  * - PG1: 第三人格自定义 profile（routingPreference / proactiveProfile / voiceProfile）哈希链保真 + rebuildProjections 一致
  * - PG2: V1-04 硬不变量：PersonaProfileMeta 严禁任何 capability / grant / tool / task 字段，模型通道写 profile 必 FORBIDDEN
  * - PG3: 第三人格 mem_observations 跨人格隔离（resolvePersonaScope / visiblePersonaScopes 通用任意 scopeId）
- * - PG4: 既有旧 SQLite 库硬编码 `CHECK (persona_scope IN ('shared','voidia','priestess'))` 事务原子迁移无损保留行与 FTS 对齐
+ * - PG4: 既有旧 SQLite 库硬编码 `CHECK (persona_scope IN ('shared','prts','priestess'))` 事务原子迁移无损保留行与 FTS 对齐
  * - PG5: 数据驱动主动节奏（resolvePersonaProactiveProfile）与通用非活跃频道留言槽（openChannelNoteStore）支持第三人格
  */
 import assert from 'node:assert/strict'
@@ -103,11 +103,11 @@ test('PG3 第三人格记忆域隔离：resolvePersonaScope / visiblePersonaScop
   assert.equal(resolvePersonaScope(undefined), 'shared')
   assert.equal(resolvePersonaScope('  '), 'shared')
   assert.equal(resolvePersonaScope('SHARED'), 'shared')
-  assert.equal(resolvePersonaScope('VOIDIA'), 'voidia')
+  assert.equal(resolvePersonaScope('Voidia'), 'prts')
   assert.equal(resolvePersonaScope('Kaltsit'), 'kaltsit')
 
   assert.deepEqual(visiblePersonaScopes('shared'), ['shared'])
-  assert.deepEqual(visiblePersonaScopes('voidia'), ['shared', 'voidia'])
+  assert.deepEqual(visiblePersonaScopes('prts'), ['shared', 'prts'])
   assert.deepEqual(visiblePersonaScopes('kaltsit'), ['shared', 'kaltsit'])
 
   const t = makeTmp('voidia-pg3-')
@@ -121,9 +121,9 @@ test('PG3 第三人格记忆域隔离：resolvePersonaScope / visiblePersonaScop
     })
     mem.recordObservation({
       entityKey: '博士',
-      summary: 'voidia 专属观察：偏好直接先给表格结论。',
-      personaScope: 'voidia',
-      sourceTurnIds: ['t-voidia'],
+      summary: 'prts 专属观察：偏好直接先给表格结论。',
+      personaScope: 'prts',
+      sourceTurnIds: ['t-prts'],
     })
     mem.recordObservation({
       entityKey: '博士',
@@ -135,16 +135,16 @@ test('PG3 第三人格记忆域隔离：resolvePersonaScope / visiblePersonaScop
     const forKal = mem.listHotObservations({ personaScopes: visiblePersonaScopes('kaltsit'), limit: 20 })
     assert.ok(forKal.some((o) => o.personaScope === 'shared'))
     assert.ok(forKal.some((o) => o.personaScope === 'kaltsit'))
-    assert.equal(forKal.some((o) => o.personaScope === 'voidia'), false, 'kaltsit 绝不可见 voidia 专属观察')
+    assert.equal(forKal.some((o) => o.personaScope === 'prts'), false, 'kaltsit 绝不可见 prts 专属观察')
 
-    const forVoidia = mem.listHotObservations({ personaScopes: visiblePersonaScopes('voidia'), limit: 20 })
-    assert.equal(forVoidia.some((o) => o.personaScope === 'kaltsit'), false, 'voidia 绝不可见 kaltsit 专属观察')
+    const forVoidia = mem.listHotObservations({ personaScopes: visiblePersonaScopes('prts'), limit: 20 })
+    assert.equal(forVoidia.some((o) => o.personaScope === 'kaltsit'), false, 'prts 绝不可见 kaltsit 专属观察')
   } finally {
     t.cleanup(mem)
   }
 })
 
-test('PG4 旧库 CHECK 约束原子迁移：既有 IN (shared,voidia,priestess) 表无损重建且保留历史行与 FTS', () => {
+test('PG4 旧库 CHECK 约束原子迁移：既有 IN (shared,prts,priestess) 表无损重建且保留历史行与 FTS', () => {
   const t = makeTmp('voidia-pg4-')
   const dbPath = t.db('legacy-memory.sqlite')
 
@@ -154,9 +154,9 @@ test('PG4 旧库 CHECK 约束原子迁移：既有 IN (shared,voidia,priestess) 
     legacy.exec(`
       CREATE TABLE mem_observations (
         obs_id            TEXT PRIMARY KEY,
-        scope             TEXT NOT NULL DEFAULT 'voidia',
+        scope             TEXT NOT NULL DEFAULT 'prts',
         origin            TEXT NOT NULL DEFAULT 'live' CHECK (origin IN ('live','benchmark')),
-        persona_scope     TEXT NOT NULL DEFAULT 'shared' CHECK (persona_scope IN ('shared','voidia','priestess')),
+        persona_scope     TEXT NOT NULL DEFAULT 'shared' CHECK (persona_scope IN ('shared','prts','priestess')),
         tier              TEXT NOT NULL DEFAULT 'active' CHECK (tier IN ('active','reflected','archived')),
         priority          TEXT NOT NULL DEFAULT 'P1' CHECK (priority IN ('P0','P1','P2')),
         entity_key        TEXT NOT NULL,
@@ -226,7 +226,7 @@ test('PG5 数据驱动主动节奏与通用非活跃频道留言槽：支持任�
 
   // 通用触发评估支持任意目标人格
   const trig = evaluateChannelNoteTrigger({
-    activePersona: 'voidia',
+    activePersona: 'prts',
     targetPersona: 'kaltsit',
     valence: -0.9,
     arousal: 0.85,
@@ -253,7 +253,7 @@ test('PG5 数据驱动主动节奏与通用非活跃频道留言槽：支持任�
     kalStore.createNote({ content: '凯尔希留言正文', triggerReason: 'extreme', valence: -0.8, arousal: 0.9 })
 
     // 未切到 kaltsit 时锁定不泄露正文
-    const locked = kalStore.unlockForPersona('voidia')
+    const locked = kalStore.unlockForPersona('prts')
     assert.equal(locked.unlocked, false)
     if (!locked.unlocked) assert.match(locked.hint, /kaltsit/)
 

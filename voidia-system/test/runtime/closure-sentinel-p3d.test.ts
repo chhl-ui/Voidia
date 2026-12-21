@@ -57,7 +57,7 @@ test('CS1 可露希尔哨兵检测 Prompt Cache 突变、Tier1 漂移、世界�
   ]
 
   const baseWs: Omit<WorldStateRow, 'stateId' | 'status' | 'currentValue'> = {
-    scope: 'voidia',
+    scope: 'prts',
     origin: 'live',
     subject: '项目A',
     slotKey: '阶段',
@@ -130,9 +130,9 @@ test('CS2 owner-query 与 owner-mutate Phase 3 扩展指令全通路联调', asy
   const patches: string[] = []
   const receipts: string[] = []
   try {
-    persona.define(OWNER, { preset: 'voidia', core: 'VOIDIA', style: 'calm' })
+    persona.define(OWNER, { preset: 'prts', core: 'Voidia', style: 'calm' })
     persona.define(OWNER, { preset: 'priestess', core: 'Priestess', style: 'warm' })
-    persona.switchTo(OWNER, 'voidia')
+    persona.switchTo(OWNER, 'prts')
 
     const note = notes.createNote({
       content: '不要忘了早点休息。', triggerReason: 'extreme-emotion-event', valence: -0.9, arousal: 0.85,
@@ -207,7 +207,7 @@ test('CS2 owner-query 与 owner-mutate Phase 3 扩展指令全通路联调', asy
       assert.equal('content' in data.notes[0]!, false)
     }
 
-    // voidia 态 note.read 被方案 A 拒绝 (forbidden)
+    // prts 态 note.read 被方案 A 拒绝 (forbidden)
     const mLocked = await mutate({ type: 'owner/mutate', id: 'm1', op: 'note.read', args: { noteId: note.noteId } })
     assert.equal(mLocked.ok, false)
     if (!mLocked.ok) assert.equal(mLocked.error.code, 'forbidden')
@@ -259,15 +259,15 @@ test('CS3 owner-query persona：当前预设 + 预设列表；未配置回 unava
     const qEmpty = await query({ type: 'query', id: 'q1', what: 'persona' })
     assert.deepEqual(qEmpty.ok ? qEmpty.data : null, { active: null, presets: [] })
 
-    persona.define(OWNER, { preset: 'voidia', core: 'VOIDIA', style: 'calm' })
+    persona.define(OWNER, { preset: 'prts', core: 'Voidia', style: 'calm' })
     persona.define(OWNER, { preset: 'priestess', core: 'Priestess', style: 'warm' })
-    persona.switchTo(OWNER, 'voidia')
+    persona.switchTo(OWNER, 'prts')
     const mutate = createOwnerMutate({ persona, currentSessionId: () => 's' })
     const m = await mutate({ type: 'owner/mutate', id: 'm1', op: 'persona.switch', args: { preset: 'priestess' } })
     assert.equal(m.ok, true)
 
     const q = await query({ type: 'query', id: 'q2', what: 'persona' })
-    assert.deepEqual(q.ok ? q.data : null, { active: 'priestess', presets: ['priestess', 'voidia'] })
+    assert.deepEqual(q.ok ? q.data : null, { active: 'priestess', presets: ['priestess', 'prts'] })
   } finally {
     t.cleanup(persona)
   }
@@ -353,7 +353,7 @@ test('CS5 世界模型冲突率排除多值集合槽与 24h 窗口外历史演�
   const dayMs = 24 * 60 * 60 * 1000
   const now = 10 * dayMs
   const base: Omit<WorldStateRow, 'stateId' | 'slotKey' | 'status' | 'currentValue' | 'validFromMs' | 'updatedAtMs'> = {
-    scope: 'voidia',
+    scope: 'prts',
     origin: 'live',
     subject: '博士',
     previousStateId: null,
@@ -372,7 +372,7 @@ test('CS5 世界模型冲突率排除多值集合槽与 24h 窗口外历史演�
     { ...base, stateId: 'w1', slotKey: '搜索工具', status: 'active', currentValue: 'curl', validFromMs: now - 1000, updatedAtMs: now },
     { ...base, stateId: 'w2', slotKey: '搜索工具', status: 'active', currentValue: 'grep', validFromMs: now - 500, updatedAtMs: now },
     { ...base, stateId: 'w3', slotKey: '原始数据记录', status: 'active', currentValue: '16份', validFromMs: now - 1000, updatedAtMs: now },
-    { ...base, stateId: 'w4', slotKey: '原始数据记录', status: 'active', currentValue: 'C:\\voidia-data', validFromMs: now - 500, updatedAtMs: now },
+    { ...base, stateId: 'w4', slotKey: '原始数据记录', status: 'active', currentValue: 'C:\\prts-data', validFromMs: now - 500, updatedAtMs: now },
     { ...base, stateId: 'w5', slotKey: '输出格式', status: 'retired', currentValue: '一句话', validFromMs: now - 5 * dayMs, updatedAtMs: now },
     { ...base, stateId: 'w6', slotKey: '输出格式', status: 'retired', currentValue: '两字', validFromMs: now - 4 * dayMs, updatedAtMs: now },
     { ...base, stateId: 'w7', slotKey: '输出格式', status: 'retired', currentValue: '原文', validFromMs: now - 3 * dayMs, updatedAtMs: now },

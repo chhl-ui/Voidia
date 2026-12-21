@@ -116,9 +116,9 @@ test('OM1: 全量 14 种 owner/mutate 直操通过命名管道落库并推单调
     confirmationBasis: 'owner-stated',
   })
 
-  s.persona.define(OWNER, { preset: 'voidia', core: 'VOIDIA', style: '精确' })
+  s.persona.define(OWNER, { preset: 'prts', core: 'Voidia', style: '精确' })
   s.persona.define(OWNER, { preset: 'priestess', core: '普瑞赛斯', style: '温和' })
-  s.persona.switchTo(OWNER, 'voidia')
+  s.persona.switchTo(OWNER, 'prts')
 
   const skillId = s.skills.propose(OWNER, {
     title: '结构化复核清单',

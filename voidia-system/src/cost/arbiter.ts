@@ -12,6 +12,7 @@
  */
 import { checkCostGate, type CostCapConfig } from './gate.ts'
 import type { CostStore } from './types.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 export type ArbiterLane =
   | 'focus'
@@ -80,15 +81,15 @@ function parseNonNegNumber(raw: string | undefined): number | undefined {
 export function resolveArbiterConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): Pick<CostArbiterConfig, 'focusReserveUsd' | 'lanes'> {
-  const focusReserveUsd = parseNonNegNumber(env.VOIDIA_FOCUS_RESERVE_USD)
+  const focusReserveUsd = parseNonNegNumber(readVoidiaEnv(env, 'VOIDIA_FOCUS_RESERVE_USD'))
   const lanes: Partial<Record<ArbiterLane, LaneBudgetConfig>> = {}
 
   const pairs: ReadonlyArray<[ArbiterLane, string | undefined]> = [
-    ['focus', env.VOIDIA_LANE_CAP_FOCUS],
-    ['background-task', env.VOIDIA_LANE_CAP_BG_TASK],
-    ['cognitive-compile', env.VOIDIA_LANE_CAP_COMPILE],
-    ['shadow-replay', env.VOIDIA_LANE_CAP_SHADOW],
-    ['proactive-wake', env.VOIDIA_LANE_CAP_PROACTIVE],
+    ['focus', readVoidiaEnv(env, 'VOIDIA_LANE_CAP_FOCUS')],
+    ['background-task', readVoidiaEnv(env, 'VOIDIA_LANE_CAP_BG_TASK')],
+    ['cognitive-compile', readVoidiaEnv(env, 'VOIDIA_LANE_CAP_COMPILE')],
+    ['shadow-replay', readVoidiaEnv(env, 'VOIDIA_LANE_CAP_SHADOW')],
+    ['proactive-wake', readVoidiaEnv(env, 'VOIDIA_LANE_CAP_PROACTIVE')],
   ]
   for (const [lane, raw] of pairs) {
     const capUsd = parseNonNegNumber(raw)

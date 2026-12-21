@@ -13,7 +13,7 @@ import { lines } from '../support/async-lines.ts'
 
 
 
-test('voidia chat: 一轮对话把助手文本输出到 out', { timeout: 120000 }, async () => {
+test('prts chat: 一轮对话把助手文本输出到 out', { timeout: 120000 }, async () => {
   const t = makeTmp('chat-')
   mkdirSync(join(t.dir, 'data'), { recursive: true })
   mkdirSync(join(t.dir, 'ws'), { recursive: true })
@@ -23,7 +23,7 @@ test('voidia chat: 一轮对话把助手文本输出到 out', { timeout: 120000 
     patches: [{ id: 'llm-deepseek', disabled: true }],
   })
   try {
-    scriptedLlmPlugin([{ text: '你好，我是 VOIDIA。' }]).apply(app.ctx as Context)
+    scriptedLlmPlugin([{ text: '你好，我是 Voidia。' }]).apply(app.ctx as Context)
     const printed: string[] = []
     const r = await runChat({
       ctx: app.ctx as Context,
@@ -35,7 +35,7 @@ test('voidia chat: 一轮对话把助手文本输出到 out', { timeout: 120000 
     console.log('[chat] turns=', r.turns, '| replies=', JSON.stringify(r.replies), '| printed=', JSON.stringify(printed))
     assert.equal(r.turns, 1, '应只跑一轮（/exit 前只有一条输入）')
     assert.ok(printed.length > 0, 'out 未被调用')
-    assert.ok(printed.join('').includes('VOIDIA'), `未打印助手文本: ${JSON.stringify(printed)}`)
+    assert.ok(printed.join('').includes('Voidia'), `未打印助手文本: ${JSON.stringify(printed)}`)
   } finally {
     await app.dispose()
     t.cleanup()
@@ -72,22 +72,22 @@ async function runOnce(
   }
 }
 
-test('voidia chat: 碎片化文本按 delta 增量输出，out 被调用多次', { timeout: 120000 }, async () => {
-  const { printed, replies } = await runOnce([{ textChunks: ['你好，', '我是 VOIDIA。'] }])
+test('prts chat: 碎片化文本按 delta 增量输出，out 被调用多次', { timeout: 120000 }, async () => {
+  const { printed, replies } = await runOnce([{ textChunks: ['你好，', '我是 Voidia。'] }])
   console.log('[chat-stream] calls=', printed.length, '| printed=', JSON.stringify(printed), '| replies=', JSON.stringify(replies))
   assert.ok(printed.length >= 2, `增量输出未发生：out 只被调用 ${printed.length} 次，内容 ${JSON.stringify(printed)}`)
-  assert.equal(printed.join(''), '你好，我是 VOIDIA。', `拼接结果不等于全文: ${JSON.stringify(printed)}`)
-  assert.deepEqual(replies, ['你好，我是 VOIDIA。'], `replies 应存整段文本: ${JSON.stringify(replies)}`)
+  assert.equal(printed.join(''), '你好，我是 Voidia。', `拼接结果不等于全文: ${JSON.stringify(printed)}`)
+  assert.deepEqual(replies, ['你好，我是 Voidia。'], `replies 应存整段文本: ${JSON.stringify(replies)}`)
 })
 
-test('voidia chat: 单段文本严格等于全文，不重复输出', { timeout: 120000 }, async () => {
-  const { printed } = await runOnce([{ text: '你好，我是 VOIDIA。' }])
+test('prts chat: 单段文本严格等于全文，不重复输出', { timeout: 120000 }, async () => {
+  const { printed } = await runOnce([{ text: '你好，我是 Voidia。' }])
   console.log('[chat-single] printed=', JSON.stringify(printed))
-  assert.equal(printed.join(''), '你好，我是 VOIDIA。', `出现重复或缺失: ${JSON.stringify(printed)}`)
+  assert.equal(printed.join(''), '你好，我是 Voidia。', `出现重复或缺失: ${JSON.stringify(printed)}`)
 })
 
-test('voidia chat: 事件不带 text-delta 时会话日志兜底仍然输出', { timeout: 120000 }, async () => {
-  const { printed } = await runOnce([{ blockOnlyText: '你好，我是 VOIDIA。' }])
+test('prts chat: 事件不带 text-delta 时会话日志兜底仍然输出', { timeout: 120000 }, async () => {
+  const { printed } = await runOnce([{ blockOnlyText: '你好，我是 Voidia。' }])
   console.log('[chat-fallback] printed=', JSON.stringify(printed))
-  assert.equal(printed.join(''), '你好，我是 VOIDIA。', `兜底未生效或重复: ${JSON.stringify(printed)}`)
+  assert.equal(printed.join(''), '你好，我是 Voidia。', `兜底未生效或重复: ${JSON.stringify(printed)}`)
 })

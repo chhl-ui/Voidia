@@ -3,7 +3,7 @@
  *
  * 组成部分：
  * 1. #boot-fx Canvas：双层旋转几何环、十字准星刻度、微光粒子矩阵与扫描脉冲波；
- * 2. #boot-word Cipher Scramble：十六进制与符号矩阵逐位解码锁定 VOIDIA；
+ * 2. #boot-word Cipher Scramble：十六进制与符号矩阵逐位解码锁定 Voidia；
  * 3. 四步自检序列与真实所有者通道（link）联动，就绪后开启舱门并释放 Canvas 资源。
  */
 'use strict'
@@ -168,7 +168,7 @@
 
   // ---------------------------------------------------------------- 字符矩阵解码 (Cipher Scramble)
 
-  const FINAL_WORD = wordEl?.dataset.final || 'VOIDIA'
+  const FINAL_WORD = wordEl?.dataset.final || 'Voidia'
   const GLYPHS = '0123456789ABCDEF#/%*+<>'
 
   function runScramble() {

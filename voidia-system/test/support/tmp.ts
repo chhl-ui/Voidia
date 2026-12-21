@@ -14,7 +14,7 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-export function makeTmp(prefix = 'voidia-'): TmpDir {
+export function makeTmp(prefix = 'prts-'): TmpDir {
   const dir = mkdtempSync(join(tmpdir(), prefix))
   return {
     dir,

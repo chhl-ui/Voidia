@@ -1,4 +1,4 @@
-# VOIDIA 工具结果卸载（spill）设计
+# Voidia 工具结果卸载（spill）设计
 
 状态：v2，经议事会四席复评后修订（2026-11-01）。对应架构需求 §5.3「工具结果卸载」条。
 
@@ -8,7 +8,7 @@ v1 有一处自相矛盾的硬伤，四席一致指出，已改：根位置从 `
 
 §5.3 原文：「大结果存入对象存储，工作区只放引用、摘要与关键片段，需要时分页读取。」
 
-VOIDIA 现在没有这一层。模型 shell 的输出、`read` 读到的大文件，整段进上下文。长任务里上下文被一次性大结果挤满，而这类内容九成不会再被看第二眼。
+Voidia 现在没有这一层。模型 shell 的输出、`read` 读到的大文件，整段进上下文。长任务里上下文被一次性大结果挤满，而这类内容九成不会再被看第二眼。
 
 验收对应 V1-16（装配 P95 ≤ 1s，不含模型调用）与 V1-08（长对话后仍答得出开头确认的 5 个约束）。
 
@@ -35,7 +35,7 @@ policy 侧的关键逻辑：
 - 切文本时**不切在 UTF-16 代理对中间**，用二分找最长可容纳前缀/后缀
 - **任何异常都 catch → warn → 保留原内联结果**：卸载是优化，不能把成功的工具调用变成失败
 
-## 三、VOIDIA 现状（实测）
+## 三、Voidia 现状（实测）
 
 | 事实 | 证据 |
 |---|---|
@@ -108,9 +108,9 @@ v1 用 12 个 hex 字符（48 bit），议事会指出碰撞后果是跨会话�
 
 过滤条件，顺序即语义：
 
-1. `decision.kind !== 'accept'`、`Object.hasOwn(decision, 'value')`、或 **`result.isError === true`** → 跳过（错误信息截断会丢诊断价值。DSH 没做这条，VOIDIA 加：v1 以为 `kind !== 'accept'` 能排除它，实际错误结果仍是 `accept`）
+1. `decision.kind !== 'accept'`、`Object.hasOwn(decision, 'value')`、或 **`result.isError === true`** → 跳过（错误信息截断会丢诊断价值。DSH 没做这条，Voidia 加：v1 以为 `kind !== 'accept'` 能排除它，实际错误结果仍是 `accept`）
 2. `exec.name === 'read'` → 跳过（防套娃）
-3. `sessionId` 缺失或空 → 跳过，stderr 一条（按调用方去重）。VOIDIA 有 sessionId 空串历史（`docs/cross-module-contract.md` §1），此处不 invent 共享目录
+3. `sessionId` 缺失或空 → 跳过，stderr 一条（按调用方去重）。Voidia 有 sessionId 空串历史（`docs/cross-module-contract.md` §1），此处不 invent 共享目录
 4. estimated tokens ≤ 阈值 → 跳过
 5. 该会话已超体积上限 → 跳过（见 4.5）
 
@@ -162,7 +162,7 @@ v1 用 12 个 hex 字符（48 bit），议事会指出碰撞后果是跨会话�
 
 ### 5.3 两条必须写入文档的诚实边界
 
-**一、Windows 上没有 POSIX mode 位。** `0700` / `0600` 在 win32 上不产生访问控制；把它们写成安全属性会误导读者。VOIDIA 跑在 Windows 上，真实边界来自：根位置（不在 workspace）+ 后续 K2b 的进程级沙箱。仓库里已有用 `icacls` 做真授权的先例（`src/sandbox/appcontainer.ts`），若要让 spill 根在 Windows 上真正私有，须走同一条路——**不在本设计范围，列为遗留项**。
+**一、Windows 上没有 POSIX mode 位。** `0700` / `0600` 在 win32 上不产生访问控制；把它们写成安全属性会误导读者。Voidia 跑在 Windows 上，真实边界来自：根位置（不在 workspace）+ 后续 K2b 的进程级沙箱。仓库里已有用 `icacls` 做真授权的先例（`src/sandbox/appcontainer.ts`），若要让 spill 根在 Windows 上真正私有，须走同一条路——**不在本设计范围，列为遗留项**。
 
 **二、`fs.write` / `fs.delete` 的 deny 只覆盖工具面，不覆盖 shell。** `pwsh` 归 `exec:shell`，被 K2a 过滤（`start.ts:165`），模型可以用 `pwsh` 直接写 spill 文件。所以 spill 的防篡改当前**只对 `write`/`edit` 工具成立**，对 shell 敞开。这不是本设计能修的，属 K2b。
 
@@ -190,9 +190,9 @@ T5 不是反证：删掉 spillRoots 后 read 仍然 allow，不会变红。v1 �
 
 ## 七、不做的
 
-- **不做多后端抽象**。VOIDIA 只有本地盘，DSH 的 seam 是给远程后端用的。（但 v1 那句「locator 不透明」要收回：`retrievalHint` 把绝对路径直接交给模型，只有「消费方不解析」这层含义。）
+- **不做多后端抽象**。Voidia 只有本地盘，DSH 的 seam 是给远程后端用的。（但 v1 那句「locator 不透明」要收回：`retrievalHint` 把绝对路径直接交给模型，只有「消费方不解析」这层含义。）
 - **不做 per-session 保留期与清理**。只做体积上界（4.5），清理另立项。
-- **不卸载图片**。VOIDIA 当前没有图片工具结果路径。
+- **不卸载图片**。Voidia 当前没有图片工具结果路径。
 
 ## 七之二、与上游工具自身截断的关系（落码实测发现）
 
@@ -204,7 +204,7 @@ T5 不是反证：删掉 spillRoots 后 read 仍然 allow，不会变红。v1 �
 - **spill 的卸载是可回读**：存全文，给路径，模型需要时能 `read` 回来。
 - 两者叠加时，spill 只能卸载 pwsh 已经丢掉一部分之后的内容——**超长的部分在到达 spill 之前就没了**。
 
-正确的处理不是让两者竞争，而是**把上游上限调高、让 spill 接管卸载**（`maxOutputChars` 是 config 参数）。但调高会付出内存与延迟代价，且 VOIDIA 当前没有实测数据，故不在本设计范围内改动，记为待办：
+正确的处理不是让两者竞争，而是**把上游上限调高、让 spill 接管卸载**（`maxOutputChars` 是 config 参数）。但调高会付出内存与延迟代价，且 Voidia 当前没有实测数据，故不在本设计范围内改动，记为待办：
 
 **实测结论（`test/spill/live-wiring.test.ts` 的 L1/L2 对照）：**
 
@@ -219,7 +219,7 @@ T5 不是反证：删掉 spillRoots 后 read 仍然 allow，不会变红。v1 �
 
 据此的建议值：**`maxOutputChars: 200_000`**（约 5 万 token）。比默认大 12 倍，覆盖绝大多数命令输出；而最坏情况（spill 全失效）是 5 万 token，仍在 DeepSeek 128K 窗口内。拉到 100 万则最坏情况变成 25 万 token，一次就爆窗。
 
-这一步**没有直接改 `config/voidia.yml`**：调高上限会改变真实对话的 token 成本，属于需要所有者知情的运行行为变更，与 spill 本身（新增能力、不改现有行为）不同。待确认后再落。
+这一步**没有直接改 `config/prts.yml`**：调高上限会改变真实对话的 token 成本，属于需要所有者知情的运行行为变更，与 spill 本身（新增能力、不改现有行为）不同。待确认后再落。
 
 同理要注意 `read`：它被本设计排除在卸载之外（防套娃），所以「读超大文件」这条路径当前没有卸载保护。真正该做的是让 `read` 支持分页而不是靠 spill——那条另立。
 

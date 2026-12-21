@@ -2,7 +2,7 @@
  * Wave 5A · 真瞬态单行资源仪表盘 + 静默进度搭便车注入器（零 Cordis/DSH 依赖）。
  *
  * 借鉴 `microsoft/FreeHand`（commit 8606c8c9，MIT）的每轮 Meter（`runtime/agent.py`）与
- * 静默进度提醒（`runtime/progress.py`），并结合 VOIDIA 架构优势改进为**真瞬态尾块**：
+ * 静默进度提醒（`runtime/progress.py`），并结合 Voidia 架构优势改进为**真瞬态尾块**：
  * - 消息 id 前缀为 `meter-`，经 `ephemeral-tail` 仅在请求发出瞬间拼接并合包进 `[系统态势]`，
  *   不写入 `session.v4.jsonl`，不破坏 Prompt / KV Cache 前缀；
  * - 首步且尚无前置模型调用（`step <= 0 && calls === 0`）时不注入，普通单轮问答零开销；
@@ -11,6 +11,7 @@
  */
 import { formatUnknownError } from '../../core/error-text.ts'
 import { randomUUID } from 'node:crypto'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 type Decision = { kind: 'reject' } | { kind: 'enter'; messages: unknown[] }
 
@@ -75,14 +76,14 @@ export interface SessionMeterTracker {
 }
 
 export function resolveRuntimeMeterEnabled(
-  raw: string | undefined = process.env.VOIDIA_RUNTIME_METER,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_RUNTIME_METER'),
 ): boolean {
   const norm = (raw ?? '').trim().toLowerCase()
   return norm !== 'off' && norm !== '0' && norm !== 'false'
 }
 
 export function resolveProgressReminderEnabled(
-  raw: string | undefined = process.env.VOIDIA_PROGRESS_REMINDER,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_PROGRESS_REMINDER'),
 ): boolean {
   const norm = (raw ?? '').trim().toLowerCase()
   return norm !== 'off' && norm !== '0' && norm !== 'false'

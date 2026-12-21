@@ -7,7 +7,7 @@
  * 包装命令，导致 PowerShell 语法解析错误（ParseException）与终止错误被 `catch` 静默吞掉，
  * 模型只能看到裸 `[exit code: 1]` 且 `isError: false`。
  *
- * 本模块在不修改 `node_modules` 的前提下，在 VOIDIA 侧 `tools/execute`（`Authority.guard` 之后）
+ * 本模块在不修改 `node_modules` 的前提下，在 Voidia 侧 `tools/execute`（`Authority.guard` 之后）
  * 对 `pwsh` 命令做 UTF-16LE Base64 + 点源 `[scriptblock]::Create(...)` 包装：
  * - 解析期异常在 `try` 内部触发并被 `catch` 捕获，通过 `[Console]::Error.WriteLine` 透出根因与位置；
  * - 点源 `.` 保留持久 shell 的 `cwd` / `$env:` / 变量状态；
@@ -23,6 +23,7 @@ import {
   type PipeSandboxLike,
   type PwshMode,
 } from './pwsh-pipe-fallback.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 const NON_ZERO_EXIT_RE =
   /(?:\[exit code: (-?[1-9]\d*)\]|\[shell exited: code (-?[1-9]\d*)\](?:\r?\nThe persistent pwsh shell was reset[^\n]*)?)$/
@@ -224,7 +225,7 @@ export function attachPwshErrorGuard(
   },
   opts?: PwshErrorGuardOptions,
 ): PwshErrorGuard {
-  const mode = opts?.mode ?? resolvePwshMode(process.env.VOIDIA_PWSH_MODE)
+  const mode = opts?.mode ?? resolvePwshMode(readVoidiaEnv(process.env, 'VOIDIA_PWSH_MODE'))
   const fallbackWorkspace = opts?.workspace ?? process.cwd()
 
   const runPipe = async (

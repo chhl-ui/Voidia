@@ -1,5 +1,5 @@
 /**
- * VOIDIA / 普瑞赛斯双频道独立会话回归测试（PC1–PC6）：
+ * Voidia / 普瑞赛斯双频道独立会话回归测试（PC1–PC6）：
  * - 按会话绑定人格提示词（防串台 + 保各自 Prompt Cache）
  * - 双频道惰性创建、往返切换复用原会话
  * - 运行中拒绝切频道（fail-closed）
@@ -37,9 +37,9 @@ function makeTempDir(prefix: string): string {
 
 function seedTwoPersonas(dir: string): PersonaStore {
   const store = PersonaStore.open(join(dir, 'persona.sqlite'))
-  store.define(OWNER, { preset: 'voidia', core: 'VOIDIA核心底线', style: '冷静战术风格' })
+  store.define(OWNER, { preset: 'prts', core: 'Voidia核心底线', style: '冷静战术风格' })
   store.define(OWNER, { preset: 'priestess', core: '普瑞赛斯核心底线', style: '温柔沉浸风格' })
-  store.switchTo(OWNER, 'voidia')
+  store.switchTo(OWNER, 'prts')
   return store
 }
 
@@ -77,8 +77,8 @@ test('PC1 PersonaStore.renderPrefix(preset?) 支持按指定预设渲染且默�
   const dir = makeTempDir('voidia-pc1-')
   const store = seedTwoPersonas(dir)
   try {
-    assert.equal(store.renderPrefix(), 'VOIDIA核心底线\n冷静战术风格')
-    assert.equal(store.renderPrefix('voidia'), 'VOIDIA核心底线\n冷静战术风格')
+    assert.equal(store.renderPrefix(), 'Voidia核心底线\n冷静战术风格')
+    assert.equal(store.renderPrefix('prts'), 'Voidia核心底线\n冷静战术风格')
     assert.equal(store.renderPrefix('priestess'), '普瑞赛斯核心底线\n温柔沉浸风格')
     assert.throws(() => store.renderPrefix('nonexistent'), /NOT_FOUND|no row|unknown/i)
   } finally {
@@ -103,7 +103,7 @@ test('PC2 attachPersonaSection 按 sessionId 绑定人格，两会话并存互�
       },
     }
     const bindings = new Map<string, string>([
-      ['sess-voidia', 'voidia'],
+      ['sess-prts', 'prts'],
       ['sess-priestess', 'priestess'],
     ])
     const ok = attachPersonaSection(
@@ -116,13 +116,13 @@ test('PC2 attachPersonaSection 按 sessionId 绑定人格，两会话并存互�
     assert.equal(typeof registered?.text, 'function')
     const render = registered!.text as (ctx?: unknown) => string
 
-    // 当前全局是 voidia，但 sess-priestess 仍稳定渲染普瑞赛斯
-    assert.match(render({ agent: { session: { id: 'sess-voidia' } } }), /^VOIDIA核心底线/)
+    // 当前全局是 prts，但 sess-priestess 仍稳定渲染普瑞赛斯
+    assert.match(render({ agent: { session: { id: 'sess-prts' } } }), /^Voidia核心底线/)
     assert.match(render({ agent: { session: { id: 'sess-priestess' } } }), /^普瑞赛斯核心底线/)
 
-    // 切全局到 priestess 后，sess-voidia 仍稳定保持 VOIDIA 前缀（保 Prompt Cache），未绑定会话回落全局
+    // 切全局到 priestess 后，sess-prts 仍稳定保持 Voidia 前缀（保 Prompt Cache），未绑定会话回落全局
     store.switchTo(OWNER, 'priestess')
-    assert.match(render({ agent: { session: { id: 'sess-voidia' } } }), /^VOIDIA核心底线/)
+    assert.match(render({ agent: { session: { id: 'sess-prts' } } }), /^Voidia核心底线/)
     assert.match(render({ agent: { session: { id: 'sess-priestess' } } }), /^普瑞赛斯核心底线/)
     assert.match(render({ agent: { session: { id: 'sess-unbound' } } }), /^普瑞赛斯核心底线/)
     assert.match(render(undefined), /^普瑞赛斯核心底线/)
@@ -163,8 +163,8 @@ test('PC3 PersonaChannelManager 惰性建频道、往返切换复用原会话且
       },
     })
 
-    assert.equal(boundPersonas.get('voidia-serve-init'), 'voidia')
-    assert.deepEqual(mgr.channelsSnapshot(), { voidia: 'voidia-serve-init' })
+    assert.equal(boundPersonas.get('voidia-serve-init'), 'prts')
+    assert.deepEqual(mgr.channelsSnapshot(), { prts: 'voidia-serve-init' })
 
     // 首次切到普瑞赛斯：惰性新建独立会话
     const r1 = await mgr.switchChannel('priestess')
@@ -178,9 +178,9 @@ test('PC3 PersonaChannelManager 惰性建频道、往返切换复用原会话且
     assert.equal(boundPersonas.get(r1.sessionId), 'priestess')
     const priestessSid = r1.sessionId
 
-    // 切回 VOIDIA：复用原会话，不新建
-    const r2 = await mgr.switchChannel('voidia')
-    assert.equal(r2.active, 'voidia')
+    // 切回 Voidia：复用原会话，不新建
+    const r2 = await mgr.switchChannel('prts')
+    assert.equal(r2.active, 'prts')
     assert.equal(r2.created, false)
     assert.equal(r2.sessionId, 'voidia-serve-init')
     assert.equal(r2.previousSessionId, priestessSid)
@@ -233,7 +233,7 @@ test('PC4 运行中拒绝切频道（fail-closed），人格库与会话状态�
       () => mgr.switchChannel('priestess'),
       (err: unknown) => (err as { code?: string })?.code === 'conflict',
     )
-    assert.equal(store.activePreset(), 'voidia')
+    assert.equal(store.activePreset(), 'prts')
     assert.equal(activeSessionId, 'voidia-serve-busy')
     assert.equal(fakeAgents.createdIds.length, 0)
   } finally {
@@ -257,7 +257,7 @@ test('PC5 单频道 /new 仅重置当前频道槽位，另一频道会话与绑�
   let activeSessionId = 'voidia-serve-1'
 
   try {
-    // 给 VOIDIA 频道绑定一个任务
+    // 给 Voidia 频道绑定一个任务
     const draft = ledger.create(OWNER, { title: '光学仿真', objective: '跑通 ZOS-API', acceptance: { kind: 'owner-confirm' } })
     const act = ledger.activate(OWNER, { id: draft.id, revision: draft.revision })
     ledger.bindSession(OWNER, { id: act.id, revision: act.revision }, 'voidia-serve-1')
@@ -276,7 +276,7 @@ test('PC5 单频道 /new 仅重置当前频道槽位，另一频道会话与绑�
       applyExternalSwitch: (_a, sid) => { activeSessionId = sid },
     })
 
-    // 切到普瑞赛斯：不绑定 VOIDIA 任务
+    // 切到普瑞赛斯：不绑定 Voidia 任务
     const r1 = await mgr.switchChannel('priestess')
     assert.equal(r1.boundTask, null)
     assert.equal(ledger.taskForSession(r1.sessionId), undefined)
@@ -289,11 +289,11 @@ test('PC5 单频道 /new 仅重置当前频道槽位，另一频道会话与绑�
     mgr.recordSessionChange(newPriestessSid)
 
     assert.equal(boundPersonas.get(newPriestessSid), 'priestess')
-    assert.equal(mgr.channelsSnapshot().voidia, 'voidia-serve-1')
+    assert.equal(mgr.channelsSnapshot().prts, 'voidia-serve-1')
     assert.equal(mgr.channelsSnapshot().priestess, newPriestessSid)
 
-    // 切回 VOIDIA：仍然回到 voidia-serve-1，绑定任务完好无损
-    const r2 = await mgr.switchChannel('voidia')
+    // 切回 Voidia：仍然回到 voidia-serve-1，绑定任务完好无损
+    const r2 = await mgr.switchChannel('prts')
     assert.equal(r2.sessionId, 'voidia-serve-1')
     assert.equal(r2.boundTask?.id, draft.id)
   } finally {
@@ -354,7 +354,7 @@ test('PC6 owner-mutate persona.switch 与 owner-query persona 返回频道映射
     assert.equal(data.previousSessionId, 'voidia-serve-om')
     assert.equal(data.created, true)
     assert.equal(data.sessionId, activeSessionId)
-    assert.equal(data.channels.voidia, 'voidia-serve-om')
+    assert.equal(data.channels.prts, 'voidia-serve-om')
     assert.equal(data.channels.priestess, data.sessionId)
     assert.equal(patches.length, 1)
     assert.equal(patches[0]!.domain, 'persona')
@@ -367,7 +367,7 @@ test('PC6 owner-mutate persona.switch 与 owner-query persona 返回频道映射
     const qData = q.data as { active: string; presets: string[]; channels: Record<string, string>; currentSessionId: string }
     assert.equal(qData.active, 'priestess')
     assert.equal(qData.currentSessionId, data.sessionId)
-    assert.equal(qData.channels.voidia, 'voidia-serve-om')
+    assert.equal(qData.channels.prts, 'voidia-serve-om')
     assert.equal(qData.channels.priestess, data.sessionId)
   } finally {
     authority.close()
@@ -459,7 +459,7 @@ test('PC8 跨频道工作态势桥：≤300 字、一次注入、只读任务账
     })
     const grantsBefore = authority.activeGrants().length
 
-    // VOIDIA 频道刚结案一项：带 verification 审查面。
+    // Voidia 频道刚结案一项：带 verification 审查面。
     const draft = ledger.create(OWNER, {
       title: '光谱标定',
       objective: '标定 480nm 谱段',
@@ -493,7 +493,7 @@ test('PC8 跨频道工作态势桥：≤300 字、一次注入、只读任务账
     assert.equal(bridge1!.includes('普瑞赛斯核心底线'), false, '桥不得读取人格前缀/私域文本')
     assert.equal(mgr.takeWorkBridge(priestessSid), undefined, '态势是一次性注入')
 
-    // 普瑞赛斯频道出现进行中任务后切回 VOIDIA：桥应带另一频道的活跃相位。
+    // 普瑞赛斯频道出现进行中任务后切回 Voidia：桥应带另一频道的活跃相位。
     const d2 = ledger.create(OWNER, {
       title: '日常整理',
       objective: '整理本周资料',
@@ -501,7 +501,7 @@ test('PC8 跨频道工作态势桥：≤300 字、一次注入、只读任务账
     })
     const a2 = ledger.activate(OWNER, d2)
     ledger.bindSession(OWNER, { id: a2.id, revision: a2.revision }, priestessSid)
-    const r2 = await mgr.switchChannel('voidia')
+    const r2 = await mgr.switchChannel('prts')
     assert.equal(r2.sessionId, initialSid)
     const bridge2 = mgr.takeWorkBridge(initialSid)
     assert.ok(bridge2)
@@ -574,7 +574,7 @@ test('PC9 工作态势桥硬上限 300 字：超长时截断且只取另一频�
   } as never
   const text = buildPersonaWorkBridge({
     targetSessionId: 'target',
-    channels: { voidia: 'other', priestess: 'target' },
+    channels: { prts: 'other', priestess: 'target' },
     ledger: fakeLedger,
   })
   assert.ok(text)
@@ -584,7 +584,7 @@ test('PC9 工作态势桥硬上限 300 字：超长时截断且只取另一频�
   assert.equal(text!.includes('t1'), false, '只取最近 2 项')
   assert.equal(buildPersonaWorkBridge({
     targetSessionId: 'target',
-    channels: { voidia: 'other', priestess: 'target' },
+    channels: { prts: 'other', priestess: 'target' },
     ledger: { taskForSession: () => undefined, recentClosedTasksForSession: () => [] } as never,
   }), undefined)
 })
@@ -599,13 +599,13 @@ test('PC10 切频道后的下一回合经 Native pipeline 收到一次 ephemeral
   try {
     const persona = app.persona
     assert.ok(persona, 'native runtime should expose PersonaStore')
-    if (!persona!.listPresets().includes('voidia')) {
-      persona!.define(OWNER, { preset: 'voidia', core: 'VOIDIA core', style: 'tactical' })
+    if (!persona!.listPresets().includes('prts')) {
+      persona!.define(OWNER, { preset: 'prts', core: 'Voidia core', style: 'tactical' })
     }
     if (!persona!.listPresets().includes('priestess')) {
       persona!.define(OWNER, { preset: 'priestess', core: 'Priestess core', style: 'warm' })
     }
-    if (persona!.activePreset() !== 'voidia') persona!.switchTo(OWNER, 'voidia')
+    if (persona!.activePreset() !== 'prts') persona!.switchTo(OWNER, 'prts')
 
     const requests: Array<{ messages?: unknown[] }> = []
     const llm = (app.ctx as { get(name: string): unknown }).get('llm') as {

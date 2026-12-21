@@ -124,7 +124,7 @@ export interface AuditEventRow {
 }
 
 export interface AuditExportDoc {
-  format: 'voidia-audit/1'
+  format: 'voidia-audit/1' | 'prts-audit/1'
   events: AuditEventRow[]
 }
 

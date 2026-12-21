@@ -19,18 +19,19 @@ import type {
   OwnerV2BranchDriftResolveResult,
   OwnerV2BranchWorktreeCleanupResult,
 } from './owner-v2-protocol.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export const DEFAULT_MAX_WRITE_WORKTREES = 4
 export const NON_PATH_REF_PREFIX = /^(?:effect|task|call|tool|file-sha256|turn|synth|kb|run|receipt|https?|data):/i
 
 export function maxWriteWorktreesFromEnv(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = Number(env.VOIDIA_MAX_WRITE_WORKTREES)
+  const raw = Number(readVoidiaEnv(env, 'VOIDIA_MAX_WRITE_WORKTREES'))
   if (Number.isInteger(raw) && raw >= 1 && raw <= 32) return raw
   return DEFAULT_MAX_WRITE_WORKTREES
 }
 
 export function isWriteWorktreeDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const raw = env.VOIDIA_DISABLE_WRITE_WORKTREE?.trim().toLowerCase()
+  const raw = readVoidiaEnv(env, 'VOIDIA_DISABLE_WRITE_WORKTREE')?.trim().toLowerCase()
   return raw === '1' || raw === 'true' || raw === 'yes'
 }
 

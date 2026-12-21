@@ -2,7 +2,7 @@
  * V1-16 装配延迟回归：`turnEntities` 的查询计划必须先用 `turn_id` 索引。
  *
  * 背景（2026-11-05 实测）：原 SQL 把 `e.scope = ?` 写在 JOIN 条件上，SQLite 选择
- * 「先扫 scope='voidia' 的全部实体，再对每个实体回查 mentions」——在 71.7 万条
+ * 「先扫 scope='prts' 的全部实体，再对每个实体回查 mentions」——在 71.7 万条
  * mentions 的基准库上单次 **646ms**。装配每轮调它一次，把 V1-16 的端到端 p95
  * 推到 1610ms（判据是 ≤1s）。
  *
@@ -30,7 +30,7 @@ test('T1 turnEntities 先用 turn_id 索引筛 mentions，而不是先扫全部�
         + ' VALUES (?, ?, ?, ?, ?, ?, ?)',
       )
       for (let i = 0; i < 200; i += 1) {
-        insEntity.run(`ent-${i}`, 'voidia', `name-${i}`, 'proper', 1, 1, 1)
+        insEntity.run(`ent-${i}`, 'prts', `name-${i}`, 'proper', 1, 1, 1)
       }
       const insMention = raw.prepare('INSERT INTO mem_mentions (entity_key, turn_id) VALUES (?, ?)')
       for (let i = 0; i < 5; i += 1) insMention.run(`ent-${i}`, `turn-${i}`)
@@ -38,7 +38,7 @@ test('T1 turnEntities 先用 turn_id 索引筛 mentions，而不是先扫全部�
       // 用**产品代码的查询文本**做计划断言——测试自己写一份 SQL 只能证明那份 SQL 对，
       // 证明不了线上跑的那条对。
       const plan = raw.prepare(`EXPLAIN QUERY PLAN ${turnEntitiesSql(5)}`)
-        .all('turn-0', 'turn-1', 'turn-2', 'turn-3', 'turn-4', 'voidia') as Array<{ detail: string }>
+        .all('turn-0', 'turn-1', 'turn-2', 'turn-3', 'turn-4', 'prts') as Array<{ detail: string }>
       const details = plan.map((r) => r.detail).join(' | ')
       assert.match(details, /SEARCH m USING (COVERING )?INDEX idx_mentions_turn \(turn_id=\?\)/,
         `计划必须先用 turn_id 索引筛 mentions，实际：${details}`)

@@ -1,6 +1,6 @@
 # 记忆调用面接线（2026-11-02）
 
-补上 VOIDIA 记忆主线最大的一处缺口：**生产链路只有写入、没有读取**。
+补上 PRTS 记忆主线最大的一处缺口：**生产链路只有写入、没有读取**。
 
 核验（议事会三席指出后独立复核）：
 
@@ -16,7 +16,7 @@ grep -n "memory\.|MemoryStore" src/runtime/start.ts                             
 
 ## 本轮接了什么
 
-**`voidia_memory_recall` 工具**（`src/runtime/memory-tools.ts`，注册于 `start.ts`）：
+**`prts_memory_recall` 工具**（`src/runtime/memory-tools.ts`，注册于 `start.ts`）：
 模型可主动检索长期记忆，命中内容作为工具结果进上下文。
 
 | 取舍 | 决定 | 理由 |
@@ -36,7 +36,7 @@ grep -n "memory\.|MemoryStore" src/runtime/start.ts                             
 > 仍然没开——没有评测证据支持它们进生产。
 
 1. **巩固与退役的调度**：`runConsolidation` / `consolidateProfiles` / `retireFacts`
-   仍然零生产调用方。计划入口是 CLI 子命令（`voidia memory consolidate|retire|stats`），
+   仍然零生产调用方。计划入口是 CLI 子命令（`prts memory consolidate|retire|stats`），
    不是模型工具——它们是运维动作，需要显式触发与预算控制。
 2. **自动注入（无意识回忆）**：当前靠模型主动调。DSH 有 `system-prompt/assemble`
    waterfall 与 `PromptSection` 注册点，可以做「每轮自动注入 top-k」，但组装时拿不到
@@ -66,13 +66,13 @@ npx tsc -p .                                                                    
 
 MT7 是「生产生效」的最小证据：工具来自注册回执（不是手写常量），写入与读取路径同时在场。
 
-**未做的真机验证**：`npm run chat` 里让真实模型自主调用该工具需要消耗 VOIDIA DeepSeek key，
+**未做的真机验证**：`npm run chat` 里让真实模型自主调用该工具需要消耗 PRTS DeepSeek key，
 按用户约束（非必要不用）未执行。替代证据是 MT7 的脚本化模型端到端。
 
 ## 复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 node --disable-warning=ExperimentalWarning --test test/runtime/memory-tools.test.ts
 npm test
 npx tsc -p .
@@ -82,9 +82,9 @@ npx tsc -p .
 
 ## 三块补齐（同日续）
 
-### 1. 巩固与退役的调度：`voidia memory`
+### 1. 巩固与退役的调度：`prts memory`
 
-`src/cli/memory.ts`，接入 `voidia.ts` 的顶层分发（原来只有一个嵌套三元，改成链式 if）。
+`src/cli/memory.ts`，接入 `prts.ts` 的顶层分发（原来只有一个嵌套三元，改成链式 if）。
 
 | 子命令 | 行为 |
 |---|---|
@@ -93,14 +93,14 @@ npx tsc -p .
 | `retire` | **默认 dry-run**；`--apply` 才写事件；支持 `--limit/--floor/--min-age-days` |
 | `restore <factId...>` | 恢复退役项，打印实际恢复条数 |
 
-库路径解析与运行时同序：`--db` > `VOIDIA_MEMORY_DB` > `<VOIDIA_DATA_ROOT>/memory.sqlite`。
+库路径解析与运行时同序：`--db` > `PRTS_MEMORY_DB` > `<PRTS_DATA_ROOT>/memory.sqlite`。
 `memoryCommand` 返回退出码、不调 `process.exit`，所以测试能直接调它（6 个用例）。
 
 ### 2. 用进废退：`fact.reinforced`
 
 - `mem_facts` 增 `access_count` / `last_access_ms`（新库进 DDL，旧库 `ensureFactAccessColumns` 自愈迁移）。
 - 强化以**绝对量**写事件（`access_count+1` 由调用方算好），`rebuildProjections()` 后精确还原。
-- `MemoryStore.reinforceFacts()` 显式回写；`voidia_memory_recall` 命中 fact 后自动调用，失败只打日志。
+- `MemoryStore.reinforceFacts()` 显式回写；`prts_memory_recall` 命中 fact 后自动调用，失败只打日志。
 - 衰减用 `decayedImportance(..., accessCount)`：每召回一次半衰期 ×1.5，最多计 10 次（6 倍）。
   `accessCount = 0` 时数值与旧实现完全一致，既有基线零变化。
 - 排序侧由 `rowImportance(r, nowMs)` 统一折算，三处 fact 打分（FTS / 向量 / LIKE）共用。
@@ -158,7 +158,7 @@ reject 原样透传；query 少于 4 字符不检索；同一 step 只注入一�
   否则「跑过规则巩固」会变成「事实抽取也跳过」。
 - **幂等靠去重不靠水位线**：同一句重复抽取命中同一 identity_key，不产生第二条；
   水位线只省成本，中途失败重跑安全。
-- CLI：`voidia memory extract-facts --apply [--limit N] [--batch N] [--model M]`，
+- CLI：`prts memory extract-facts --apply [--limit N] [--batch N] [--model M]`，
   默认只报规模不调模型。
 
 **真实组件端到端**（本地 Ollama q38，零 API，`.rivet/scratch/probe-fact-extract-local.mjs`）：
@@ -166,7 +166,7 @@ reject 原样透传；query 少于 4 字符不检索；同一 step 只注入一�
 ```
 result = {"turns":3,"extracted":7,"added":7,"skipped":0,"cursor":3,"stop":"done"} (8.5s)
 [闪光灯] 1 条 fact  - Godox V1 闪光灯 (inferred)
-[项目]   1 条 fact  - VOIDIA agent 运行时项目 (inferred)
+[项目]   1 条 fact  - PRTS agent 运行时项目 (inferred)
 ```
 
 这是首个「模型抽取 → 事件落链 → 可检索」的真实闭环。真机库上跑同一条命令返回

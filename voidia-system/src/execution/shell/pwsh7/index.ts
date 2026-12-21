@@ -17,14 +17,14 @@ function command(script: string, tag: string) {
   // ConstrainedLanguage cannot set Console writers, so encode text objects as ASCII JSON there.
   const invoke = 'Invoke-Expression (-join [char[]]@(' + units + '))'
   const text = '$LASTEXITCODE=0; try { if ($ExecutionContext.SessionState.LanguageMode -eq "FullLanguage") {' +
-    'if (!$voidiaWriter) { $utf=[Text.UTF8Encoding]::new($false);' +
-    '$voidiaWriter=[IO.StreamWriter]::new([Console]::OpenStandardOutput(),$utf); $voidiaWriter.AutoFlush=$true;' +
-    '$voidiaErrors=[IO.StreamWriter]::new([Console]::OpenStandardError(),$utf); $voidiaErrors.AutoFlush=$true;' +
-    '[Console]::SetOut($voidiaWriter); [Console]::SetError($voidiaErrors) }; ' + invoke + '; $voidiaOk=$? } else { ' +
-    invoke + ' | ForEach-Object { "' + tag + 'text"+(ConvertTo-Json -Compress -EscapeHandling EscapeNonAscii -InputObject ([string]$_)) }; $voidiaOk=$? };' +
-    ' $voidiaCode=$LASTEXITCODE; if(!$voidiaOk -and !$voidiaCode){$voidiaCode=1} }' +
-    ' catch { $voidiaCode=1; Write-Error $_ -ErrorAction Continue }; Write-Output ("' + tag +
-    '"+$voidiaCode+"!");\r\n'
+    'if (!$prtsWriter) { $utf=[Text.UTF8Encoding]::new($false);' +
+    '$prtsWriter=[IO.StreamWriter]::new([Console]::OpenStandardOutput(),$utf); $prtsWriter.AutoFlush=$true;' +
+    '$prtsErrors=[IO.StreamWriter]::new([Console]::OpenStandardError(),$utf); $prtsErrors.AutoFlush=$true;' +
+    '[Console]::SetOut($prtsWriter); [Console]::SetError($prtsErrors) }; ' + invoke + '; $prtsOk=$? } else { ' +
+    invoke + ' | ForEach-Object { "' + tag + 'text"+(ConvertTo-Json -Compress -EscapeHandling EscapeNonAscii -InputObject ([string]$_)) }; $prtsOk=$? };' +
+    ' $prtsCode=$LASTEXITCODE; if(!$prtsOk -and !$prtsCode){$prtsCode=1} }' +
+    ' catch { $prtsCode=1; Write-Error $_ -ErrorAction Continue }; Write-Output ("' + tag +
+    '"+$prtsCode+"!");\r\n'
   return Buffer.from(text, 'ascii')
 }
 function stream() {
@@ -87,7 +87,7 @@ export function shell(launch: Launch) {
     const epoch = generation
     const key = JSON.stringify([policy.sessionId, policy.identity, policy.workspace, policy.mode, policy.backend])
     const input = { ...policy }
-    const tag = 'VOIDIA-' + randomUUID() + '-'
+    const tag = 'Voidia-' + randomUUID() + '-'
     const stdout = stream(), stderr = stream()
     const interaction = /\bRead-Host\b|\[Console\]::Read(?:Key|Line)?\s*\(/i.test(script)
     const begin = performance.now()

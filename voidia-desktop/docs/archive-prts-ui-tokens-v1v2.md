@@ -1,6 +1,6 @@
-# VOIDIA UI 设计 Token（蒸馏版）
+# PRTS UI 设计 Token（蒸馏版）
 
-> **已停用（2026-11-06）**：v1/v2 是「VOIDIA 终端 × 终末地」混合风格，博士判定不符合明日方舟美术风格，
+> **已停用（2026-11-06）**：v1/v2 是「PRTS 终端 × 终末地」混合风格，博士判定不符合明日方舟美术风格，
 > 且要求两套主题分开。现行明日方舟主题见 `docs/themes/arknights.md`；本文的终末地来源（§7）
 > 留给日后单独的终末地主题参考，色板与签名元素不再用于任何现行主题。
 
@@ -11,8 +11,8 @@
 
 | 来源 | commit | 许可 | 取了什么 |
 |---|---|---|---|
-| `QinpanWan/dsh-skin-voidia` | `c135e52` | CC BY-SA 4.0 | **全套色板 + 签名元素 CSS 手法**（权威规格，照其自称的 design-concept-revised.md v2） |
-| `lzx1523/voidia-suite` | `0f4fcc8` | 见仓内 LICENSE | 环境层元素清单（数据网格/粒子/光标/开机动画） |
+| `QinpanWan/dsh-skin-prts` | `c135e52` | CC BY-SA 4.0 | **全套色板 + 签名元素 CSS 手法**（权威规格，照其自称的 design-concept-revised.md v2） |
+| `lzx1523/prts-suite` | `0f4fcc8` | 见仓内 LICENSE | 环境层元素清单（数据网格/粒子/光标/开机动画） |
 | `Cromemadnd/ArknightsUI-React-Template` | `302c1f0` | MIT（注意第三方素材） | 字体选型参考 |
 
 > 许可注意：CC BY-SA 要求同许可共享——我们只取设计参数不取代码资产，落到自有实现上；
@@ -38,9 +38,9 @@
 扫描线  #9CEFE02A
 ```
 
-voidia-suite 的深青变体（`#2a3550`/`#7fd3e8`/`#45d6c8`/`#FFCE3A`）是「信息之海」
-另一种解读，更蓝更亮——本仓取 dsh-skin-voidia 的工业控制台色系，更接近游戏内
-VOIDIA 终端气质，也与我们现有暗色壳差距最小。
+prts-suite 的深青变体（`#2a3550`/`#7fd3e8`/`#45d6c8`/`#FFCE3A`）是「信息之海」
+另一种解读，更蓝更亮——本仓取 dsh-skin-prts 的工业控制台色系，更接近游戏内
+PRTS 终端气质，也与我们现有暗色壳差距最小。
 
 ## 3. 签名元素（实现手法都验证过，纯 CSS）
 
@@ -53,18 +53,18 @@ VOIDIA 终端气质，也与我们现有暗色壳差距最小。
 7. **助手正文 = 终端面板**：`border-left:2px solid cyan` + 半透明 panel 底。
 8. **思考块 = COGNITIVE TRACE**：`border-left:2px solid blue` + 蓝 7% 混合底，头行 11px、`letter-spacing:.12em`、全大写、蓝色。
 9. **输入壳底部橙条**：`::after` 6px 全宽 `warning #FF5A19`（暗色限定）——唯一的橙色装饰位。
-10. **背景巨型字标**：「VOIDIA」`min(26vw,340px)` 800 重、`letter-spacing:.42em`、opacity .06、cyan text-shadow 辉光，`z-index:0` 压在面板下。
+10. **背景巨型字标**：「PRTS」`min(26vw,340px)` 800 重、`letter-spacing:.42em`、opacity .06、cyan text-shadow 辉光，`z-index:0` 压在面板下。
 11. **选区/焦点**：`::selection` 青底黑字；`:focus-visible` `outline:2px solid cyan`。
 12. **滚动条**：10px 直角，thumb 用 `border:2px solid transparent + background-clip:padding-box` 做内缩。
 
 ## 4. 字体
 
-dsh-skin-voidia 栈：`"DIN Next","Bahnschrift","Roboto Condensed","Noto Sans SC",sans-serif`——
+dsh-skin-prts 栈：`"DIN Next","Bahnschrift","Roboto Condensed","Noto Sans SC",sans-serif`——
 本机 Windows 自带 Bahnschrift（工业窄体，正合适），Noto Sans SC 免费可内嵌。
 ArknightsUI-React-Template 另记思源黑体 CN VF / 8BitOperator / Novecento Wide，
 可作标题/数字位补充。**正文等宽场景仍用 Consolas/Cascadia**。
 
-## 5. 环境层元素（voidia-suite 清单，可选加料）
+## 5. 环境层元素（prts-suite 清单，可选加料）
 
 45° 漂移数据网格、噪点膜、四角角标、右上 HUD 打字日志、底部编年刻度条、
 鼠标光晕/扫描针、多列数据流（`[T+0001] NODE SYNC`、hex 流）向上滚动、
@@ -100,7 +100,7 @@ ArknightsUI-React-Template 另记思源黑体 CN VF / 8BitOperator / Novecento W
 
 **新签名元素**：
 
-13. **对角双切** `--cut-2x`：右上 + 左下 10px，用在 VOIDIA 正文与审批卡（v1 右上单切留给博士指令卡与侧栏）。
+13. **对角双切** `--cut-2x`：右上 + 左下 10px，用在 PRTS 正文与审批卡（v1 右上单切留给博士指令卡与侧栏）。
 14. **角标**：面板对角两段 2px 青折线；输入壳聚焦时从内收 3px 处弹出到位，空状态卡常驻。
 15. **警示条**：审批卡顶 5px 黄黑 45° 斜纹，待审批期间匀速平移，表示「这里要你处理」；只在审批卡出现。
 16. **菱形状态点**：工具行左侧 7px 菱形——黄框转动 = 进行中，实心青 = 完成，实心红 = 失败。
@@ -112,7 +112,7 @@ ArknightsUI-React-Template 另记思源黑体 CN VF / 8BitOperator / Novecento W
 |---|---|---|
 | 启动 | 三重菱形描线 → 标题上浮 → 自检日志逐行 → 等真实接入 → 上下快门分离 → 标题栏/侧栏/消息区/输入壳依次就位 | 主进程 `type:'link'`；连上开闸，连续失败 2 次也开闸并在消息区给出原因与处理方法 |
 | 新条目 | 从左向右 `clip-path` 切入 220ms | 每条消息/系统行 |
-| 流式输出 | 正文末尾青色块光标闪烁 | 正在追加的 VOIDIA 正文 |
+| 流式输出 | 正文末尾青色块光标闪烁 | 正在追加的 PRTS 正文 |
 | 运行中 | 标题栏底边黄色扫描 + 输入壳上缘扫描线 + 相位菱形转动 | 客户端推断 busy（服务端不推 running） |
 | 审批 | 卡片自上而下展开 + 警示条平移 | `approval.request` |
 | 计数 | 侧栏计数器数字闪青 | 回合结束 / 工具调用 |

@@ -25,12 +25,13 @@ import type { NativeContextProvider, NativeProviderRegistry, NativeProviderStepC
 import { coalesceEphemeralTail } from './ephemeral-coalesce.ts'
 import type { Tier1Snapshot } from './tier1-snapshot.ts'
 import { defaultEstimateTokens } from './token-budget.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export { stabilizeTurnToolNames, TURN_NOISE_EXPANSION_TOOLS, TurnTailDeltaTracker } from '../../engine/compiler.ts'
 
 /** 逃生开关：默认开启；设为 `off` / `0` / `false` 时关闭前缀稳定（用于对照评估与排障）。 */
 export function resolveNativePrefixStabilizeEnabled(
-  raw: string | undefined = process.env.VOIDIA_NATIVE_PREFIX_STABILIZE,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_NATIVE_PREFIX_STABILIZE'),
 ): boolean {
   const norm = (raw ?? '').trim().toLowerCase()
   return norm !== 'off' && norm !== '0' && norm !== 'false'
@@ -294,8 +295,8 @@ export class NativeCompilerPipeline {
     const branch = input.branch?.trim() || 'main'
     const st = this.#stateFor(sid, branch)
     const stabilize = this.#opts.prefixStabilize?.() ?? resolveNativePrefixStabilizeEnabled()
-    const coalesce = this.#opts.coalesceEphemeral?.() ?? ((process.env.VOIDIA_EPHEMERAL_COALESCE ?? '').toLowerCase() !== 'off')
-    const ephemeralEnabled = this.#opts.ephemeralTailEnabled?.() ?? ((process.env.VOIDIA_EPHEMERAL_TAIL ?? '').toLowerCase() !== 'off')
+    const coalesce = this.#opts.coalesceEphemeral?.() ?? ((readVoidiaEnv(process.env, 'VOIDIA_EPHEMERAL_COALESCE') ?? '').toLowerCase() !== 'off')
+    const ephemeralEnabled = this.#opts.ephemeralTailEnabled?.() ?? ((readVoidiaEnv(process.env, 'VOIDIA_EPHEMERAL_TAIL') ?? '').toLowerCase() !== 'off')
 
     // 1) Zone 0：Turn 内工具面稳定
     let effectiveToolNames: ReadonlySet<string>

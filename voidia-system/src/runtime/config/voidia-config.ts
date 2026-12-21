@@ -1,5 +1,5 @@
 /**
- * VOIDIA 单一强类型配置源（M2-4a，零外部依赖、大声失败）。
+ * 空想（Voidia）单一强类型配置源（M2-4a，零外部依赖、大声失败）。
  *
  * 加载优先级（低 → 高）：
  * 1. `DEFAULT_VOIDIA_CONFIG`（代码内强类型默认值）；
@@ -14,7 +14,7 @@
 import { formatUnknownError } from '../../core/error-text.ts'
 import { isBuiltinPlugin, type BuiltinPluginId } from './plugin-catalog.ts'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readVoidiaEnv, resolveVoidiaConfigPath } from '../../core/env-compat.ts'
 
 export class VoidiaConfigError extends Error {
   readonly path: string
@@ -350,8 +350,8 @@ export interface LoadVoidiaConfigOptions {
  */
 export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): ResolvedVoidiaConfig {
   const env = options.env ?? process.env
-  const explicitPath = options.configFile?.trim() || env.VOIDIA_CONFIG_PATH?.trim()
-  const candidatePath = explicitPath || (options.dataRoot ? join(options.dataRoot, 'voidia.config.json') : undefined)
+  const explicitPath = options.configFile?.trim() || readVoidiaEnv(env, 'VOIDIA_CONFIG_PATH')?.trim()
+  const candidatePath = explicitPath || (options.dataRoot ? resolveVoidiaConfigPath(options.dataRoot) : undefined)
 
   let base: VoidiaConfig = parseVoidiaConfig({})
   let sourcePath: string | undefined
@@ -373,17 +373,18 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
   const envOverrides: string[] = []
   const cfg: VoidiaConfig = structuredClone(base)
 
-  const engineEnv = env.VOIDIA_ENGINE?.trim().toLowerCase()
+  const engineEnv = readVoidiaEnv(env, 'VOIDIA_ENGINE')?.trim().toLowerCase()
   if (engineEnv !== undefined && engineEnv !== '') {
     if (engineEnv !== 'native') {
-      throw new VoidiaConfigError('engine.mode', `unsupported VOIDIA_ENGINE "${env.VOIDIA_ENGINE}" — only "native" is supported (DSH removed in Decision 2 / M2-4b)`)
+      throw new VoidiaConfigError('engine.mode', `unsupported VOIDIA_ENGINE "${readVoidiaEnv(env, 'VOIDIA_ENGINE')}" — only "native" is supported (DSH removed in Decision 2 / M2-4b)`)
     }
     cfg.engine.mode = 'native'
     envOverrides.push('VOIDIA_ENGINE')
   }
 
-  if (env.VOIDIA_LLM_MODEL?.trim()) {
-    cfg.model.modelId = env.VOIDIA_LLM_MODEL.trim()
+  const llmModelEnv = readVoidiaEnv(env, 'VOIDIA_LLM_MODEL')?.trim()
+  if (llmModelEnv) {
+    cfg.model.modelId = llmModelEnv
     envOverrides.push('VOIDIA_LLM_MODEL')
   }
   const winEnv = env.DSH_CONTEXT_WINDOW?.trim()
@@ -394,40 +395,40 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
       envOverrides.push('DSH_CONTEXT_WINDOW')
     }
   }
-  const compactEnv = parseBoolEnv(env.VOIDIA_NATIVE_COMPACT)
+  const compactEnv = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_NATIVE_COMPACT'))
   if (compactEnv !== undefined) {
     cfg.compaction.enabled = compactEnv
     envOverrides.push('VOIDIA_NATIVE_COMPACT')
   }
-  if (env.VOIDIA_COMPACT_POLICY?.trim().toLowerCase() === 'off') {
+  if (readVoidiaEnv(env, 'VOIDIA_COMPACT_POLICY')?.trim().toLowerCase() === 'off') {
     cfg.compaction.enabled = false
     envOverrides.push('VOIDIA_COMPACT_POLICY')
   }
-  if (env.VOIDIA_COMPACT_RATIO?.trim()) {
-    const r = Number(env.VOIDIA_COMPACT_RATIO)
+  if (readVoidiaEnv(env, 'VOIDIA_COMPACT_RATIO')?.trim()) {
+    const r = Number(readVoidiaEnv(env, 'VOIDIA_COMPACT_RATIO'))
     if (Number.isFinite(r) && r >= 0 && r <= 1) {
       cfg.compaction.thresholdRatio = r
       envOverrides.push('VOIDIA_COMPACT_RATIO')
     }
   }
-  if (env.VOIDIA_COMPACT_MAX_TOKENS?.trim()) {
-    const m = Number(env.VOIDIA_COMPACT_MAX_TOKENS)
+  if (readVoidiaEnv(env, 'VOIDIA_COMPACT_MAX_TOKENS')?.trim()) {
+    const m = Number(readVoidiaEnv(env, 'VOIDIA_COMPACT_MAX_TOKENS'))
     if (Number.isFinite(m) && m >= 64) {
       cfg.compaction.maxOutputTokens = Math.floor(m)
       envOverrides.push('VOIDIA_COMPACT_MAX_TOKENS')
     }
   }
   // 兼容历史名 `VOIDIA_COMPACT_HEADROOM`，正式名与 compaction-budget 同源。
-  const headroomRaw = env.VOIDIA_COMPACT_HEADROOM_TOKENS?.trim() || env.VOIDIA_COMPACT_HEADROOM?.trim()
+  const headroomRaw = readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM_TOKENS')?.trim() || readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM')?.trim()
   if (headroomRaw !== undefined && headroomRaw !== '') {
     const h = Number(headroomRaw)
     if (Number.isFinite(h) && h >= 0) {
       cfg.compaction.headroomTokens = Math.floor(h)
-      envOverrides.push(env.VOIDIA_COMPACT_HEADROOM_TOKENS?.trim() ? 'VOIDIA_COMPACT_HEADROOM_TOKENS' : 'VOIDIA_COMPACT_HEADROOM')
+      envOverrides.push(readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM_TOKENS')?.trim() ? 'VOIDIA_COMPACT_HEADROOM_TOKENS' : 'VOIDIA_COMPACT_HEADROOM')
     }
   }
-  if (env.VOIDIA_COMPACT_HEADROOM_RATIO?.trim()) {
-    const r = Number(env.VOIDIA_COMPACT_HEADROOM_RATIO)
+  if (readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM_RATIO')?.trim()) {
+    const r = Number(readVoidiaEnv(env, 'VOIDIA_COMPACT_HEADROOM_RATIO'))
     if (Number.isFinite(r) && r > 0 && r < 1 && cfg.compaction.headroomTokens === undefined) {
       cfg.compaction.headroomRatio = r
       envOverrides.push('VOIDIA_COMPACT_HEADROOM_RATIO')
@@ -436,46 +437,46 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
       envOverrides.push('VOIDIA_COMPACT_HEADROOM_RATIO')
     }
   }
-  if (env.VOIDIA_COMPACT_KEEP_RECENT_TOKENS?.trim()) {
-    const k = Number(env.VOIDIA_COMPACT_KEEP_RECENT_TOKENS)
+  if (readVoidiaEnv(env, 'VOIDIA_COMPACT_KEEP_RECENT_TOKENS')?.trim()) {
+    const k = Number(readVoidiaEnv(env, 'VOIDIA_COMPACT_KEEP_RECENT_TOKENS'))
     if (Number.isFinite(k) && k >= 0) {
       cfg.compaction.keepRecentTokens = Math.floor(k)
       envOverrides.push('VOIDIA_COMPACT_KEEP_RECENT_TOKENS')
     }
   }
 
-  const prefixStab = parseBoolEnv(env.VOIDIA_NATIVE_PREFIX_STABILIZE)
+  const prefixStab = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_NATIVE_PREFIX_STABILIZE'))
   if (prefixStab !== undefined) {
     cfg.context.prefixStabilize = prefixStab
     envOverrides.push('VOIDIA_NATIVE_PREFIX_STABILIZE')
   }
-  const ephTail = parseBoolEnv(env.VOIDIA_EPHEMERAL_TAIL)
+  const ephTail = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_EPHEMERAL_TAIL'))
   if (ephTail !== undefined) {
     cfg.context.ephemeralTail = ephTail
     envOverrides.push('VOIDIA_EPHEMERAL_TAIL')
   }
-  const ephCoalesce = parseBoolEnv(env.VOIDIA_EPHEMERAL_COALESCE)
+  const ephCoalesce = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_EPHEMERAL_COALESCE'))
   if (ephCoalesce !== undefined) {
     cfg.context.ephemeralCoalesce = ephCoalesce
     envOverrides.push('VOIDIA_EPHEMERAL_COALESCE')
   }
 
-  const sbxBackend = env.VOIDIA_SANDBOX_BACKEND?.trim().toLowerCase()
+  const sbxBackend = readVoidiaEnv(env, 'VOIDIA_SANDBOX_BACKEND')?.trim().toLowerCase()
   if (sbxBackend === 'local' || sbxBackend === 'appcontainer') {
     cfg.sandbox.backend = sbxBackend
     envOverrides.push('VOIDIA_SANDBOX_BACKEND')
   }
-  const proEnabled = parseBoolEnv(env.VOIDIA_PROACTIVE)
+  const proEnabled = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_PROACTIVE'))
   if (proEnabled !== undefined) {
     cfg.proactive.enabled = proEnabled
     envOverrides.push('VOIDIA_PROACTIVE')
   }
-  const proPace = parseBoolEnv(env.VOIDIA_PROACTIVE_PERSONA_PACE)
+  const proPace = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_PROACTIVE_PERSONA_PACE'))
   if (proPace !== undefined) {
     cfg.proactive.usePersonaPace = proPace
     envOverrides.push('VOIDIA_PROACTIVE_PERSONA_PACE')
   }
-  const manualLimit = env.VOIDIA_MEMORY_INJECT_LIMIT?.trim()
+  const manualLimit = readVoidiaEnv(env, 'VOIDIA_MEMORY_INJECT_LIMIT')?.trim()
   if (manualLimit !== undefined && manualLimit !== '') {
     const n = Number(manualLimit)
     if (Number.isFinite(n) && n >= 0) {
@@ -483,7 +484,7 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
       envOverrides.push('VOIDIA_MEMORY_INJECT_LIMIT')
     }
   }
-  const manualFactQuota = env.VOIDIA_FACT_QUOTA?.trim()
+  const manualFactQuota = readVoidiaEnv(env, 'VOIDIA_FACT_QUOTA')?.trim()
   if (manualFactQuota !== undefined && manualFactQuota !== '') {
     const n = Number(manualFactQuota)
     if (Number.isFinite(n) && n >= 0) {
@@ -491,7 +492,7 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
       envOverrides.push('VOIDIA_FACT_QUOTA')
     }
   }
-  const manualReminderHours = env.VOIDIA_TASK_REMINDER_HOURS?.trim()
+  const manualReminderHours = readVoidiaEnv(env, 'VOIDIA_TASK_REMINDER_HOURS')?.trim()
   if (manualReminderHours !== undefined && manualReminderHours !== '') {
     const n = Number(manualReminderHours)
     if (Number.isFinite(n) && n >= 0) {
@@ -499,12 +500,12 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
       envOverrides.push('VOIDIA_TASK_REMINDER_HOURS')
     }
   }
-  const episodeTier = env.VOIDIA_EPISODE_PRIVACY_TIER?.trim().toLowerCase()
+  const episodeTier = readVoidiaEnv(env, 'VOIDIA_EPISODE_PRIVACY_TIER')?.trim().toLowerCase()
   if (episodeTier === 'private' || episodeTier === 'benchmark') {
     cfg.privacy.defaultEpisodeTier = episodeTier
     envOverrides.push('VOIDIA_EPISODE_PRIVACY_TIER')
   }
-  const localOnlyEnv = env.VOIDIA_LOCAL_ONLY_ROOTS?.trim()
+  const localOnlyEnv = readVoidiaEnv(env, 'VOIDIA_LOCAL_ONLY_ROOTS')?.trim()
   if (localOnlyEnv !== undefined && localOnlyEnv !== '') {
     cfg.privacy.localOnlyRoots = [...new Set(
       localOnlyEnv.split(/[;,]/).map((p) => p.trim()).filter((p) => p !== ''),
@@ -512,32 +513,32 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
     envOverrides.push('VOIDIA_LOCAL_ONLY_ROOTS')
   }
 
-  const scaffoldsMaster = parseBoolEnv(env.VOIDIA_SCAFFOLDS)
+  const scaffoldsMaster = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_SCAFFOLDS'))
   if (scaffoldsMaster !== undefined) {
     cfg.scaffolds.enabled = scaffoldsMaster
     envOverrides.push('VOIDIA_SCAFFOLDS')
   }
-  const wbEnv = parseBoolEnv(env.VOIDIA_TASK_WORKBENCH)
+  const wbEnv = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_TASK_WORKBENCH'))
   if (wbEnv !== undefined) {
     cfg.scaffolds.taskWorkbench = wbEnv
     envOverrides.push('VOIDIA_TASK_WORKBENCH')
   }
-  const loopEnv = parseBoolEnv(env.VOIDIA_LOOP_HINT)
+  const loopEnv = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_LOOP_HINT'))
   if (loopEnv !== undefined) {
     cfg.scaffolds.loopHint = loopEnv
     envOverrides.push('VOIDIA_LOOP_HINT')
   }
-  const meterEnv = parseBoolEnv(env.VOIDIA_RUNTIME_METER)
+  const meterEnv = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_RUNTIME_METER'))
   if (meterEnv !== undefined) {
     cfg.scaffolds.runtimeMeter = meterEnv
     envOverrides.push('VOIDIA_RUNTIME_METER')
   }
-  const epEnv = parseBoolEnv(env.VOIDIA_EPISTEMIC_CONTRACT)
+  const epEnv = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_EPISTEMIC_CONTRACT'))
   if (epEnv !== undefined) {
     cfg.scaffolds.epistemicContract = epEnv
     envOverrides.push('VOIDIA_EPISTEMIC_CONTRACT')
   }
-  const tierEnv = env.VOIDIA_HARNESS_TIER?.trim().toLowerCase()
+  const tierEnv = readVoidiaEnv(env, 'VOIDIA_HARNESS_TIER')?.trim().toLowerCase()
   if (tierEnv === 'guided' || tierEnv === 'thin') {
     cfg.scaffolds.harnessTier = tierEnv
     envOverrides.push('VOIDIA_HARNESS_TIER')

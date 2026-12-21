@@ -58,9 +58,10 @@ import { createNativeHookBus } from './native-hook-bus.ts'
 import { createNativeAttachmentsService } from './native-attachments.ts'
 import { createNativeEndpointResolver } from './native-endpoint.ts'
 import { createModelProviders } from '../providers/model-providers.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
-  const { dataRoot, workspace, credentials, sandboxBackend, voidiaConfig } = options
+  const { dataRoot, workspace, credentials, sandboxBackend, prtsConfig } = options
   const nativeSessionsDir = join(dataRoot, 'native-sessions')
   let taskBinding: (sid: string) => { id: string; revision: number } | undefined = () => undefined
   let isWorker: (sid: string) => boolean = () => false
@@ -176,7 +177,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
     attachmentsService,
     isLocalOnlyPath: (p) => localOnlyAccess?.isLocalOnlyPath(p) ?? false,
     markSessionLocalOnly: (sid, source) => { localOnlyAccess?.markSessionLocalOnly(sid, source) },
-    pwshToolchainPaths: voidiaConfig?.sandbox.toolchainPaths ?? [],
+    pwshToolchainPaths: prtsConfig?.sandbox.toolchainPaths ?? [],
     hooks,
     permits,
   })
@@ -202,8 +203,8 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
       const hasEnvWin = Number.isFinite(envWin) && envWin > 0
       const configuredWin = hasEnvWin
         ? Math.floor(envWin)
-        : (voidiaConfig !== undefined ? voidiaConfig.model.contextWindow : undefined)
-      const maxOut = voidiaConfig?.compaction.maxOutputTokens ?? 16_384
+        : (prtsConfig !== undefined ? prtsConfig.model.contextWindow : undefined)
+      const maxOut = prtsConfig?.compaction.maxOutputTokens ?? 16_384
       const spec = routeProviders.get(provider)
       if (spec) {
         const contextWindow = configuredWin !== undefined
@@ -259,20 +260,20 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
     },
     isLocalEndpoint: (provider, model) => isLocalLoopbackBaseUrl(resolveLlmEndpoint(provider, model).baseUrl),
     stream: llmService.stream,
-    ...(voidiaConfig === undefined
+    ...(prtsConfig === undefined
       ? {}
       : {
-          enabled: () => voidiaConfig.compaction.enabled,
-          thresholdRatio: () => voidiaConfig.compaction.thresholdRatio,
+          enabled: () => prtsConfig.compaction.enabled,
+          thresholdRatio: () => prtsConfig.compaction.thresholdRatio,
           budget: () => ({
-            maxTokens: voidiaConfig.compaction.maxOutputTokens,
-            headroomRatio: voidiaConfig.compaction.headroomRatio,
-            ...(voidiaConfig.compaction.headroomTokens === undefined ? {} : { headroomTokens: voidiaConfig.compaction.headroomTokens }),
+            maxTokens: prtsConfig.compaction.maxOutputTokens,
+            headroomRatio: prtsConfig.compaction.headroomRatio,
+            ...(prtsConfig.compaction.headroomTokens === undefined ? {} : { headroomTokens: prtsConfig.compaction.headroomTokens }),
             problems: [],
           }),
-          ...(voidiaConfig.compaction.keepRecentTokens === undefined
+          ...(prtsConfig.compaction.keepRecentTokens === undefined
             ? {}
-            : { keepRecentTokens: () => voidiaConfig.compaction.keepRecentTokens! }),
+            : { keepRecentTokens: () => prtsConfig.compaction.keepRecentTokens! }),
         }),
     onBeforeCompact: ({ sessionId }) => {
       compactionCallbacks.onBeforeCompact?.(sessionId)
@@ -370,7 +371,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
           parent, worker, allow: allowedNames }])
       }
       let activeProvider = opts.agentOptions?.provider ?? 'deepseek-official'
-      let activeModel = opts.agentOptions?.model ?? process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash'
+      let activeModel = opts.agentOptions?.model ?? readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash'
       let activeReasoningEffort: string | undefined = opts.agentOptions?.reasoningEffort
       const modelControl = {
         current: () => ({
@@ -411,7 +412,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
         session, journal, model: activeModel, provider: activeProvider, binding: () => taskBinding(sid),
         workspace,
         taskProgress: () => taskProgress(sid),
-        ...(voidiaConfig?.engine.maxAttempts === undefined ? {} : { attemptLimit: voidiaConfig.engine.maxAttempts }),
+        ...(prtsConfig?.engine.maxAttempts === undefined ? {} : { attemptLimit: prtsConfig.engine.maxAttempts }),
         route: () => ({ provider: activeProvider, model: activeModel }),
         modelControl,
         getCompilerPipeline: () => compilerPipeline,
@@ -440,7 +441,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
                   ? tokenMeterService.estimate(journal.readAfter(obs.journalHead, journal.head()))
                   : 0)
               : undefined
-            const activePreset = compactionCallbacks.resolvePersona?.(sid) ?? 'voidia'
+            const activePreset = compactionCallbacks.resolvePersona?.(sid) ?? 'prts'
             const compacted = await nativeCompactor.prepareEntries({
               sessionId: sid,
               branch,

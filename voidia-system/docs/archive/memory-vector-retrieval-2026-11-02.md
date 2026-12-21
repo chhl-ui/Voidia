@@ -1,6 +1,6 @@
 # 向量检索路（v2.17，2026-11-02）
 
-承接 `HANDOFF-20261102-VOIDIA-memory-v3.md` 的「下一步」第 1 项：向量混合检索的工程实现。
+承接 `HANDOFF-20261102-PRTS-memory-v3.md` 的「下一步」第 1 项：向量混合检索的工程实现。
 
 ---
 
@@ -15,7 +15,7 @@
 ### 观测口径
 
 3 道 `single-question-preference` 题（Q1 `8a2466db` 视频剪辑、Q2 `06878be2` 摄影配件、Q3 `75832dbd` AI+医疗影像），
-120 条归纳画像（Wave 0 产物，`C:\voidia-benchmark\profile-probe.sqlite`）。
+120 条归纳画像（Wave 0 产物，`C:\prts-benchmark\profile-probe.sqlite`）。
 每题在 120 条里**恰好只有 1 条**正确画像，其余是同类干扰（Nikon / Canon / 柯达 vs Sony；deep learning NLP vs medical imaging）。
 
 ### 目标画像排名（已核实，可复现）
@@ -91,7 +91,7 @@ turn 是 24.6 万级，全量余弦不划算；且 turn 的瓶颈在粒度不在
 ## 复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 需要本机 Ollama（默认 127.0.0.1:11434）与 bge-m3
 ollama serve   # 若未启动；Windows 下路径 %LOCALAPPDATA%\Programs\Ollama\ollama.exe

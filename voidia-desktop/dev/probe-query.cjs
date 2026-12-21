@@ -4,7 +4,7 @@
 // 早期版本写成 query/params，服务端按草稿解码会回 bad-request，那是探针的错，不是服务端的。
 const net = require('net')
 const fs = require('fs')
-const epPath = process.argv[2] || 'C:/voidia-data/terminal.endpoint'
+const epPath = process.argv[2] || 'C:/prts-data/terminal.endpoint'
 const what = process.argv[3] || 'tasks'
 const ep = JSON.parse(fs.readFileSync(epPath, 'utf8'))
 const pipe = ep.pipe || ep

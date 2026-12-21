@@ -15,7 +15,7 @@ test('R2-T1 retire 清理失败只影响该次；下一次 run 必须新建 leas
       write: () => { written = true },
       read: () => Buffer.alloc(0),
       exitCode: () => written ? 0 : undefined,
-      stop: async () => { if (id === 1) throw Error('cleanup unknown: delete profile VOIDIA.Trial.test') },
+      stop: async () => { if (id === 1) throw Error('cleanup unknown: delete profile Voidia.Trial.test') },
     }
     return proc
   }

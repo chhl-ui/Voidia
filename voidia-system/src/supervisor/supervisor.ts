@@ -341,7 +341,7 @@ export class Supervisor {
    * Watchdog 的第二问：**是否在推进**。
    *
    * 进程活着不等于在工作——同步阻塞（ffi / 等锁）会让运行时的事件循环停摆，
-   * 进程仍在（`exitCode()` 返回 undefined），但心跳停了。这正是 VOIDIA 实测到的
+   * 进程仍在（`exitCode()` 返回 undefined），但心跳停了。这正是 Voidia 实测到的
    * 挂起形态（CPU 2.5s / 存活 90s）。
    *
    * 处理：S3 强杀整个 Job——`escalateS3()` 后 `exitCode()` 会变为非 undefined，

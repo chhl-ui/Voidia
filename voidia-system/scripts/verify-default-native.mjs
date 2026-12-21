@@ -12,7 +12,7 @@
  * 5. Step 4 Owner Protocol v2（G14）完整回归。
  *
  * 边界：第二决定（清退 @deepseek-ai/* 依赖）已完成；voidia-desktop 维持冻结于 6f64b70；
- * 全程零模型费用 ($0.00)，绝不写生产数据根 C:\voidia-data。
+ * 全程零模型费用 ($0.00)，绝不写生产数据根 C:\prts-data。
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -190,7 +190,7 @@ if (out) {
     '',
     `- **结论**：\`${decision}\`（总耗时 \`${receipt.duration}\`，费用 \`$0.00\`）`,
     `- **提交基线**：\`${buildSha}\`（\`dirty: ${dirty}\`）`,
-    `- **生效配置**：唯一引擎 \`native\`（\`VOIDIA_ENGINE\` 缺省）；\`VOIDIA_ENGINE=dsh\` 显式拒绝（fail-closed，不再回退）；第二决定（移除 \`@deepseek-ai/*\` 旧依赖）已完成（\`legacyCleanup=COMPLETED\`）；\`C:\\voidia-desktop\` 维持冻结于 \`6f64b70\`。`,
+    `- **生效配置**：唯一引擎 \`native\`（\`VOIDIA_ENGINE\` 缺省）；\`VOIDIA_ENGINE=dsh\` 显式拒绝（fail-closed，不再回退）；第二决定（移除 \`@deepseek-ai/*\` 旧依赖）已完成（\`legacyCleanup=COMPLETED\`）；\`C:\\prts-desktop\` 维持冻结于 \`6f64b70\`。`,
     '',
     '## 子门禁结果',
     '',

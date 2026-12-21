@@ -62,11 +62,12 @@ import {
   startOwnerV2Production,
   type OwnerV2ProductionHandle,
 } from '../runtime/native/owner-v2-production.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
-const dataRoot = process.env.VOIDIA_DATA_ROOT
-const workspace = process.env.VOIDIA_WORKSPACE
+const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
+const workspace = readVoidiaEnv(process.env, 'VOIDIA_WORKSPACE')
 if (!dataRoot || !workspace) {
-  console.error('voidia chat:serve: 需要 VOIDIA_DATA_ROOT / VOIDIA_WORKSPACE 两个环境变量')
+  console.error('prts chat:serve: 需要 VOIDIA_DATA_ROOT / VOIDIA_WORKSPACE 两个环境变量')
   process.exit(2)
 }
 
@@ -74,12 +75,12 @@ if (!dataRoot || !workspace) {
 // 调用 connectControl，读即删 VOIDIA_CONTROL_PIPE / VOIDIA_CONTROL_TOKEN 防子进程继承；裸跑时跳过。
 let stopImpl: ((level: RuntimeStopLevel) => Promise<unknown>) | null = null
 let stopRequestedBeforeReady = false
-const control = process.env.VOIDIA_CONTROL_PIPE
+const control = readVoidiaEnv(process.env, 'VOIDIA_CONTROL_PIPE')
   ? await connectControl({
     onStop: async (level) => {
       if (stopImpl !== null) return stopImpl(level)
       if (level === 'S2') stopRequestedBeforeReady = true
-      const dbPath = process.env.VOIDIA_DB ?? join(dataRoot, 'core.sqlite')
+      const dbPath = readVoidiaEnv(process.env, 'VOIDIA_DB') ?? join(dataRoot, 'core.sqlite')
       if (!existsSync(dbPath)) {
         return { level, durationMs: 0, stoppedTasks: [], failures: [] }
       }
@@ -107,7 +108,7 @@ if (activeProfile !== undefined) {
   console.error(`voidia chat:serve — 模型：${activeProfile.label}（窗口 ${activeProfile.contextWindow}）`)
   // 本地预设的自动拉起：端点不可达且 profile 配了 startCommand 时派生启动进程。
   // 必须先于这里完成 connectControl（上方），且忘掉「已就绪」的情况（不重复拉起）。
-  // 后端在 VOIDIA 的 kill-on-close Job 内：VOIDIA 退出即随之停止（见 local-backend.ts 文件头）。
+  // 后端在 Voidia 的 kill-on-close Job 内：Voidia 退出即随之停止（见 local-backend.ts 文件头）。
   const lockPath = join(dataRoot, 'local-backend.start.lock')
   const ensured = await ensureLocalBackend(activeProfile, {
     lockPath,
@@ -117,7 +118,7 @@ if (activeProfile !== undefined) {
     // 启动自检那句「模型后端不可达…发消息会一直等到回合超时」在这里是误导（我们自己刚拉起，
     // 正在加载），让 preflight 改打「加载中」。
     process.env.VOIDIA_LOCAL_BACKEND_STARTING = '1'
-    console.error(`voidia chat:serve — ${ensured.action === 'started' ? '已拉起本地模型后端' : '本地模型后端正由另一实例拉起'}（加载约 20–120s；首条消息会等它就绪；VOIDIA 退出时模型随之停止）`)
+    console.error(`voidia chat:serve — ${ensured.action === 'started' ? '已拉起本地模型后端' : '本地模型后端正由另一实例拉起'}（加载约 20–120s；首条消息会等它就绪；Voidia 退出时模型随之停止）`)
   }
   if (activeProfile.startCommand !== undefined && activeProfile.startCommand.length > 0 && activeProfile.baseUrl !== '') {
     const profile = activeProfile
@@ -132,7 +133,7 @@ if (activeProfile !== undefined) {
 }
 
 const loaded = loadApiKey({
-  target: 'VOIDIA/DeepSeek',
+  target: 'Voidia/DeepSeek',
   keyFile: join(dataRoot, 'secrets', 'deepseek.key'),
   envName: 'DEEPSEEK_API_KEY',
 })
@@ -173,7 +174,7 @@ const app = await startRuntime({
   mode: 'normal',
   credentials,
 })
-console.error(`voidia chat:serve — 引擎：${app.engine}（VOIDIA Native Engine）`)
+console.error(`voidia chat:serve — 引擎：${app.engine}（Voidia Native Engine）`)
 
 // K3 完整停机钩子：复用已打开的 app.ledger / app.authority.auditLog（不重开第二句柄）；
 // 收到 S2 时同步关闭命名管道，让主循环退出并走完 finally（删端点 + 关 Owner v2 + app.dispose）。
@@ -194,7 +195,7 @@ if (stopRequestedBeforeReady) term.close()
 // pid」时固定 id 会直接撞上 dsh 持久化的 SessionAlreadyExistsError——实测 serve
 // 启动即崩、客户端连上就被断开，且 stdio 是 ignore，日志里什么都看不到。
 // 加启动时间戳保证跨进程唯一；同进程内它仍是常量。
-const serveSessionId = process.env.VOIDIA_SESSION_ID ?? `voidia-serve-${process.pid}-${Date.now().toString(36)}`
+const serveSessionId = readVoidiaEnv(process.env, 'VOIDIA_SESSION_ID') ?? `voidia-serve-${process.pid}-${Date.now().toString(36)}`
 // 当前会话可变（`/switch` `/new` 或双人格独立频道切换），所以传取值函数而不是值。
 let currentSessionId = serveSessionId
 let v1ClientActive = false
@@ -221,7 +222,7 @@ if (resolveOwnerV2Enabled(app.engine)) {
       meta: { cwd: workspace },
       agentOptions: {
         provider: 'deepseek-official',
-        model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+        model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
       },
     })
   }
@@ -313,7 +314,7 @@ if (resolveOwnerV2Enabled(app.engine)) {
             meta: { cwd: workspace },
             agentOptions: {
               provider: 'deepseek-official',
-              model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+              model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
             },
           })
         } catch (error) {
@@ -357,7 +358,7 @@ const personaChannels = app.persona === undefined
       ledger: app.ledger,
       workspace,
       provider: 'deepseek-official',
-      model: () => process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+      model: () => readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
       initialSessionId: serveSessionId,
       currentSessionId: () => currentSessionId,
       bindSessionPersona: app.bindSessionPersona,
@@ -443,7 +444,7 @@ handleQuery = createOwnerQuery({
 const ownerDispatchConfig = buildOwnerDispatchConfig(app, {
   workspace,
   provider: 'deepseek-official',
-  model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+  model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
 })
 handleMutate = createOwnerMutate({
   modelProviders,
@@ -592,7 +593,7 @@ try {
     const lines = await term.accept()
     if (lines === undefined) break
     v1ClientActive = true
-    term.pushHostOutput('voidia — 已连接。输入消息开始对话；/exit 断开连接（服务端继续运行）。\n')
+    term.pushHostOutput('prts — 已连接。输入消息开始对话；/exit 断开连接（服务端继续运行）。\n')
     let result: { turns: number }
     try {
       result = await runChat(buildOwnerChatDeps({
@@ -607,7 +608,7 @@ try {
         // Wave 3 分派器与 start.ts 的 createSubtaskTool 同一取法：跟随
         // VOIDIA_LLM_MODEL，不硬编码官方模型名。
         provider: 'deepseek-official',
-        model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+        model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
         ...(awaitBackendReady === undefined ? {} : { awaitBackendReady }),
         // 只读查询的 boundTaskId 与频道槽位要跟着当前会话走。
         onSessionChange: (id) => {
@@ -661,7 +662,7 @@ try {
   offExploreActionCards?.()
   offExploreProgress?.()
   term.close()
-  if (process.env.VOIDIA_DISTILL_ON_EXIT !== '0') {
+  if (readVoidiaEnv(process.env, 'VOIDIA_DISTILL_ON_EXIT') !== '0') {
     const toDistill = personaChannels?.activeSessionIds() ?? [currentSessionId]
     for (const sid of toDistill) {
       try {

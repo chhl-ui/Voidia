@@ -15,8 +15,8 @@ function confine(readPaths?: readonly string[]) {
   return confineArgv(['pwsh', '-NoProfile', '-Command', 'echo hi'], {
     mode: 'workspace-write',
     workspaceRoot: 'C:\\ws',
-    profile: 'VOIDIA.Test',
-    runnerPath: 'C:\\voidia-system\\src\\sandbox\\runner.ts',
+    profile: 'Voidia.Test',
+    runnerPath: 'C:\\prts-system\\src\\sandbox\\runner.ts',
     readPaths,
   })
 }
@@ -50,14 +50,14 @@ test('命令本体原样保留在 -- 之后', () => {
 
 test('parseRunnerArgv 解析多个 --read-path', () => {
   const parsed = parseRunnerArgv([
-    '--profile', 'VOIDIA.Test',
+    '--profile', 'Voidia.Test',
     '--workspace', 'C:\\ws',
     '--read-path', 'C:\\a',
     '--read-path', 'C:\\b',
     '--', 'pwsh', '-c', 'echo hi',
   ])
   assert.deepEqual(parsed.readPaths, ['C:\\a', 'C:\\b'])
-  assert.equal(parsed.profile, 'VOIDIA.Test')
+  assert.equal(parsed.profile, 'Voidia.Test')
   assert.deepEqual(parsed.command, ['pwsh', '-c', 'echo hi'])
 })
 
@@ -70,6 +70,6 @@ test('confine 与 runner 两端对得上（往返一致）', () => {
   const out = confine(['C:\\spill-a', 'C:\\spill-b'])
   const parsed = parseRunnerArgv(out.argv)
   assert.deepEqual(parsed.readPaths, ['C:\\spill-a', 'C:\\spill-b'])
-  assert.equal(parsed.profile, 'VOIDIA.Test')
+  assert.equal(parsed.profile, 'Voidia.Test')
   assert.equal(parsed.workspace, 'C:\\ws')
 })

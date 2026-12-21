@@ -1,3 +1,4 @@
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /**
  * Wave 5A · 按模型能力分层的运行时档位解析（零 Cordis/DSH 依赖）。
  *
@@ -9,6 +10,6 @@
 
 export type HarnessTier = 'guided' | 'thin'
 
-export function resolveHarnessTier(raw: string | undefined = process.env.VOIDIA_HARNESS_TIER): HarnessTier {
+export function resolveHarnessTier(raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_HARNESS_TIER')): HarnessTier {
   return (raw ?? '').trim().toLowerCase() === 'thin' ? 'thin' : 'guided'
 }

@@ -4,25 +4,25 @@
 
 ## 原始证据（不改写）
 
-- `C:\voidia-benchmark\b1-optical-20261215\attempt1-appcontainer\electron.log`：Start-Process call（第 99 行）之后紧接 `cleanup unknown: delete profile VOIDIA.Trial.407681ba-cfaf-4c14-bb57-6c64e5665a8d`；随后同名的错误又出现在 4 次 `pwsh` 结果里（第 100–110 行），其间 `working_directory`/`read` 仍可用。
+- `C:\prts-benchmark\b1-optical-20261215\attempt1-appcontainer\electron.log`：Start-Process call（第 99 行）之后紧接 `cleanup unknown: delete profile Voidia.Trial.407681ba-cfaf-4c14-bb57-6c64e5665a8d`；随后同名的错误又出现在 4 次 `pwsh` 结果里（第 100–110 行），其间 `working_directory`/`read` 仍可用。
 - 同一目录 `run.json`：attempt1 是 AppContainer，12:05:45 开始，12:09:00 以 Electron exit 1 / attempt limit 结束。
-- 原始运行留下的 profile 目录 `C:\Users\Administrator\AppData\Local\Packages\voidia.trial.407681ba-cfaf-4c14-bb57-6c64e5665a8d\` 仍在；唯一内容为 `AC\AMD\DX9Cache\a05c2c42256e5e42...parc`（32KB，mtime 12:07:07）。这和 OpticStudio 在 AppContainer profile 内留下了图形缓存相符；但仅凭目录不能单独指认锁持有者。
+- 原始运行留下的 profile 目录 `C:\Users\Administrator\AppData\Local\Packages\prts.trial.407681ba-cfaf-4c14-bb57-6c64e5665a8d\` 仍在；唯一内容为 `AC\AMD\DX9Cache\a05c2c42256e5e42...parc`（32KB，mtime 12:07:07）。这和 OpticStudio 在 AppContainer profile 内留下了图形缓存相符；但仅凭目录不能单独指认锁持有者。
 - 模型原始命令见 native journal seq 138：`Start-Process -FilePath OpticStudio.exe -WorkingDirectory ... -PassThru; Start-Sleep -Seconds 25; ...`；observation seq 139 是 `cleanup unknown`。
 
 ## 隔离复现（历史提交 worktree）
 
-所有实验使用 `src/platform/win32` + `src/execution/shell/pwsh7` 的真实代码，workspace 每次新建；实验用临时 `git worktree` 为 `782f85e`（旧代码）和 `05b8970`（含 R2 修复），实验后已移除，`782f85e` 的诊断补丁留在 `C:\voidia-benchmark\b1-rootcause-20261215\worktree-782f85e-diagnostic.patch`。探针 `probe-start-process.mjs` 记录 Job 成员、tasklist、profile 目录、清理结果。
+所有实验使用 `src/platform/win32` + `src/execution/shell/pwsh7` 的真实代码，workspace 每次新建；实验用临时 `git worktree` 为 `782f85e`（旧代码）和 `05b8970`（含 R2 修复），实验后已移除，`782f85e` 的诊断补丁留在 `C:\prts-benchmark\b1-rootcause-20261215\worktree-782f85e-diagnostic.patch`。探针 `probe-start-process.mjs` 记录 Job 成员、tasklist、profile 目录、清理结果。
 
 | 代码版本 | 子进程/脚本 | 结果 |
 | --- | --- | --- |
 | `782f85e`（事前） | Start-Process 启动 `pwsh.exe` 长睡（通用子进程） | `state=incomplete`，profile 删除第一次即成功 `hr=0x00000000`；无 cleanup unknown |
-| `782f85e`（事前） | Start-Process 启动 OpticStudio；脚本在 2s 结束，OpticStudio 仍活着 | **复现**：Job 成员先为 `[pwsh, OpticStudio]`；retire 后 `cleanup unknown: delete profile VOIDIA.Trial.c14ee501-...`，HRESULT **`0x80070020`** |
+| `782f85e`（事前） | Start-Process 启动 OpticStudio；脚本在 2s 结束，OpticStudio 仍活着 | **复现**：Job 成员先为 `[pwsh, OpticStudio]`；retire 后 `cleanup unknown: delete profile Voidia.Trial.c14ee501-...`，HRESULT **`0x80070020`** |
 | `782f85e`（事前，诊断补丁） | 同一 OpticStudio 场景，cleanup 首次失败后每 ~1ms 重试并记录 | 首次 `0x80070020`，**第 2 次（16ms 内）`0x00000000`**，随后 profile 目录消失 |
 | `782f85e`（事前） | Start-Process OpticStudio；脚本 `Start-Sleep 25` 等到它自然退出 | `state=complete`，无 cleanup unknown（时序相关；进程存活到脚本结束才会走失败路径） |
 | `05b8970`（仅 R2 修复） | 同 2s OpticStudio 场景 | `state=incomplete`，`stopOk=true`，无异常，profile 已删除 |
 | 当前 `9c0e9c8`（产品代码同 `c69a31c`） | 同 2s OpticStudio 场景 | 同上，通过 |
 
-诊断日志：`optic-old-2s-diag.log` 行 `{"diag":"dropProfile",...,"firstHr":"0x80070020","attempts":2,"elapsedMs":16,"finalHr":"0x00000000"}`；`optic-old-2s-hr/probe.json` 是未加内部重试的失败现场；`optic-05b8970-2s/probe.json` 与 `optic-current-2s/probe.json` 是修复后通过现场。全部在 `C:\voidia-benchmark\b1-rootcause-20261215\`。
+诊断日志：`optic-old-2s-diag.log` 行 `{"diag":"dropProfile",...,"firstHr":"0x80070020","attempts":2,"elapsedMs":16,"finalHr":"0x00000000"}`；`optic-old-2s-hr/probe.json` 是未加内部重试的失败现场；`optic-05b8970-2s/probe.json` 与 `optic-current-2s/probe.json` 是修复后通过现场。全部在 `C:\prts-benchmark\b1-rootcause-20261215\`。
 
 ## 根因链（已核实）
 

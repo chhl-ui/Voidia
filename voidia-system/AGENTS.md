@@ -2,13 +2,13 @@
 
 ## 项目定位（先读这节，再读代码）
 
-**本仓是 VOIDIA 的受保护核心，不是 VOIDIA 的全体。**
+**本仓是 空想（Voidia）的受保护核心，不是 Voidia 的全体。**
 
-VOIDIA 是博士的个人综合智能工作系统：独立进程、自有数据根与界面、模型提供方可替换、核心数据可导出迁移。产品目标是两个人格（VOIDIA / 普瑞赛斯）加「更像人」的四个方向——**人格与情感、记忆、上下文装配、进化**——以及科研与个人日常工作两类实际工作。定义原文在仓内：
+Voidia 是博士的个人综合智能工作系统：独立进程、自有数据根与界面、模型提供方可替换、核心数据可导出迁移。产品目标是两个人格（Voidia / 普瑞赛斯）加「更像人」的四个方向——**人格与情感、记忆、上下文装配、进化**——以及科研与个人日常工作两类实际工作。定义原文在仓内：
 
-- `docs/reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md`：产品目标、C01—C12 能力、A01—A12 首版验收、七条产品行为原则。
-- `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`：§4 受保护核心与插件信任分级、§5 四方向、§7 V1-01—V1-18 第一版范围。
-- [原生引擎过渡附录](docs/reference/VOIDIA-NATIVE-ENGINE-TRANSITION-2026-12-12.md) 明确 Step 1 至 Step 3 的隔离试验范围。v0.7 需求副本保留历史原文。
+- `docs/reference/PRTS-PROJECT-CHARTER-2026-10-09.md`：产品目标、C01—C12 能力、A01—A12 首版验收、七条产品行为原则。
+- `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`：§4 受保护核心与插件信任分级、§5 四方向、§7 V1-01—V1-18 第一版范围。
+- [原生引擎过渡附录](docs/reference/PRTS-NATIVE-ENGINE-TRANSITION-2026-12-12.md) 明确 Step 1 至 Step 3 的隔离试验范围。v0.7 需求副本保留历史原文。
 
 本仓实现的是 §4 护栏层（任务账本 K1、审计 K4、权限入口 K2a、分级停止 K3、启动完整性 K5、运行沙箱 U3、运行时与所有者通道 P1/P2）以及四方向与工程化机制层：`src/memory/`、`src/persona/`、`src/emotion/`、`src/skills/`、`src/exploration/`、`src/proactive/`、`src/reminders/`、`src/cost/`、`src/spill/`、`src/artifacts/`、`src/archive/`、`src/kb/`、`src/devices/`。
 
@@ -18,7 +18,7 @@ VOIDIA 是博士的个人综合智能工作系统：独立进程、自有数据�
 - **实现现状不缩减产品目标**：既有架构的限制不得自动缩减产品目标，现状只用于估算复用与迁移成本。
 - **阶段顺序**：架构需求 → 内核与插件机制 → 记忆/人格/情感/上下文 → 其余模块 → 第一版实现。内核层已按 §4.4 四项决定落地，继续加固不等于推进主线。
 
-生产路径使用 TypeScript、`node:sqlite`、只追加哈希链和可重建投影。**第二决定（M2-4b）已完成：VOIDIA Native Engine v2 为唯一运行时引擎**（全仓源码与 `package.json`/`package-lock.json` 零 `@deepseek-ai/*` 与 `cordis` 依赖，AB3/AB4 零豁免；原生宿主位于 `src/runtime/native/native-host.ts`，原生会话落盘 `<dataRoot>/native-sessions/*.sqlite`，单一强类型配置源位于 `src/runtime/config/voidia-config.ts`；历史回滚锚点保留在 git tag `pre-dsh-removal`）。L2（`src/engine/`）只依赖内部契约与注入端口。详见[切换与架构说明](docs/guides/native-engine-default-switch.md)、[回合隔离验收](docs/guides/native-engine-step1.md)与[执行和回退试验](docs/guides/native-engine-step2.md)。
+生产路径使用 TypeScript、`node:sqlite`、只追加哈希链和可重建投影。**第二决定（M2-4b）已完成：Voidia Native Engine v2 为唯一运行时引擎**（全仓源码与 `package.json`/`package-lock.json` 零 `@deepseek-ai/*` 与 `cordis` 依赖，AB3/AB4 零豁免；原生宿主位于 `src/runtime/native/native-host.ts`，原生会话落盘 `<dataRoot>/native-sessions/*.sqlite`，单一强类型配置源位于 `src/runtime/config/prts-config.ts`；历史回滚锚点保留在 git tag `pre-dsh-removal`）。L2（`src/engine/`）只依赖内部契约与注入端口。详见[切换与架构说明](docs/guides/native-engine-default-switch.md)、[回合隔离验收](docs/guides/native-engine-step1.md)与[执行和回退试验](docs/guides/native-engine-step2.md)。
 
 ---
 

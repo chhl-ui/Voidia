@@ -7,7 +7,7 @@ import { appendChained } from '../chain/index.ts'
 import { applyMemoryEvent } from './fold.ts'
 import type { ActorKind, MemoryEventKind } from './types.ts'
 
-export const SCOPE = 'voidia'
+export const SCOPE = 'prts'
 export const DEFAULT_LIMIT = 20
 
 export interface AppendMemoryEventInput {

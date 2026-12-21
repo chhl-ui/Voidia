@@ -30,6 +30,7 @@ import {
   type L3FactoryResult,
 } from '../guards/l3-plugin-factory.ts'
 import { reflectEpisodesWithLlm, type LlmReflectResult } from '../evolution/rsi-reflector.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface SetupEvolutionRuntimeDeps {
   dataRoot?: string
@@ -148,7 +149,7 @@ export function setupEvolutionRuntime(deps: SetupEvolutionRuntimeDeps): Evolutio
     })
   }
 
-  const schedulerEnabled = (env.VOIDIA_EVOLVE_SCHEDULER ?? 'on').trim().toLowerCase() !== 'off'
+  const schedulerEnabled = (readVoidiaEnv(env, 'VOIDIA_EVOLVE_SCHEDULER') ?? 'on').trim().toLowerCase() !== 'off'
   const evolutionScheduler = schedulerEnabled
     ? attachEvolutionScheduler({
         metaAssets,

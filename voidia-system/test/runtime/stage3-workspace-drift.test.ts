@@ -34,8 +34,8 @@ function makeTempDir(tag: string): string {
 
 function initGitRepo(dir: string): void {
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'pipe' })
-  execFileSync('git', ['config', 'user.email', 'test@voidia.local'], { cwd: dir, stdio: 'pipe' })
-  execFileSync('git', ['config', 'user.name', 'VOIDIA Test'], { cwd: dir, stdio: 'pipe' })
+  execFileSync('git', ['config', 'user.email', 'test@prts.local'], { cwd: dir, stdio: 'pipe' })
+  execFileSync('git', ['config', 'user.name', 'Voidia Test'], { cwd: dir, stdio: 'pipe' })
   execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'pipe' })
   execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'pipe' })
 }

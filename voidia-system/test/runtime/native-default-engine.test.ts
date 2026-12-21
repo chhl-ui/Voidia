@@ -159,10 +159,10 @@ test('ND2 default startRuntime boots native with ZERO @deepseek-ai/* runtime loa
         workspace: ${JSON.stringify(workspace)},
         mode: 'normal',
       });
-      const voidiaTools = app.toolNames.filter((n) => n.startsWith('voidia_'));
+      const prtsTools = app.toolNames.filter((n) => n.startsWith('voidia_'));
       const engine = app.engine;
       await app.dispose();
-      console.log(JSON.stringify({ engine, voidiaToolCount: voidiaTools.length, dshLoaded: [...dsh].sort() }));
+      console.log(JSON.stringify({ engine, prtsToolCount: prtsTools.length, dshLoaded: [...dsh].sort() }));
     `
     const env = { ...process.env }
     delete env.VOIDIA_ENGINE
@@ -175,9 +175,9 @@ test('ND2 default startRuntime boots native with ZERO @deepseek-ai/* runtime loa
     })
     assert.equal(res.status, 0, `probe failed:\nSTDOUT:\n${res.stdout}\nSTDERR:\n${res.stderr}`)
     const lastLine = res.stdout.trim().split(/\r?\n/).at(-1) ?? ''
-    const out = JSON.parse(lastLine) as { engine: string; voidiaToolCount: number; dshLoaded: string[] }
+    const out = JSON.parse(lastLine) as { engine: string; prtsToolCount: number; dshLoaded: string[] }
     assert.equal(out.engine, 'native')
-    assert.equal(out.voidiaToolCount, 45, `expected 45 voidia_* tools, got ${out.voidiaToolCount}`)
+    assert.equal(out.prtsToolCount, 45, `expected 45 voidia_* tools, got ${out.prtsToolCount}`)
     assert.deepEqual(out.dshLoaded, [], `default native runtime loaded DSH packages: ${out.dshLoaded.join(', ')}`)
   } finally {
     t.cleanup()

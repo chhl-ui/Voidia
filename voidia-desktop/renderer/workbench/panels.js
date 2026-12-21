@@ -24,7 +24,7 @@
     EFFORT_META, OFFICIAL_ROUTES, ROUTE_MODES, PROFILE_SHORT, fmtWindow, formatRouteStatus, selectRouteMode, setModelState, selectModelProfile, restartServe,
   } = window.WB
 
-  const TD = window.VOIDIAToolDeck ?? { parseSummaryFields: (t) => ({ fields: [], plain: t ? [t] : [] }) }
+  const TD = window.PRTSToolDeck ?? { parseSummaryFields: (t) => ({ fields: [], plain: t ? [t] : [] }) }
   const railEl = $('rail')
   const railItemsEl = $('rail-items') ?? railEl
   const panelEl = $('panel')
@@ -207,7 +207,7 @@
       title: '验收驳回任务',
       sub: `${t.title} (${t.id})`,
       body: '直操经 owner/mutate 写回账本（任意待验收任务均可直接驳回，不限本会话绑定）。',
-      fields: [{ key: 'reason', label: '驳回理由（VOIDIA 将据此返工）', type: 'textarea', required: true, placeholder: '说明缺失或不符合预期的验收条件…' }],
+      fields: [{ key: 'reason', label: '驳回理由（Voidia 将据此返工）', type: 'textarea', required: true, placeholder: '说明缺失或不符合预期的验收条件…' }],
       yes: '驳回并退回 active',
       tone: 'danger',
     })
@@ -818,7 +818,7 @@
       taskCard = h('section.card',
         h('div.card-head', h('b', '任务作战台'), h('small', 'NO BOUND TASK'), h('span.tb-spacer'), btn('新建任务', 'primary', () => void promptNewTask())),
         latestOpen.length === 0
-          ? h('p.mute', '当前无进行中或待验收任务。你可以点击右上角直接立项，或在对话中让 VOIDIA 创建草案。')
+          ? h('p.mute', '当前无进行中或待验收任务。你可以点击右上角直接立项，或在对话中让 Voidia 创建草案。')
           : h('div.mini-list', ...latestOpen.map((t) => {
               const [lbl, tone] = TASK_PHASE[t.phase] ?? [t.phase, 'mute']
               return h('div.mini-row',
@@ -1226,7 +1226,7 @@
 
   async function pickAndIngestKb(mode) {
     if (typeof window.voidia?.pickKbTarget !== 'function') {
-      toast('err', '当前环境不支持系统文件选择器，请使用 CLI：voidia kb ingest')
+      toast('err', '当前环境不支持系统文件选择器，请使用 CLI：prts kb ingest')
       return
     }
     const picked = await window.voidia.pickKbTarget(mode)
@@ -2492,8 +2492,8 @@
         return h('div.ws-code-wrap', pre, pv.truncated ? h('div.ws-pv-foot', '内容超过 256 KB 已截断，可点击「系统打开」查看全文') : null)
       }
       const box = h('div.ws-md-preview.md')
-      box.innerHTML = window.VOIDIAMarkdown
-        ? window.VOIDIAMarkdown.renderMarkdown(pv.text || '')
+      box.innerHTML = window.VoidiaMarkdown
+        ? window.VoidiaMarkdown.renderMarkdown(pv.text || '')
         : String(pv.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       return h('div.ws-md-wrap', box, pv.truncated ? h('div.ws-pv-foot', '内容超过 256 KB 已截断') : null)
     }
@@ -2519,8 +2519,8 @@
 
     if (pv.kind === 'json' || pv.kind === 'code') {
       const code = h('code')
-      if (window.VOIDIAMarkdown?.highlightCode) {
-        code.innerHTML = window.VOIDIAMarkdown.highlightCode(pv.text || '', pv.lang || (pv.kind === 'json' ? 'json' : 'text'))
+      if (window.VoidiaMarkdown?.highlightCode) {
+        code.innerHTML = window.VoidiaMarkdown.highlightCode(pv.text || '', pv.lang || (pv.kind === 'json' ? 'json' : 'text'))
       } else {
         code.textContent = pv.text || ''
       }

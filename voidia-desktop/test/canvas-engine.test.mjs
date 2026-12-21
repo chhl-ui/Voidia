@@ -520,7 +520,7 @@ test('Stage 4 computeGlobalLayout lays out draft cards and Scheme-A Priestess ma
     },
   ]
   const proactiveVoidia = {
-    activePersona: 'voidia',
+    activePersona: 'prts',
     pendingHint: { noteId: 'n1', hint: '检测到普瑞赛斯有留言，是否切换？', triggerReason: 'extreme-emotion-event', createdAtMs: 1 },
     notes: [{ noteId: 'n1', status: 'hinted', triggerReason: 'extreme-emotion-event', createdAtMs: 1 }],
     unlockedNotes: [{ noteId: 'n1', content: 'SHOULD_BE_REDACTED' }],

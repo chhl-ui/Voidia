@@ -1,6 +1,6 @@
 /**
  * A03 记忆准确性（40 题 >=90%）与纠错/删除（10 题 100%）冻结套件验收脚本：
- * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\voidia-data；
+ * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\prts-data；
  * - 覆盖跨会话与重启持久、同槽冲突与保护、来源与会话卡、前瞻意图/摘要回表/认知投影/哈希链，
  *   以及 correctFact / forget / forgetSessionTurns / K4 审计闭环。
  */
@@ -707,7 +707,7 @@ const report = {
   results,
 }
 
-const outPath = process.env.A03_OUT ?? 'C:/voidia-benchmark/memory-a03-2026-11-24/verify-result.json'
+const outPath = process.env.A03_OUT ?? 'C:/prts-benchmark/memory-a03-2026-11-24/verify-result.json'
 mkdirSync(join(outPath, '..'), { recursive: true })
 writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8')
 console.log(`[A03] ${verdict}: memory ${memoryPassed}/${report.memoryTotal}, mutation ${mutationPassed}/${report.mutationTotal} -> ${outPath}`)

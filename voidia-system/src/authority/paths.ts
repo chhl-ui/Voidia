@@ -115,17 +115,17 @@ export function resolveWorkspacePath(raw: unknown, bounds: WorkspacePathBounds):
   const paramName = bounds.paramName ?? 'path'
   const label = bounds.label ?? paramName
   if (typeof raw !== 'string' || raw.trim() === '') {
-    throw new Error(`voidia: ${paramName} 必须是非空字符串`)
+    throw new Error(`prts: ${paramName} 必须是非空字符串`)
   }
   const abs = isAbsolute(raw) ? normalizePath(raw) : normalizePath(resolve(bounds.workspace, raw))
   const root = realpathBestEffort(bounds.workspace)
   const real = realpathBestEffort(abs)
   if (!isWithin(real, root)) {
-    throw new Error(`voidia: ${label}必须位于工作区内：${abs}`)
+    throw new Error(`prts: ${label}必须位于工作区内：${abs}`)
   }
   for (const p of bounds.protectedRoots) {
     if (isWithin(real, realpathBestEffort(p))) {
-      throw new Error(`voidia: ${label}不能来自受保护目录：${abs}`)
+      throw new Error(`prts: ${label}不能来自受保护目录：${abs}`)
     }
   }
   return abs

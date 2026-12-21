@@ -37,9 +37,9 @@ test('V12-P1 人格预设独立于 DSH profile：导出 → 全新 dataRoot 导�
     const personaPath = join(dataRoot, 'persona.sqlite')
     const persona = PersonaStore.open(personaPath)
     try {
-      persona.define({ kind: 'owner' }, { preset: 'voidia', core: '你是 VOIDIA，罗德岛的终端系统。', style: '冷静、精确' })
-      persona.switchTo({ kind: 'owner' }, 'voidia')
-      assert.equal(persona.activePreset(), 'voidia', '前置：源库已激活预设')
+      persona.define({ kind: 'owner' }, { preset: 'prts', core: '你是 Voidia，罗德岛的终端系统。', style: '冷静、精确' })
+      persona.switchTo({ kind: 'owner' }, 'prts')
+      assert.equal(persona.activePreset(), 'prts', '前置：源库已激活预设')
     } finally { persona.close() }
 
     const outDir = join(t.dir, 'archive')
@@ -51,9 +51,9 @@ test('V12-P1 人格预设独立于 DSH profile：导出 → 全新 dataRoot 导�
     assert.ok(existsSync(join(newRoot, 'persona.sqlite')), '全新安装目录里必须有 persona.sqlite')
     const restored = PersonaStore.open(join(newRoot, 'persona.sqlite'))
     try {
-      assert.equal(restored.activePreset(), 'voidia', '激活中的预设必须一致')
-      assert.equal(restored.get('voidia')?.core, '你是 VOIDIA，罗德岛的终端系统。')
-      assert.equal(restored.get('voidia')?.style, '冷静、精确')
+      assert.equal(restored.activePreset(), 'prts', '激活中的预设必须一致')
+      assert.equal(restored.get('prts')?.core, '你是 Voidia，罗德岛的终端系统。')
+      assert.equal(restored.get('prts')?.style, '冷静、精确')
     } finally { restored.close() }
   } finally {
     t.cleanup()

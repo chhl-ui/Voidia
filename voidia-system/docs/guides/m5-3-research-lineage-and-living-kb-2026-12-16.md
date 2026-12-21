@@ -4,7 +4,7 @@
 
 ## 1. 架构需求与边界
 
-目标原文（`VOIDIA-SYSTEM-EVOLUTION-PLAN-2026-12-14.md` §M5-3）：
+目标原文（`Voidia-SYSTEM-EVOLUTION-PLAN-2026-12-14.md` §M5-3）：
 
 - 在 `ledger` 证据与产物元数据上建立 `原始数据 → 脚本/参数/种子 → 独立校验 → 图表 → 报告` 有向血缘图；
 - 上游输入或参数变更时自动标红受影响的下游产物，支持在隔离分支一键重算并输出新旧数值 diff；
@@ -132,9 +132,9 @@ npm run typecheck
 **实测结果（最终验证）**：
 
 - 新 M5-3 用例 **11/11 通过**（3 个新测试文件）；相关既有 KB/血缘/owner-kb 用例定向回归 38 条全过（见上方定向命令）。
-- 全量 `npm test`：**415 文件 / 2,178 用例全过（0 失败，0 取消，0 跳过，457.1s）**，日志 `C:\voidia-benchmark\m5-3-20261216\full-test-final.log`；`npm run typecheck`：0 errors；`npm run docs:check`：**files=151 · checked=371 · broken=0**。
+- 全量 `npm test`：**415 文件 / 2,178 用例全过（0 失败，0 取消，0 跳过，457.1s）**，日志 `C:\prts-benchmark\m5-3-20261216\full-test-final.log`；`npm run typecheck`：0 errors；`npm run docs:check`：**files=151 · checked=371 · broken=0**。
 - **全量首两轮各出现 1 次既有 SF3 & SF4（`test/exploration/serial-fork-tombstone.test.ts`）等待竞态**：该用例把 `waitForRun({ timeoutMs })` 的 EC15 提前醒快照误当全分支终态（b-winner 仍 running 时断言 completed）；隔离重跑 4 次中 3 次通过、1 次复现同一断言，确认为测试等待竞态。已在测试内按 EC15 契约补「未终结则继续等」，**不改产品行为**；最终全量全过。前两轮失败日志保留在 `full-test.log`、`full-test-rerun.log`。
-- 未做（明确）：M5-1、M5-2、M5-4、M5-0 裁决、14 天试用；官方 TB。本轮没有动真实生产 `C:\voidia-data` / 历史证据目录。
+- 未做（明确）：M5-1、M5-2、M5-4、M5-0 裁决、14 天试用；官方 TB。本轮没有动真实生产 `C:\prts-data` / 历史证据目录。
 
 ## 5. 提交
 

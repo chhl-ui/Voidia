@@ -6,13 +6,13 @@
 
 ## 前置修复
 
-跑之前发现：`applyEmotionEvent` 在 `src/` 里**零调用**，`voidia emotion` 命令不存在，
+跑之前发现：`applyEmotionEvent` 在 `src/` 里**零调用**，`prts emotion` 命令不存在，
 所以 `renderMood()` 永远返回空串——没有情感状态可测。已补 owner 侧入口（`4e010e4`）。
 
 ## 执行方式
 
 每个情境：`EmotionStore.update({kind:'owner'}, ...)` 设定情绪 → 真实 `startRuntime`（Strata 底座）
-跑一轮对话 → 记录回复。原始数据：`C:/voidia-benchmark/v1-05-scenarios.json`。
+跑一轮对话 → 记录回复。原始数据：`C:/prts-benchmark/v1-05-scenarios.json`。
 
 ## 结果概览（9/10 有回复）
 

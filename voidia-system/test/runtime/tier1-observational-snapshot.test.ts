@@ -15,7 +15,7 @@ describe('tier1-observational-snapshot (M2 信任分区、时间脚手架与去�
         actor: 'owner',
         subject: '博士',
         predicate: '工作目录',
-        object: 'C:\\voidia-workspace',
+        object: 'C:\\prts-workspace',
         slot: '工作目录',
         provenance: 'stated',
         confirmationBasis: 'owner-stated',

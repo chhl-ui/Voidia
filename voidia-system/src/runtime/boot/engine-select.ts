@@ -1,3 +1,4 @@
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /**
  * Single-process runtime engine selector (Decision 2 / M2-4b: Native is the sole engine).
  *
@@ -16,17 +17,17 @@ export function resolveRuntimeEngine(
   explicit?: string,
   env: Record<string, string | undefined> = process.env,
 ): RuntimeEngine {
-  const raw = explicit !== undefined ? explicit : env.VOIDIA_ENGINE
+  const raw = explicit !== undefined ? explicit : readVoidiaEnv(env, 'VOIDIA_ENGINE')
   if (raw === undefined || raw.trim() === '') return DEFAULT_RUNTIME_ENGINE
   const normalized = raw.trim().toLowerCase()
   if (normalized === 'native') return 'native'
   if (normalized === 'dsh') {
     throw new Error(
-      'voidia: VOIDIA_ENGINE="dsh" has been permanently removed (Decision 2 / M2-4b). '
+      'prts: VOIDIA_ENGINE="dsh" has been permanently removed (Decision 2 / M2-4b). '
       + 'Use "native" (default) or checkout git tag "pre-dsh-removal".',
     )
   }
   throw new Error(
-    `voidia: invalid VOIDIA_ENGINE "${raw}" — only "native" is supported`,
+    `prts: invalid VOIDIA_ENGINE "${raw}" — only "native" is supported`,
   )
 }

@@ -6,7 +6,7 @@
  * 四条传统路径已全部实测证伪（docs/u3-key-read-isolation.md §2）：换
  * `dsh-pwsh-sandbox`（同一个 ctx.sandbox）、SACL no-read-up（本机写不进）、
  * deny ACE 打 workspaceWriteSid（该 SID 不参与读检查）、DACL deny 打
- * Administrator（会同时锁死 VOIDIA）。专用账号 + `CreateProcessAsUser` 也被证伪——
+ * Administrator（会同时锁死 Voidia）。专用账号 + `CreateProcessAsUser` 也被证伪——
  * 本机令牌缺 `SeAssignPrimaryToken` / `SeIncreaseQuota` / `SeImpersonate`，
  * `CreateProcessWithTokenW` 实测 1314。
  *
@@ -165,7 +165,7 @@ const SIZE_CAPS = koffi.sizeof(SECURITY_CAPABILITIES)
 const SIZE_SA = koffi.sizeof(SECURITY_ATTRIBUTES)
 if (SIZE_SIEX !== 112 || SIZE_SI !== 104 || SIZE_CAPS !== 24 || SIZE_SA !== 24) {
   throw new Error(
-    `voidia: AppContainer 结构体布局与原生不符 `
+    `prts: AppContainer 结构体布局与原生不符 `
     + `(STARTUPINFOEX=${SIZE_SIEX}/112, STARTUPINFO=${SIZE_SI}/104, `
     + `SECURITY_CAPABILITIES=${SIZE_CAPS}/24, SECURITY_ATTRIBUTES=${SIZE_SA}/24)。继续调用只会得到 87，先修 struct 定义。`,
   )
@@ -198,7 +198,7 @@ function internetClientSid(): unknown {
   if (internetClientSidCache !== undefined) return internetClientSidCache
   const out: unknown[] = [null]
   if (!ConvertStringSidToSidW(CAP_INTERNET_CLIENT_SID, out)) {
-    throw new Error(`voidia: 解析 capability SID ${CAP_INTERNET_CLIENT_SID} 失败`)
+    throw new Error(`prts: 解析 capability SID ${CAP_INTERNET_CLIENT_SID} 失败`)
   }
   internetClientSidCache = out[0]
   return internetClientSidCache
@@ -246,7 +246,7 @@ const PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x0002_0009
 function sidToString(sidPtr: unknown): string {
   const out: unknown[] = [null]
   if (!ConvertSidToStringSidW(sidPtr, out)) {
-    throw new Error('voidia: ConvertSidToStringSidW 失败，拿不到 AppContainer SID')
+    throw new Error('prts: ConvertSidToStringSidW 失败，拿不到 AppContainer SID')
   }
   const str = koffi.decode(out[0], 'char16_t', -1) as string
   LocalFree(out[0])
@@ -262,7 +262,7 @@ function sidToString(sidPtr: unknown): string {
  * 用跨进程 Mutex 把「并发创建」变成「排队创建」。拿不到 Mutex 或等待超时就
  * **退化无锁**——这个调用只该防并发，不该在等待上挂死。
  */
-const PROFILE_MUTEX_NAME = 'Local\\VOIDIA.AppContainerProfile.Create'
+const PROFILE_MUTEX_NAME = 'Local\\Voidia.AppContainerProfile.Create'
 /** 等 Mutex 的上限：超时就无锁硬上，宁可冒险也不挂死。 */
 const PROFILE_MUTEX_WAIT_MS = 15_000
 const WAIT_ABANDONED = 0x80
@@ -279,13 +279,13 @@ function ensureProfile(name: string): unknown {
   } catch { /* Mutex 不可用：走无锁路径 */ }
   try {
     const out: unknown[] = [null]
-    const hr = CreateAppContainerProfile(name, name, 'VOIDIA AppContainer sandbox', null, 0, out) as number
+    const hr = CreateAppContainerProfile(name, name, 'Voidia AppContainer sandbox', null, 0, out) as number
     if (hr === 0) return out[0]
     const out2: unknown[] = [null]
     const hr2 = DeriveAppContainerSid(name, out2) as number
     if (hr2 !== 0) {
       throw new Error(
-        `voidia: 建 AppContainer profile 失败 hr=0x${(hr >>> 0).toString(16).padStart(8, '0')}，`
+        `prts: 建 AppContainer profile 失败 hr=0x${(hr >>> 0).toString(16).padStart(8, '0')}，`
         + `派生也失败 hr=0x${(hr2 >>> 0).toString(16).padStart(8, '0')}`,
       )
     }
@@ -369,12 +369,12 @@ function drainUntilExit(pipeHandle: unknown, procHandle: unknown): { output: str
 /** 只派生 AppContainer 包 SID，不创建 profile。供 workspace-acl 的 allow-only 修法定位 ACE。 */
 export function deriveAppContainerSid(name: string): string {
   if (typeof name !== 'string' || name === '') {
-    throw new Error('voidia: deriveAppContainerSid 需要非空的 profile 名')
+    throw new Error('prts: deriveAppContainerSid 需要非空的 profile 名')
   }
   const out: unknown[] = [null]
   const hr = DeriveAppContainerSid(name, out) as number
   if (hr !== 0) {
-    throw new Error(`voidia: 派生 AppContainer SID 失败 hr=0x${(hr >>> 0).toString(16).padStart(8, '0')}`)
+    throw new Error(`prts: 派生 AppContainer SID 失败 hr=0x${(hr >>> 0).toString(16).padStart(8, '0')}`)
   }
   try {
     return sidToString(out[0])
@@ -385,10 +385,10 @@ export function deriveAppContainerSid(name: string): string {
 
 export async function createAppContainer(opts: AppContainerOptions): Promise<AppContainer> {
   if (typeof opts.name !== 'string' || opts.name === '') {
-    throw new Error('voidia: AppContainer 需要非空的 profile 名')
+    throw new Error('prts: AppContainer 需要非空的 profile 名')
   }
   if (typeof opts.workspace !== 'string' || opts.workspace === '') {
-    throw new Error('voidia: AppContainer 需要非空的工作区路径')
+    throw new Error('prts: AppContainer 需要非空的工作区路径')
   }
 
   let sidPtr: unknown = ensureProfile(opts.name)
@@ -409,7 +409,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
     const grant = async (target: string, perm: string): Promise<void> => {
       const r = await icacls([target, '/grant', `*${sid}:${perm}`])
       if (r.code !== 0) {
-        throw new Error(`voidia: 授权 ${target} 失败 (icacls exit ${r.code})：${r.out.trim()}`)
+        throw new Error(`prts: 授权 ${target} 失败 (icacls exit ${r.code})：${r.out.trim()}`)
       }
       granted.push(target)
     }
@@ -440,7 +440,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
 
     spawn(o: SpawnOptions): ChildHandle {
       if (typeof o.command !== 'string' || o.command === '') {
-        throw new Error('voidia: spawn 需要可执行文件的完整路径')
+        throw new Error('prts: spawn 需要可执行文件的完整路径')
       }
 
       // attribute list：先问大小，再分配。失败即抛，不降级。
@@ -448,7 +448,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
       InitializeProcThreadAttributeList(null, 1, 0, size)
       const list = Buffer.alloc(Number(size[0] as number))
       if (!InitializeProcThreadAttributeList(list, 1, 0, size)) {
-        throw new Error('voidia: InitializeProcThreadAttributeList 失败')
+        throw new Error('prts: InitializeProcThreadAttributeList 失败')
       }
 
       const inherit = o.inheritStdio === true
@@ -477,7 +477,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
           list, 0, BigInt(PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES), capsBuf,
           BigInt(SIZE_CAPS), null, null,
         )) {
-          throw new Error('voidia: UpdateProcThreadAttribute(SECURITY_CAPABILITIES) 失败')
+          throw new Error('prts: UpdateProcThreadAttribute(SECURITY_CAPABILITIES) 失败')
         }
 
         // inherit 模式不建管道：子进程直接继承调用方的 stdio（PTY 的 slave 端就在
@@ -503,7 +503,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
           const pipeRead: unknown[] = [null]
           const pipeWriteOut: unknown[] = [null]
           if (!CreatePipe(pipeRead, pipeWriteOut, saBuf, 0)) {
-            throw new Error('voidia: CreatePipe 失败')
+            throw new Error('prts: CreatePipe 失败')
           }
           // 读端不继承：子进程若也持着读端，EOF 永远不来。
           SetHandleInformation(pipeRead[0], 1, 0)
@@ -560,7 +560,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
       if (!inherit) CloseHandle(pipeWrite)
       if (!ok) {
         if (!inherit) CloseHandle(pipeReadHandle)
-        throw new Error(`voidia: CreateProcessW(AppContainer) 失败：${o.command}`)
+        throw new Error(`prts: CreateProcessW(AppContainer) 失败：${o.command}`)
       }
 
       const pi = koffi.decode(piBuf, PROCESS_INFORMATION) as {

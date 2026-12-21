@@ -224,8 +224,8 @@ test('V22-S3-3 Git full lifecycle: historical write-fork drift block, initialPro
   mkdirSync(workspace, { recursive: true })
   writeFileSync(join(workspace, 'code.txt'), 'v1\n', 'utf8')
   execFileSync('git', ['init', '-b', 'main'], { cwd: workspace, stdio: 'pipe' })
-  execFileSync('git', ['config', 'user.email', 'test@voidia.local'], { cwd: workspace, stdio: 'pipe' })
-  execFileSync('git', ['config', 'user.name', 'VOIDIA Test'], { cwd: workspace, stdio: 'pipe' })
+  execFileSync('git', ['config', 'user.email', 'test@prts.local'], { cwd: workspace, stdio: 'pipe' })
+  execFileSync('git', ['config', 'user.name', 'Voidia Test'], { cwd: workspace, stdio: 'pipe' })
   execFileSync('git', ['add', '.'], { cwd: workspace, stdio: 'pipe' })
   execFileSync('git', ['commit', '-m', 'init'], { cwd: workspace, stdio: 'pipe' })
 

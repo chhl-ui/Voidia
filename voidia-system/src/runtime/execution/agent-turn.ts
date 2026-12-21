@@ -5,6 +5,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Journal } from '../../engine/contracts.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 const NL = String.fromCharCode(10)
 
@@ -116,7 +117,7 @@ export function findArchiveRequest(dataRoot: string, sessionId: string, afterSeq
  * 那是比不配更危险的静默失败。
  */
 export function resolveTurnTimeoutMs(): number {
-  const raw = process.env.VOIDIA_TURN_TIMEOUT_MS
+  const raw = readVoidiaEnv(process.env, 'VOIDIA_TURN_TIMEOUT_MS')
   if (raw === undefined || raw.trim() === '') return 120_000
   const n = Number(raw)
   if (!Number.isFinite(n) || n <= 0) return 120_000
@@ -138,7 +139,7 @@ export function resolveTurnTimeoutMs(): number {
  */
 export function resolveProgressHintMs(timeoutMs = resolveTurnTimeoutMs()): number {
   const defaultMs = Math.min(20_000, Math.max(1, Math.floor(timeoutMs / 2)))
-  const raw = process.env.VOIDIA_TURN_PROGRESS_MS
+  const raw = readVoidiaEnv(process.env, 'VOIDIA_TURN_PROGRESS_MS')
   if (raw === undefined || raw.trim() === '') return defaultMs
   const n = Number(raw)
   if (!Number.isFinite(n)) return defaultMs
@@ -162,7 +163,7 @@ export function resolveTurnConvergeBeforeMs(
   const defaultMs = timeoutMs < 30_000
     ? 0
     : Math.min(45_000, Math.max(15_000, Math.floor(timeoutMs * 0.25)))
-  const raw = env.VOIDIA_TURN_CONVERGE_BEFORE_MS
+  const raw = readVoidiaEnv(env, 'VOIDIA_TURN_CONVERGE_BEFORE_MS')
   if (raw === undefined || raw.trim() === '') return defaultMs
   const n = Number(raw)
   if (!Number.isFinite(n)) return defaultMs

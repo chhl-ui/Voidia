@@ -1,7 +1,7 @@
 /**
  * 双人格独立频道桌面端行为回归测试：
  * 在轻量 DOM 替身上直接加载 workbench/core.js，验证：
- * 1. VOIDIA ↔ 普瑞赛斯切换各自保存并无损恢复独立消息流与 sessionId；
+ * 1. Voidia ↔ 普瑞赛斯切换各自保存并无损恢复独立消息流与 sessionId；
  * 2. 运行中（S.busy=true）拒绝切换，不发 persona.switch 也不串流；
  * 3. 单频道 `/new` 回执只清空当前频道流，另一频道消息完整保留；
  * 4. state/patch + mutate 响应双重到达时幂等不丢流。
@@ -130,13 +130,13 @@ function loadWorkbenchCore() {
   byId.get('rail-toggle').append(makeEl('span'))
 
   const personaBtns = [makeEl('button'), makeEl('button')]
-  personaBtns[0].dataset.persona = 'voidia'
+  personaBtns[0].dataset.persona = 'prts'
   personaBtns[1].dataset.persona = 'priestess'
 
   const mutateCalls = []
   const queryCalls = []
   const body = makeEl('body')
-  body.dataset.view = 'voidia'
+  body.dataset.view = 'prts'
 
   const findByIdIn = (node, id) => {
     if (!node) return null
@@ -196,8 +196,8 @@ function loadWorkbenchCore() {
               sessionId: sid,
               previousSessionId: preset === 'priestess' ? 'voidia-serve-1' : 'voidia-ch-priestess-1',
               created: preset === 'priestess',
-              channels: { voidia: 'voidia-serve-1', priestess: 'voidia-ch-priestess-1' },
-              boundTask: preset === 'voidia' ? { id: 't-1', title: '光学仿真', phase: 'active' } : null,
+              channels: { prts: 'voidia-serve-1', priestess: 'voidia-ch-priestess-1' },
+              boundTask: preset === 'prts' ? { id: 't-1', title: '光学仿真', phase: 'active' } : null,
             },
           })
         })
@@ -249,15 +249,15 @@ function loadWorkbenchCore() {
 test('UI1 双频道往返切换各自保留独立消息流、sessionId 与绑定任务胶囊', async () => {
   const { WB, byId, mutateCalls } = loadWorkbenchCore()
   WB.S.link = 'up'
-  WB.S.persona = { active: 'voidia', presets: ['voidia', 'priestess'], channels: { voidia: 'voidia-serve-1' }, available: 'yes' }
+  WB.S.persona = { active: 'prts', presets: ['prts', 'priestess'], channels: { prts: 'voidia-serve-1' }, available: 'yes' }
   WB.setSessionLabel('voidia-serve-1')
 
-  // 在 VOIDIA 频道发两条消息
+  // 在 Voidia 频道发两条消息
   WB.msg('user', '跑一下 Zemax 12 模块测试')
-  WB.msg('assistant', 'VOIDIA 战术汇报：12 模块 PASS')
+  WB.msg('assistant', 'Voidia 战术汇报：12 模块 PASS')
   assert.equal(byId.get('stream').childNodes.length, 2)
 
-  // 切到普瑞赛斯频道：流应清空为普瑞赛斯专属空态，且不带 VOIDIA 消息
+  // 切到普瑞赛斯频道：流应清空为普瑞赛斯专属空态，且不带 Voidia 消息
   await WB.switchPersona('priestess')
   assert.equal(mutateCalls.length, 1)
   assert.equal(mutateCalls[0].op, 'persona.switch')
@@ -272,9 +272,9 @@ test('UI1 双频道往返切换各自保留独立消息流、sessionId 与绑定
   WB.applyPersonaChannelState({ active: 'priestess', sessionId: 'voidia-ch-priestess-1', boundTask: null }, { silent: true })
   assert.equal(byId.get('stream').childNodes.length, 2)
 
-  // 切回 VOIDIA 频道：原 2 条工程消息与任务胶囊完好恢复
-  await WB.switchPersona('voidia')
-  assert.equal(WB.S.view, 'voidia')
+  // 切回 Voidia 频道：原 2 条工程消息与任务胶囊完好恢复
+  await WB.switchPersona('prts')
+  assert.equal(WB.S.view, 'prts')
   assert.equal(WB.S.sessionId, 'voidia-serve-1')
   assert.equal(WB.S.boundTask?.id, 't-1')
   assert.equal(byId.get('stream').childNodes.length, 2)
@@ -289,14 +289,14 @@ test('UI1 双频道往返切换各自保留独立消息流、sessionId 与绑定
 test('UI2 运行中拒绝切换频道，且单频道 /new 只清空当前频道不伤另一频道', async () => {
   const { WB, byId, mutateCalls } = loadWorkbenchCore()
   WB.S.link = 'up'
-  WB.S.persona = { active: 'voidia', presets: ['voidia', 'priestess'], channels: { voidia: 'voidia-serve-1' }, available: 'yes' }
+  WB.S.persona = { active: 'prts', presets: ['prts', 'priestess'], channels: { prts: 'voidia-serve-1' }, available: 'yes' }
   WB.setSessionLabel('voidia-serve-1')
-  WB.msg('user', 'VOIDIA 长期工程记录')
+  WB.msg('user', 'Voidia 长期工程记录')
 
   // 正在执行回合时点切换：直接被拦截，不发 RPC
   WB.S.busy = true
   await WB.switchPersona('priestess')
-  assert.equal(WB.S.view, 'voidia')
+  assert.equal(WB.S.view, 'prts')
   assert.equal(mutateCalls.length, 0)
   WB.S.busy = false
 
@@ -309,8 +309,8 @@ test('UI2 运行中拒绝切换频道，且单频道 /new 只清空当前频道�
   assert.equal(WB.S.sessionId, 'voidia-chat-999')
   assert.equal(byId.get('stream').childNodes[0].id, 'stream-empty')
 
-  // 切回 VOIDIA：VOIDIA 的消息依然完好
-  await WB.switchPersona('voidia')
+  // 切回 Voidia：Voidia 的消息依然完好
+  await WB.switchPersona('prts')
   assert.equal(byId.get('stream').childNodes.length, 1)
-  assert.equal(byId.get('stream').childNodes[0]._raw, 'VOIDIA 长期工程记录')
+  assert.equal(byId.get('stream').childNodes[0]._raw, 'Voidia 长期工程记录')
 })

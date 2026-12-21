@@ -11,6 +11,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { HarnessTier } from './harness-tier.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export type ToolProfileMode = 'adaptive' | 'full' | 'ondemand'
 
@@ -246,7 +247,7 @@ const DEFERRED_TOOL_TO_GROUP: ReadonlyMap<string, DeferredToolGroupId> = new Map
   DEFERRED_TOOL_GROUPS.flatMap((g) => g.tools.map((t) => [t, g.id] as const)),
 )
 
-export function resolveToolProfileMode(raw: string | undefined = process.env.VOIDIA_TOOL_PROFILE): ToolProfileMode {
+export function resolveToolProfileMode(raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_TOOL_PROFILE')): ToolProfileMode {
   const norm = (raw ?? '').trim().toLowerCase()
   if (norm === 'full') return 'full'
   if (norm === 'ondemand') return 'ondemand'

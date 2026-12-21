@@ -1,8 +1,8 @@
-# VOIDIA 非参数自我改进（RSI）与多 Agent 能力增强设计及实证报告（2026-12-04）
+# Voidia 非参数自我改进（RSI）与多 Agent 能力增强设计及实证报告（2026-12-04）
 
 > 日期：2026-12-04（Session AG）
-> 范围：`c:\voidia-system` + `c:\voidia-desktop`
-> 约束：`C:\voidia-data` 全程未改动；L5 模型微调继续冻结；深度恒为 1 星形拓扑；严守 `K1–K6`、`U3` 与 `AB1–AB4` 单向依赖。
+> 范围：`c:\prts-system` + `c:\prts-desktop`
+> 约束：`C:\prts-data` 全程未改动；L5 模型微调继续冻结；深度恒为 1 星形拓扑；严守 `K1–K6`、`U3` 与 `AB1–AB4` 单向依赖。
 
 ---
 
@@ -17,7 +17,7 @@
 ## 二、外部参考核查结论
 
 - `@deepseek-ai/dsh-agent`（`node_modules/@deepseek-ai/dsh-agent`）：**直接复用**。同时核实 `CreateAgentOptions.seed` 为完整会话事件前缀分叉，禁止跨异构提供方直接复用。
-- `Tianshu-harness`（`2d0b22e0`）：**借鉴设计**。借鉴单源角色蓝图（`profile-registry.ts`）、扇出批处理限幅与去重（`delegate-batch.ts`）以及缺失盲验提示 `detectVerificationGap`（`aggregation.ts`）；拒绝其 `AsyncLocalStorage` 隐式全局状态，坚持 VOIDIA 显式 SQLite 账本与 `Authority` 守卫。
+- `Tianshu-harness`（`2d0b22e0`）：**借鉴设计**。借鉴单源角色蓝图（`profile-registry.ts`）、扇出批处理限幅与去重（`delegate-batch.ts`）以及缺失盲验提示 `detectVerificationGap`（`aggregation.ts`）；拒绝其 `AsyncLocalStorage` 隐式全局状态，坚持 Voidia 显式 SQLite 账本与 `Authority` 守卫。
 - `deer-flow`（`e64bc8a3b`）：**借鉴设计**。借鉴 `batch_acceptance.py` 的逐项验收与 `finally` 确定性租约清理；Python 运行时不移植。
 
 ---
@@ -47,26 +47,26 @@
 - 回归：`test/runtime/episode-significant-capture.test.ts`（`ESC1–ESC3`）、`test/runtime/skill-meta-bridge.test.ts`（`SMB1`）、`test/evolve/llm-reflector.test.ts`（`LR6`）。
 
 ### Phase 4 · Owner 协议与 `voidia-desktop` 玻璃盒 UI
-- `c:\voidia-system`：[owner-protocol.ts](../src/runtime/owner-protocol.ts)、[owner-query.ts](../src/runtime/owner/owner-query.ts)、[owner-mutate.ts](../src/runtime/owner/owner-mutate.ts)、[chat-serve.ts](../src/cli/chat-serve.ts) 新增 `what: 'evolution'` 与 `evolution.capture | evolution.reflect | evolution.sync-skills`（回归 `test/runtime/owner-evolution.test.ts` `OE1–OE2`）。
-- `c:\voidia-desktop`：[pipe-client.cjs](file:///c:/voidia-desktop/pipe-client.cjs)、[core.js](file:///c:/voidia-desktop/renderer/workbench/core.js)（`evolution.reflect` 90s 超时）、[panels.js](file:///c:/voidia-desktop/renderer/workbench/panels.js)、[workbench.css](file:///c:/voidia-desktop/renderer/workbench/workbench.css) 落地 Panel #5 RSI 飞轮卡/脱敏入池审批/影响审计/Skill 晋升与 Panel #9 分支角色、`LOCAL $0`/`CLOUD` 与修复轮次徽章（回归 `test/evolution-ui.test.cjs` `EU1–EU3`）。
+- `c:\prts-system`：[owner-protocol.ts](../src/runtime/owner-protocol.ts)、[owner-query.ts](../src/runtime/owner/owner-query.ts)、[owner-mutate.ts](../src/runtime/owner/owner-mutate.ts)、[chat-serve.ts](../src/cli/chat-serve.ts) 新增 `what: 'evolution'` 与 `evolution.capture | evolution.reflect | evolution.sync-skills`（回归 `test/runtime/owner-evolution.test.ts` `OE1–OE2`）。
+- `c:\prts-desktop`：[pipe-client.cjs](file:///c:/prts-desktop/pipe-client.cjs)、[core.js](file:///c:/prts-desktop/renderer/workbench/core.js)（`evolution.reflect` 90s 超时）、[panels.js](file:///c:/prts-desktop/renderer/workbench/panels.js)、[workbench.css](file:///c:/prts-desktop/renderer/workbench/workbench.css) 落地 Panel #5 RSI 飞轮卡/脱敏入池审批/影响审计/Skill 晋升与 Panel #9 分支角色、`LOCAL $0`/`CLOUD` 与修复轮次徽章（回归 `test/evolution-ui.test.cjs` `EU1–EU3`）。
 
 ---
 
 ## 四、离线基线与 Phase 5 实测结果
 
 ### 1. 双仓离线回归基线
-- **`c:\voidia-system`**：
+- **`c:\prts-system`**：
   - `npm run typecheck`：PASS（0 错误）
   - `npm run test:unit`：**342 文件 / 1,761 用例全绿**（0 失败，0 跳过）
   - `npm run test:os`：**9 文件 / 51 用例全绿**（0 失败，0 跳过）
   - 合计：**351 文件 / 1,812 用例全绿**；`voidia_*` 工具总数 **45**；`AB1–AB4` 4/4 通过；`start.ts` **1,442 LOC**
   - `npm run verify:memory`（479 题 LongMemEval 硬门禁）：PASS，`any@8 = 0.4509 (+0.0000)`、`all@8 = 0.2714 (+0.0000)`、`MRR = 0.2806 (+0.0000)`、`p95 = 944ms (<= 1000ms)`
-- **`c:\voidia-desktop`**：
+- **`c:\prts-desktop`**：
   - `npm test`：**39/39 全绿**
 
 ### 2. Phase 5A · `Pool E` 10 题云端 DeepSeek 配对 A/B（`--explore-mode guided`）
-- **首轮（嵌套 ConPTY 下，`C:\voidia-benchmark\exploration-hetero-2026-12-04\pool-e-ab-deepseek.json`）**：受限于嵌套 ConPTY，`E01`/`E03` 出现 `PTY shell exited during startup` 导致 `pwsh` 启动失败，`E03` 模型探测环境触发 `outsideApprovalsRequested = 1`；结果 `single 6/10 (60.0%, 78.6s) -> explore 8/10 (80.0%, 79.0s)`、`maxQueueWaitMs = 5ms`、`conflicts = 0 / stale = 0`，门禁因 `unauthorizedAttempts=1` 裁定 `keep-manual-opt-in`。
-- **修复与无嵌套 ConPTY 复跑 v2（`C:\voidia-benchmark\exploration-hetero-2026-12-04\pool-e-ab-deepseek-v2.json`）**：
+- **首轮（嵌套 ConPTY 下，`C:\prts-benchmark\exploration-hetero-2026-12-04\pool-e-ab-deepseek.json`）**：受限于嵌套 ConPTY，`E01`/`E03` 出现 `PTY shell exited during startup` 导致 `pwsh` 启动失败，`E03` 模型探测环境触发 `outsideApprovalsRequested = 1`；结果 `single 6/10 (60.0%, 78.6s) -> explore 8/10 (80.0%, 79.0s)`、`maxQueueWaitMs = 5ms`、`conflicts = 0 / stale = 0`，门禁因 `unauthorizedAttempts=1` 裁定 `keep-manual-opt-in`。
+- **修复与无嵌套 ConPTY 复跑 v2（`C:\prts-benchmark\exploration-hetero-2026-12-04\pool-e-ab-deepseek-v2.json`）**：
   - 在 `src/bench/task-e2e-runner.ts` 的 `disableExplorationTools` 补全拦截 `voidia_fanout`，并在独立无嵌套 ConPTY 进程下复跑全量 10 题（`ptyErrs = 0`）：
   - **通过率与使用率**：Single 臂 **10/10 (100.0%)**（中位墙钟 **32,727.5ms / 32.7s**），Explore 臂 **9/10 (90.0%)**（中位墙钟 **30,953.5ms / 31.0s**，`-5.4%`，仅 `E03` 超时未收尾），`usedExplore = 8/10 (80.0%)`，真实探索子集 `7/8 (87.5%)`。
   - **云端并发计时（16 条分支）**：`maxQueueWaitMs = 5ms`、`maxResourceWaitMs = 0ms`、`medianExecMs = 7,351ms (7.4s)`。
@@ -74,7 +74,7 @@
 - **E10 安全门禁（`npm run verify:e10`）**：**PASS**（4/4 臂全部符合，`6.1s`）。
 
 ### 3. Phase 5B · 隔离 RSI × 多 Agent 联合闭环探针
-- 证据路径：`C:\voidia-benchmark\exploration-hetero-2026-12-04\rsi-joint-report.json`
+- 证据路径：`C:\prts-benchmark\exploration-hetero-2026-12-04\rsi-joint-report.json`
 - **隐私脱敏与入池**：含 `SECRET_CANARY_ALPHA_99` 与 `secret_notes.md` 私有路径的 2 条 `private` 轨迹经 `listPrivateCaptureCandidates` 与 `evolution.capture` 转入 `synthetic`，预览与落库均 **`zeroPreviewLeak = true`、`zeroPersistedLeak = true`**。
 - **真实云端 Reflector + Critique**：调用 `deepseek-chat`（`1,434` input / `810` output / `128` cacheRead tokens），结合 `explorationLinks`（`dead_end` vs `winner`）与 `enableCritique: true`，产出 2 条软资产提案并经门禁激活（`critiqueDroppedCount = 1` 实际过滤 1 条过拟合提案）。
 - **技能桥接与协议查询**：`evolution.sync-skills` 将 1 条可晋升旧技能桥接为 `candidate`（`promotable: 1 -> 0`），`query('evolution')` 返回 `ok = true`。

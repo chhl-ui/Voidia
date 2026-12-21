@@ -1,7 +1,11 @@
 {
   "name": "voidia-desktop",
   "version": "0.0.1",
-  "description": "空想 (Voidia) 桌面终端（Electron 壳，经 Windows 命名管道对接 voidia-system 所有者通道）",
+  "description": "空想（Voidia）桌面终端（Electron 壳，经 Windows 命名管道对接 voidia-system 所有者通道）",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chhl-ui/Voidia.git"
+  },
   "main": "out/main/index.js",
   "scripts": {
     "test": "node --test test/projects.test.cjs test/motion.test.cjs test/pixel-ui.test.cjs test/protocol-contract.test.cjs test/owner-v2-client.test.cjs test/markdown.test.cjs test/tool-deck.test.cjs test/persona-channels-ui.test.cjs test/workspace-fs.test.cjs test/desktop-shell.test.cjs test/workbench-senses-files.test.cjs test/evolution-ui.test.cjs test/mcp-and-attachments.test.cjs test/protocol-drift.test.cjs test/ipc-validate.test.mjs test/main-pure.test.mjs test/renderer-motion.test.mjs test/whiteboard.test.mjs test/chat-text.test.mjs test/canvas-engine.test.mjs test/overview.test.mjs test/suggestions.test.mjs",

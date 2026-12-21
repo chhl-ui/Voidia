@@ -1,7 +1,7 @@
 # 第一决定：默认引擎从 DSH 正式切换至 Native（运行与回退指南）
 
 **生效日期**：2026-12-13（代码提交 `a23bf94`）；**复核更新**：2026-12-14（第二决定已完成）
-**状态**：唯一运行时引擎为 **`native`**；`VOIDIA_ENGINE=dsh` 及任何非 `native` 值在入口 fail-closed 拒绝（不再回退）；**第二决定（清退 `@deepseek-ai/*` 旧依赖）已完成**（零 `@deepseek-ai/*` / `cordis` 依赖，`src/runtime/dsh/` 已删除）；`C:\voidia-desktop` 维持冻结于 `6f64b70`。
+**状态**：唯一运行时引擎为 **`native`**；`VOIDIA_ENGINE=dsh` 及任何非 `native` 值在入口 fail-closed 拒绝（不再回退）；**第二决定（清退 `@deepseek-ai/*` 旧依赖）已完成**（零 `@deepseek-ai/*` / `cordis` 依赖，`src/runtime/dsh/` 已删除）；`C:\prts-desktop` 维持冻结于 `6f64b70`。
 
 ## 1. 引擎选择与数据隔离规则
 
@@ -10,7 +10,7 @@
   - 除 `'native'` 外的任何值（包括旧的 `'dsh'`）均 fail-closed 直接拒绝启动；回滚只能 checkout 不可变 git tag `pre-dsh-removal`。
 - **默认路径零 `@deepseek-ai/*` 运行时加载**：
   - 默认 `'native'` 路径走 `src/runtime/native/native-host.ts` + `native-tools.ts` + `native-mcp.ts` + `native-preflight.ts`，通过 `RuntimeHostSeam` 承接 19 个核心目录、45 个内建 `voidia_*` 工具（TS1）、受管外部 MCP 工具（`mcp__*`）、16 处注入器、记忆/人格/情感/探索/后台、Owner v1 命名管道。Owner v2 的独立验证见 [G14 指南](native-engine-step4-owner-v2.md)。
-  - DSH / Cordis 启动代码与旧 `config/voidia.yml` 已删除；强类型配置源为 `<dataRoot>/voidia.config.json`（`src/runtime/config/voidia-config.ts`），env 仅作应急覆层。
+  - DSH / Cordis 启动代码与旧 `config/prts.yml` 已删除；强类型配置源为 `<dataRoot>/prts.config.json`（`src/runtime/config/prts-config.ts`），env 仅作应急覆层。
   - `src/sandbox/workspace-acl.ts` 已切换至原生 `src/platform/win32/restricted.mjs`（与原 DSH `AclWriteGrant` 字节等价，锁文件移至 `os.tmpdir()/voidia-acl-locks/`）。
 - **会话与数据根隔离**：
   - 12 个自有 SQLite 数据库（`core.sqlite`、`memory.sqlite`、`persona.sqlite` 等）由双引擎共享读写；
@@ -75,7 +75,7 @@ npm test                                         # 全仓分层回归
 
 **批量调用。** [调度器](../../src/engine/dispatch-batch.ts) 按模型顺序切分同一批工具。宿主只让原装 `read`、`grep`、`glob` 连续并行，每组最多 4 个。遇到写入、切换目录、命令、插件、同名替换工具或坏参数就分隔。每组先提交全部调用，等待已启动调用结束，再按输入顺序提交各自回执。任一结果未知时停止后续组。旧日志和新日志均还原为一条助手调用消息及按序配对的工具结果。
 
-同一连续读段内，工具、当前目录和规范 JSON 参数完全相同才可共享底层读取。每个调用仍独立经过审批、同步守卫、K1 和后处理，拒绝者拿不到共享内容。每次模型采样重新开始。借鉴 [pi-mono 固定版本的串并行分流](https://github.com/badlogic/pi-mono/blob/31e801b2da2f006fd438de2623228bd31f34134d/packages/agent/src/agent-loop.ts)，分组策略及持久化自行实现，以保留 VOIDIA 的权限和恢复边界。
+同一连续读段内，工具、当前目录和规范 JSON 参数完全相同才可共享底层读取。每个调用仍独立经过审批、同步守卫、K1 和后处理，拒绝者拿不到共享内容。每次模型采样重新开始。借鉴 [pi-mono 固定版本的串并行分流](https://github.com/badlogic/pi-mono/blob/31e801b2da2f006fd438de2623228bd31f34134d/packages/agent/src/agent-loop.ts)，分组策略及持久化自行实现，以保留 Voidia 的权限和恢复边界。
 
 **恢复与收尾。** [检查点索引](../../src/runtime/native/checkpoint.ts) 按分支、任务分别保留已知回执和最近一次只有未知结果的回合。任务 B 完成后，任务 A 仍能接续。索引只保存回合 ID，重开或遗忘时从日志重建。
 
@@ -131,7 +131,7 @@ npm run verify:default-native -- --out NEW_DIR
 默认 Native 宿主通过 [native-mcp.ts](../../src/runtime/native/native-mcp.ts) 接入受管外部 MCP Server，基于已锁定的 `@modelcontextprotocol/sdk@1.30.1` 与零 DSH 的 [mcp-registry.ts](../../src/runtime/guards/mcp-registry.ts)（`<dataRoot>/mcp-servers.json`，全部预置默认关闭）：
 
 - **零 DSH 与懒加载**：零 `@deepseek-ai/*`、零 `node:child_process`、零 `src/sandbox/*`；无启用条目时跳过 `@modelcontextprotocol/sdk` 模块加载，不影响默认启动耗时。
-- **双传输与故障隔离**：支持 `stdio`（`getDefaultEnvironment()` 环境变量白名单 + `<dataRoot>/secrets/*.key` 注入 + stderr 排空采样）与 `streamable-http`（自定义 Header 透传）；单 Server 缺密钥、启动失败或超时均隔离为 `error` 并不阻断 VOIDIA 启动，失败启动与 `dispose()` 均等待 `closedPromise` 与子进程退出，杜绝 Windows 孤儿进程。
+- **双传输与故障隔离**：支持 `stdio`（`getDefaultEnvironment()` 环境变量白名单 + `<dataRoot>/secrets/*.key` 注入 + stderr 排空采样）与 `streamable-http`（自定义 Header 透传）；单 Server 缺密钥、启动失败或超时均隔离为 `error` 并不阻断 Voidia 启动，失败启动与 `dispose()` 均等待 `closedPromise` 与子进程退出，杜绝 Windows 孤儿进程。
 - **工具命名与安全护栏**：确定性公共名 `mcp__<serverName>__*`（≤ 64 字符，超长或含非法字符截断并拼 12 位 SHA-256），不计入 45 个 `voidia_*` 契约；支持 `tools/list` 分页（上限 20 页）；全量经 K2a `Authority.guard`、`EgressFirewall`、`readOnlyTools` 与 `tools/result` `taintOnHit`（仅成功返回触发，MCP `isError: true` 不误打污点）；Worker/Subagent 与自主时钟会话按白名单自动隔离；意外断连转 `error` 并摘除工具（无后台重连定时器，不向 `systemPrompt` 注入外部 `instructions`）。
 - **核验**：[native-mcp.test.ts](../../test/runtime/native-mcp.test.ts)（NM1–NM4）、[native-mcp-agent.test.ts](../../test/runtime/native-mcp-agent.test.ts)（NM5–NM7）与 [native-mcp-sandbox.test.ts](../../test/runtime/native-mcp-sandbox.test.ts)（NM8）已纳入 `npm run verify:default-native` 的通用集成；DSH 回退路径已删除，不再维护旧 `mcp-security.test.ts` 双通口径。
 
@@ -154,7 +154,7 @@ npm run verify:default-native -- --out NEW_DIR
 
 - **加密备份纳入 `native-sessions/*.sqlite`**：`createEncryptedBackup` 在 14 个 sqlite 库 + `workspace-snapshots` 之外，逐个打包原生会话日志（`kind: 'payload'`，键 `native-sessions/<name>`）；离线库走 `VACUUM INTO` 并校验哈希链，在线会话持有 EXCLUSIVE 锁时退化为原始文件 + `-journal` 热拷贝。恢复时先全部落位，再以读写连接回放热日志、`PRAGMA integrity_check` 并验链，失败即拒绝。
 - **V1-12 归档改为动态枚举**：`exportArchive` / `importArchive` 按数据根实际内容搬全部 `*.sqlite`（不再手写 9 库白名单，补齐 proactive / reminders / cost / owner-v2 / canvas-layout）并附带 native-sessions（同样支持热拷贝回退）；manifest `counts` 同步按每库逻辑表动态计数，导入逐库核对条数、对带链库验链、对会话库回放后验链。sha256 覆盖全部导出文件，任一被篡改即拒绝且不落任何字节。
-- 回归：`test/archive/p0-coverage.test.ts`（P0-2a/P0-2b）。真机 `C:\voidia-data` 干跑：备份 14 库 + 52 份会话日志全部通过链校验并还原可读；归档 14 库 + 52 份会话日志导入全新目录全部通过。
+- 回归：`test/archive/p0-coverage.test.ts`（P0-2a/P0-2b）。真机 `C:\prts-data` 干跑：备份 14 库 + 52 份会话日志全部通过链校验并还原可读；归档 14 库 + 52 份会话日志导入全新目录全部通过。
 
 ## 8. P1-3 / P1-4：`/dispatch` 依赖组装收敛与全仓行数门禁（2026-12-20）
 

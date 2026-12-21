@@ -2,7 +2,7 @@
 
 特点：
 - 默认直连已运行的常驻守护进程（毫秒级热响应，零冷启动）；
-- 统一支持 --json 输出供 VOIDIA / 脚本解析，默认输出紧凑易读表格；
+- 统一支持 --json 输出供 PRTS / 脚本解析，默认输出紧凑易读表格；
 - 不在任何失败路径误杀用户既有 OpticStudio GUI 进程。
 """
 
@@ -24,7 +24,7 @@ from typing import Any
 # execute its __init__ (connection -> clr/pythonnet/.NET diagnostics pipes),
 # which a restricted local sandbox denies. daemon.py has the same default;
 # keep the value in sync without importing the package.
-DEFAULT_ENDPOINT_PATH = os.path.join(r"C:\voidia-workspace", ".zemax-daemon.endpoint.json")
+DEFAULT_ENDPOINT_PATH = os.path.join(r"C:\prts-workspace", ".zemax-daemon.endpoint.json")
 
 DEFAULT_VENV_PYTHON = r"C:\Users\Administrator\.venvs\zemax-api\Scripts\python.exe"
 

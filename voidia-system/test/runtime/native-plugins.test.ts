@@ -18,7 +18,7 @@ function fixture() {
   mkdirSync(workspace)
   mkdirSync(join(dataRoot, 'secrets'), { recursive: true })
   writeFileSync(join(dataRoot, 'secrets', 'firecrawl.key'), 'test-key')
-  const config = join(dataRoot, 'voidia.config.json')
+  const config = join(dataRoot, 'prts.config.json')
   const boot = () => startRuntime({
     dataRoot, workspace, mode: 'normal',
     aclOps: { ensureWO: async () => 'skipped', prematerializeLocal: () => 'skipped', protectLocal: async () => 'skipped' },

@@ -167,9 +167,9 @@ v2.1 保持 major=2、次级兼容 v2.0 客户端（握手只校验 major；旧 
   sessionId 与摘要长度，worker 只回摘要）；`memory.correct{factId,object}`（复用 `correctFlow`）；`memory.forget{ids,confirm}`
   （confirm 必须 true，复用 `forgetFlow` + auditLog + dataRoot 的 sessionsRoot；K4 无 audit 会拒）。
   OM5 与 `owner-mutate-dispatch` 新增定向回归。
-- **默认后端**：运行数据根 `C:\voidia-data\model-profile.json` 已由 `strata` 写为 `deepseek`
+- **默认后端**：运行数据根 `C:\prts-data\model-profile.json` 已由 `strata` 写为 `deepseek`
   （云 DeepSeek 官方 1M；`applyProfileEnv` 结果 `DEEPSEEK_BASE_URL`/`VOIDIA_LLM_MODEL` 清空、
-  `DSH_CONTEXT_WINDOW=1000000`）。`C:\voidia-data\secrets\deepseek.key` 存在（仅查存在性，不读内容）。
+  `DSH_CONTEXT_WINDOW=1000000`）。`C:\prts-data\secrets\deepseek.key` 存在（仅查存在性，不读内容）。
 
 验证（2026-12-15）：
 - `voidia-desktop npm test`：**51/51 pass**（新增 `test/owner-v2-client.test.cjs` 4 条：mock v2
@@ -181,11 +181,11 @@ v2.1 保持 major=2、次级兼容 v2.0 客户端（握手只校验 major；旧 
   未走模型调用、`$0`；临时目录已清理。
 - `voidia-system` OM5 1/1；全仓 `npm test` **393 文件 / 2,093 用例全过**（0 失败，`448.3s`），
   `verify:step4:g14` PASS，typecheck 0 错。
-- **真实 Electron 全链路复跑（2026-12-15）PASS**：真实 `chat-supervisor.ts` + `C:\voidia-data`
-  （model-profile=deepseek）→ Electron `--shot` 1440×900（截图在 `C:\voidia-desktop\.shots\real-v2-overview-20261215.png`，
+- **真实 Electron 全链路复跑（2026-12-15）PASS**：真实 `chat-supervisor.ts` + `C:\prts-data`
+  （model-profile=deepseek）→ Electron `--shot` 1440×900（截图在 `C:\prts-desktop\.shots\real-v2-overview-20261215.png`，
   状态 `已接入/待命`、model DeepSeek 官方 1M、ROUTE CLOUD）→ Electron `--autoprompt`
-  真云回复 `VOIDIA-V2-OK` 并收到 `turn-end`/`status idle`，exit 0 → 桌面 owner-v2-client 查询
-  `transcript` 确认 2 turns（user + assistant VOIDIA-V2-OK），`cost.model.usd` 0.083116124→0.085769404。
+  真云回复 `Voidia-V2-OK` 并收到 `turn-end`/`status idle`，exit 0 → 桌面 owner-v2-client 查询
+  `transcript` 确认 2 turns（user + assistant Voidia-V2-OK），`cost.model.usd` 0.083116124→0.085769404。
   supervisor S2 停机干净（进程/端点全清）。首次复跑的附带发现（巩固/事实抽取仍走本地 qwen4）已在 §7
   做成随主对话 profile 可切换，并复验启动日志不再报本地不可达。
 
@@ -217,7 +217,7 @@ v2.1 保持 major=2、次级兼容 v2.0 客户端（握手只校验 major；旧 
   云端 Bearer / 本地无 Authorization）；`model-profile-apply.test.ts` MP1/MP3/MP5（profileEnv 四项背景 vars
   + 反向切换覆盖 stale env）；`consolidate-probe-boundaries/hardening` 断言更新；
   全仓 **393 文件 / 2,093 用例全过**（`448.3s`），typecheck 0 错。
-- 真实启动复验：同一 `C:\voidia-data`（model-profile=deepseek）重新起真实 `chat-supervisor.ts`，serve.log
+- 真实启动复验：同一 `C:\prts-data`（model-profile=deepseek）重新起真实 `chat-supervisor.ts`，serve.log
   首屏已是 `模型：DeepSeek 官方（1M 上下文）`，不再出现 `巩固模型已从 qwen3.8...` 迁移日志，也不再报
   `事实抽取后端不可达 http://127.0.0.1:8080`；S2 停机干净。未启动 Strata（切到本地路径由单测覆盖
   env/target 双向，不把本机 8080 拉起来）。
@@ -248,7 +248,7 @@ Charter 实机回执。四项透明交互与 v2 `tool` call / `action.card` / `r
 - **真机**：临时真实数据根 + 真实 DeepSeek 云 `write` 回合：请求模型 `deepseek-flash`、收到 `tool.call`
   短暂帧、文件写入成功、`context.xray` 有 4 条装配元数据；第二次真实回合调用
   `voidia_task_add_evidence` 后 `provenance` 返回 1 条真实 sha256 标签；随后真实 Undo 删除文件并返回
-  `pre-undo` 保护快照。`C:\voidia-data` 真实 Electron `--shot` 的首屏显示 model `deepseek-flash`。
+  `pre-undo` 保护快照。`C:\prts-data` 真实 Electron `--shot` 的首屏显示 model `deepseek-flash`。
 
 ### A1 · 四项透明交互（voidia-desktop 像素 UI）
 
@@ -258,7 +258,7 @@ Charter 实机回执。四项透明交互与 v2 `tool` call / `action.card` / `r
   turn-end、session 变化、link bootstrap、persona 切换后刷新。
 - **30 秒拍板卡**：`renderApproval()` 显示 `decisionSummary` 的 headline / reason / scope /
   consequence / digestShort / stepNo / taskRevision 与 capability chips；30 秒倒计时只显示，
-  到期不会自动放行/拒绝（无任何 `answer` 自动调用），允许与拒绝仍走原 `window.voidia.answer(callId, allow)`。
+  到期不会自动放行/拒绝（无任何 `answer` 自动调用），允许与拒绝仍走原 `window.prts.answer(callId, allow)`。
 - **来源硬标签**：任务详情 / 总览焦点增加「来源硬标签」；真实查询 `provenance` 逐条展示 path、
   sha256、producedBy、recordedAt、tag/repro 与 owner review；无 evidence 时明确写「无来源标签」。
 - **一键 Undo**：任务详情 / 总览焦点增加「一键 Undo」；`query('snapshots')` 列出快照与受影响文件，

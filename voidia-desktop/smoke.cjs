@@ -9,7 +9,7 @@
 
 const { connectOwnerV2 } = require('./owner-v2-client.cjs')
 
-const dataRoot = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
+const dataRoot = process.env.VOIDIA_DATA_ROOT || 'C:\\prts-data'
 const promptText = process.argv[2] || '用一句话回答：你在线吗'
 const TIMEOUT_MS = 120000
 

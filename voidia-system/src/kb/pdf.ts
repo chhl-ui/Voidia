@@ -8,6 +8,7 @@
  * 扫描版 PDF 没有文本层，这里如实报错（需要 OCR，不在本节点范围内）。
  */
 import { execFile, execFileSync } from 'node:child_process'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 const PY_SCRIPT = `
 import json, sys
@@ -60,7 +61,7 @@ function parsePdfExtractorOutput(filePath: string, raw: string): PdfText {
 }
 
 export function extractPdfText(filePath: string): PdfText {
-  const python = process.env.VOIDIA_PDF_PYTHON ?? 'python'
+  const python = readVoidiaEnv(process.env, 'VOIDIA_PDF_PYTHON') ?? 'python'
   let raw: string
   try {
     raw = execFileSync(python, ['-c', PY_SCRIPT, filePath], {
@@ -81,7 +82,7 @@ export function extractPdfText(filePath: string): PdfText {
 
 /** 非阻塞异步 PDF 文本提取：供 serve 进程内所有者管道 `kb.ingest` 使用，绝不卡死事件循环与 Supervisor 心跳。 */
 export function extractPdfTextAsync(filePath: string): Promise<PdfText> {
-  const python = process.env.VOIDIA_PDF_PYTHON ?? 'python'
+  const python = readVoidiaEnv(process.env, 'VOIDIA_PDF_PYTHON') ?? 'python'
   return new Promise((resolve, reject) => {
     execFile(
       python,

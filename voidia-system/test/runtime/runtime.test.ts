@@ -32,10 +32,10 @@ test('R1: 脚本 write 工具写工作区文件 → 文件存在 + 会话有 too
   let app: Awaited<ReturnType<typeof boot>> | undefined
   try {
     const target = join(t.dir, 'ws', 'a.txt')
-    app = await boot(t, [{ toolCalls: [{ name: 'write', arguments: { file_path: target, content: 'hello-voidia' } }] }, { text: 'done' }])
+    app = await boot(t, [{ toolCalls: [{ name: 'write', arguments: { file_path: target, content: 'hello-prts' } }] }, { text: 'done' }])
     const { events } = await runTurn(app.ctx as Context, 'write the file', { cwd: app.workspace, authority: app.authority })
     assert.ok(existsSync(target), 'a.txt 未创建')
-    assert.equal(readFileSync(target, 'utf8'), 'hello-voidia')
+    assert.equal(readFileSync(target, 'utf8'), 'hello-prts')
     const sessDir = join(app.dataRoot, 'dsh-home', 'sessions')
     if (existsSync(sessDir)) {
       const all = readdirSync(sessDir, { recursive: true }).join('\n')
@@ -130,7 +130,7 @@ test('R4: Supervisor+integrity+真实 main.ts 经认证连上、状态正常、s
     const dbPath = join(dataRoot, 'core.sqlite')
     initCoreDb(dbPath)
 
-    // spec：纯原生受保护 src 树 → voidia upgrade 锚定（零 @deepseek-ai/* 依赖）
+    // spec：纯原生受保护 src 树 → prts upgrade 锚定（零 @deepseek-ai/* 依赖）
     const spec = {
       entries: [],
       trees: ['core', 'engine', 'platform', 'execution', 'ledger', 'audit', 'authority', 'stop', 'supervisor', 'chain', 'integrity', 'cli', 'runtime']

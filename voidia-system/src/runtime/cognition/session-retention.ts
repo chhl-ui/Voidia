@@ -22,6 +22,7 @@
  *    `purgeSessions` 的写锁也会拒删（两道闸不互相替代）。
  */
 import type { SessionEntry } from './session-table.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 /** 默认保留期（天）。30 天足够覆盖「跨月回看」，又不至于让磁盘无限长。 */
 export const DEFAULT_RETENTION_DAYS = 30
@@ -42,7 +43,7 @@ export interface RetentionPolicy {
  * 所以回落默认值并把问题报出来。
  */
 export function resolveRetentionDays(
-  raw: string | undefined = process.env.VOIDIA_SESSION_RETENTION_DAYS,
+  raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_SESSION_RETENTION_DAYS'),
 ): RetentionPolicy {
   if (raw === undefined || raw.trim() === '') return { days: DEFAULT_RETENTION_DAYS, problems: [] }
   const n = Number(raw.trim())

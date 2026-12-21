@@ -17,8 +17,8 @@
 
 | 项 | 值 |
 |---|---|
-| 数据 | `C:/voidia-benchmark/longmemeval/longmemeval_s_cleaned.json`（277,383,467 字节） |
-| 库 | `C:/voidia-benchmark/memory-s.sqlite`（3,012.2 MB，246,607 turn） |
+| 数据 | `C:/prts-benchmark/longmemeval/longmemeval_s_cleaned.json`（277,383,467 字节） |
+| 库 | `C:/prts-benchmark/memory-s.sqlite`（3,012.2 MB，246,607 turn） |
 | 题数 | 479（无 gold 跳过 21） |
 | 指标 | any@8 0.4509 / all@8 0.2714 / any@32 0.5783 / all@32 0.3653 / MRR 0.2806 |
 | 延迟 | 均值 420ms；p50 375 / p95 853 / max 1329 |
@@ -95,7 +95,7 @@
 ### 9.1 实验 E1：全库纯规则三投影 + 纯字面检索（`EMBED=0`）
 - **编译规模与耗时**（58.5s）：`PolicyMem` 扫描 122,336 条用户 turn 产出 `1,325` 条规则（1.5s）；`Timeline` 扫描 246,595 条 turn 产出 `684,710` 条事件（57.0s）；`WorldModel` 因全库 `mem_facts=0` 产出 `0` 条。
 - **479 题全库检索结果**（`COGNITIVE=1`，294.4s）：`any@8 = 45.1% (+0.0pp)`、`all@8 = 27.1% (+0.0pp)`、`any@32 = 58.0% (+0.2pp)`、`MRR = 0.2780 (-0.0026)`，延迟 `p50 = 533ms / p95 = 1175ms`（破 1s 门禁）。
-- **已核实归因**：① 无查询向量时 `PolicyMem` 走字面匹配，无法跨越 `preference` 的零字面重叠盲区（仍 `3.3%`）；② 500 个虚拟用户的会话混在同一 `scope='voidia'` 下生成 `68.4` 万行 `mem_timeline_events`，高频同名实体跨用户串味拉低 `multi-session` `MRR`（`0.1753 → 0.1662`），且 `mem_fts_timeline` 大表扫描将 `p95` 推过 1s（单用户生产库 `C:\voidia-data` 仅 605 行无此膨胀）。
+- **已核实归因**：① 无查询向量时 `PolicyMem` 走字面匹配，无法跨越 `preference` 的零字面重叠盲区（仍 `3.3%`）；② 500 个虚拟用户的会话混在同一 `scope='prts'` 下生成 `68.4` 万行 `mem_timeline_events`，高频同名实体跨用户串味拉低 `multi-session` `MRR`（`0.1753 → 0.1662`），且 `mem_fts_timeline` 大表扫描将 `p95` 推过 1s（单用户生产库 `C:\prts-data` 仅 605 行无此膨胀）。
 
 ### 9.2 实验 E1b：全库 246,607 turn + 仅对 1,319 条 `PolicyMem` 规则建 `bge-m3` 向量
 - **建库耗时**：`1,319` 条 active 规则嵌入仅耗时 `49.6s`（对比 24.6 万条 turn 嵌入的 ~8 小时快约 580 倍）。
@@ -113,7 +113,7 @@
 ### 10.1 冻结件与复现
 
 - 题集：`bench/qa-60-frozen.json`（`schemaVersion=qa-60-v1`，六题型各 10 题，`contentSha256=c96846366b9b7807c92cf1b14f770b22e2243e080713d59ca01d488ce94f5c03`）。
-- 抽样：候选=`s_cleaned` 中该题型且**至少一条 gold**的题（500 题里 21 题无 gold，剔除）；每题按 `sha256('voidia-qa-60-v1|' + question_id)` 升序取前 10；六题型轮转交错写入，任何前缀都均衡（`LIMIT=6` 冒烟恰好每类一题）。
+- 抽样：候选=`s_cleaned` 中该题型且**至少一条 gold**的题（500 题里 21 题无 gold，剔除）；每题按 `sha256('prts-qa-60-v1|' + question_id)` 升序取前 10；六题型轮转交错写入，任何前缀都均衡（`LIMIT=6` 冒烟恰好每类一题）。
 - 冻结守卫：`test/bench/qa-60-frozen.test.ts` 重算 `contentSha256` 并钉题数、题型分布、gold 非空。改样本必须先明说「解冻 v2」。
 - 复现命令：
   ```sh
@@ -123,8 +123,8 @@
 
 ### 10.2 口径（写清才能比）
 
-- 库：`C:/voidia-benchmark/memory-s.sqlite` 的临时副本，`origin` 由 `benchmark` 翻成 `live`（生产检索只读 live；原库不动）。全库 246,607 turn。
-- 装配：`startRuntime` + `runChat`，memory-inject 默认参数（`limit=5`、`summaryQuota=2`、预算裁剪、多步注入）；`voidia_memory_recall` / `voidia_session_recall` 等工具**未禁用**（生产路径如此）。
+- 库：`C:/prts-benchmark/memory-s.sqlite` 的临时副本，`origin` 由 `benchmark` 翻成 `live`（生产检索只读 live；原库不动）。全库 246,607 turn。
+- 装配：`startRuntime` + `runChat`，memory-inject 默认参数（`limit=5`、`summaryQuota=2`、预算裁剪、多步注入）；`prts_memory_recall` / `prts_session_recall` 等工具**未禁用**（生产路径如此）。
 - 作答：`deepseek-official / deepseek-chat`，`temperature=0`（经 `agent/request` 瀑布钉住 `LlmCallConfig.temperature`）。判分：`scripts/eval-longmemeval.py` 的官方模板 + `deepseek-reasoner`。
 - 「命中」的定义：该题 gold turn id 是否出现在**本轮实际注入正文**的 `hit_ids` 里（读 `memory_events` 的 `injection.recorded`），不是检索 top-K 排名口径。gold id 构造与检索脚本同源：`turn-<sha256(qid|sid|ti)[:32]>`。
 
@@ -177,7 +177,7 @@ T1-a 的合入判据（PLAN-10 §T1-a）以本轮为对照，必须同时满足�
 2. 同题集、同口径重跑 `qa-60`，配对比较（McNemar）**净胜 ≥6 题且退化 ≤1 题**；
 3. `scripts/verify-v1-06-extract.mjs` 与删除级联测试 100% 通过。
 
-本轮基线：`46.7%（28/60）`，自动注入覆盖 `22/60`。逐题证据在 `C:/voidia-benchmark/qa-60-baseline-2026-11-23/`（`progress.jsonl`、`summary.json`、判分结果 `hyp-qa60.jsonl.eval-results-*`）。
+本轮基线：`46.7%（28/60）`，自动注入覆盖 `22/60`。逐题证据在 `C:/prts-benchmark/qa-60-baseline-2026-11-23/`（`progress.jsonl`、`summary.json`、判分结果 `hyp-qa60.jsonl.eval-results-*`）。
 
 ## 11 Native Engine v2 Step 1 隔离复测
 

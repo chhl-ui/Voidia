@@ -17,8 +17,8 @@ import assert from 'node:assert/strict'
 import { loadApiKey } from '../../src/cli/secret.ts'
 import type { SecretDeps } from '../../src/cli/secret.ts'
 
-const TARGET = 'VOIDIA/DeepSeek'
-const KEYFILE = 'C:\\voidia-data\\secrets\\deepseek.key'
+const TARGET = 'Voidia/DeepSeek'
+const KEYFILE = 'C:\\prts-data\\secrets\\deepseek.key'
 const ENV = 'DEEPSEEK_API_KEY'
 
 function deps(o: {

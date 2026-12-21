@@ -26,7 +26,7 @@ const {
   listDirectory,
   previewFile,
 } = require('../workspace-fs.cjs')
-const VOIDIA_WORKSPACE = process.env.VOIDIA_WORKSPACE || 'C:\\voidia-workspace'
+const VOIDIA_WORKSPACE = process.env.VOIDIA_WORKSPACE || 'C:\\prts-workspace'
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3)
 const THEME = arg('theme') || 'pixel'
@@ -57,12 +57,12 @@ const NOTE_BODIES = {
 
 const MOCK_KB_DOCS = [
   { docId: 'kbdoc-opt01', uri: 'kb://papers/freeform-singlet.pdf', title: 'freeform-singlet.pdf', contentSha256: 'abc123', sourceTrust: 'external', tags: ['optics', 'freeform'], chunkCount: 18, byteLength: 24500, updatedAtMs: now - 3 * H },
-  { docId: 'kbdoc-opt02', uri: 'kb-dir://C:/voidia-workspace/docs/optics-manual.md', title: 'optics-manual.md', contentSha256: 'def456', sourceTrust: 'local', tags: ['manual'], chunkCount: 6, byteLength: 4200, updatedAtMs: now - 12 * H },
+  { docId: 'kbdoc-opt02', uri: 'kb-dir://C:/prts-workspace/docs/optics-manual.md', title: 'optics-manual.md', contentSha256: 'def456', sourceTrust: 'local', tags: ['manual'], chunkCount: 6, byteLength: 4200, updatedAtMs: now - 12 * H },
 ]
 
 const DATA = {
   sandbox: { mode: 'workspace-write' },
-  persona: { active: 'voidia', presets: ['priestess', 'voidia'] },
+  persona: { active: 'prts', presets: ['priestess', 'prts'] },
   model: {
     profile: 'deepseek',
     profileLabel: 'DeepSeek 官方（1M 上下文）',
@@ -96,7 +96,7 @@ const DATA = {
     currentSessionId: SESSION,
     boundTaskId: 'tsk_01JCX3',
     tasks: [
-      { id: 'tsk_01JCX3', revision: 7, title: '整理本周光学仿真数据并出摘要', objective: '把 C:\\voidia-workspace\\zemax 下本周 12 组仿真结果汇总成一页摘要，标出 MTF 低于 0.3 的组。', phase: 'verifying', acceptance: { kind: 'owner-confirm' }, budget: { maxCostUsd: 2, maxRounds: 40 }, usage: { costUsd: 1.84, rounds: 23, ms: 1260000 }, resume: { lastCompletedStep: 5, next: '等待博士验收', open: [] }, createdAt: now - 26 * H, updatedAt: now - 0.4 * H },
+      { id: 'tsk_01JCX3', revision: 7, title: '整理本周光学仿真数据并出摘要', objective: '把 C:\\prts-workspace\\zemax 下本周 12 组仿真结果汇总成一页摘要，标出 MTF 低于 0.3 的组。', phase: 'verifying', acceptance: { kind: 'owner-confirm' }, budget: { maxCostUsd: 2, maxRounds: 40 }, usage: { costUsd: 1.84, rounds: 23, ms: 1260000 }, resume: { lastCompletedStep: 5, next: '等待博士验收', open: [] }, createdAt: now - 26 * H, updatedAt: now - 0.4 * H },
       { id: 'tsk_01JCW9', revision: 3, title: '核对 voidia-desktop 玻璃盒与 ADR-14 契约', objective: '逐项核对 owner/mutate、state/patch、action.card 与双人格视图同步。', phase: 'active', acceptance: { kind: 'owner-confirm' }, budget: { maxCostUsd: 1.5, maxRounds: 20 }, usage: { costUsd: 0.21, rounds: 4, ms: 300000 }, resume: { lastCompletedStep: 2, next: '验证设备确认令牌卡片', open: ['核对普瑞赛斯留言解锁交互', '检查窄窗抽屉过渡'] }, createdAt: now - 3 * H, updatedAt: now - 1 * H },
       { id: 'tsk_01JCV2', revision: 1, title: '下周组会材料提纲', objective: '模型草拟，等博士激活执行。', phase: 'draft', acceptance: { kind: 'owner-confirm' }, budget: {}, usage: { costUsd: 0, rounds: 0, ms: 0 }, resume: { lastCompletedStep: null, next: null, open: [] }, createdAt: now - 0.5 * H, updatedAt: now - 0.5 * H },
       { id: 'tsk_01JCQ8', revision: 9, title: '清理 voidia-workspace 的临时 ACL 目录', objective: '删除 voidia-test-acl-jt-* 遗留目录。', phase: 'blocked', blockedReason: { code: 'BUDGET', message: '轮次预算已用尽' }, acceptance: { kind: 'checks', checks: [] }, budget: { maxRounds: 10 }, usage: { costUsd: 0.4, rounds: 10, ms: 900000 }, resume: { lastCompletedStep: 2, next: '列出剩余目录', open: [] }, createdAt: now - 50 * H, updatedAt: now - 20 * H },
@@ -107,7 +107,7 @@ const DATA = {
     currentSessionId: SESSION,
     sessions: [
       { sessionId: SESSION, title: '光学仿真工作台联调', turnCount: 4, preview: '核对玻璃盒工作台与工具遥测视图', live: true, onDisk: true, synthetic: false, lastModifiedMs: now - 60000 },
-      { sessionId: 'voidia-serve-8832-mx71x7ld', title: '打包 Word/Excel/PPT 办公工具箱', turnCount: 17, preview: '安装 python-pptx 并打包完成 C:\\voidia-workspace\\office_tool', live: false, onDisk: true, synthetic: false, lastModifiedMs: now - 5 * H },
+      { sessionId: 'voidia-serve-8832-mx71x7ld', title: '打包 Word/Excel/PPT 办公工具箱', turnCount: 17, preview: '安装 python-pptx 并打包完成 C:\\prts-workspace\\office_tool', live: false, onDisk: true, synthetic: false, lastModifiedMs: now - 5 * H },
       { sessionId: 'voidia-serve-19028-mx6rhjfm', title: '分批次学习《应用光学》', turnCount: 16, preview: '已完成第1-4章，第5-22章待学习', live: false, onDisk: true, synthetic: false, lastModifiedMs: now - 22 * H },
       { sessionId: 'voidia-serve-17003', title: '继续 Zemax 插件修复', turnCount: 26, preview: '已核对公差表并修复导出脚本', live: false, onDisk: true, synthetic: false, lastModifiedMs: now - 48 * H },
       { sessionId: 'subtask-bg-opt01', live: false, onDisk: true, synthetic: true, lastModifiedMs: now - 3 * H },
@@ -129,12 +129,12 @@ const DATA = {
       {
         summaryId: 'sum_optics_01',
         subjectId: 'voidia-serve-19028-mx6rhjfm',
-        text: '任务ID：app_optics_learning\n产物文件路径：C:\\voidia-workspace\\app_optics_text\\chapters\\\n当前状态：已完成第1-4章学习，第5-22章待学习\n下一步待办：继续学习第五章（光学系统中的光阑）',
+        text: '任务ID：app_optics_learning\n产物文件路径：C:\\prts-workspace\\app_optics_text\\chapters\\\n当前状态：已完成第1-4章学习，第5-22章待学习\n下一步待办：继续学习第五章（光学系统中的光阑）',
         generatedAtMs: now - 22 * H,
       },
     ],
     recentSessions: [
-      { sessionId: 'voidia-serve-8832-mx71x7ld', title: '打包 Word/Excel/PPT 办公工具箱', live: false, onDisk: true, turnCount: 17, lastModifiedMs: now - 5 * H, firstText: '你现在能操弄 word excel powerpoint 吗', lastUserText: '打包放进 workspace 吧', lastAssistantText: '已完成 python-pptx 安装并打包至 C:\\voidia-workspace\\office_tool\\，附带 CLI 与验证样例。', hasSummary: false },
+      { sessionId: 'voidia-serve-8832-mx71x7ld', title: '打包 Word/Excel/PPT 办公工具箱', live: false, onDisk: true, turnCount: 17, lastModifiedMs: now - 5 * H, firstText: '你现在能操弄 word excel powerpoint 吗', lastUserText: '打包放进 workspace 吧', lastAssistantText: '已完成 python-pptx 安装并打包至 C:\\prts-workspace\\office_tool\\，附带 CLI 与验证样例。', hasSummary: false },
       { sessionId: 'voidia-serve-19028-mx6rhjfm', title: '分批次学习《应用光学》', live: false, onDisk: true, turnCount: 16, lastModifiedMs: now - 22 * H, firstText: '资料过大你分批次学习一下', lastUserText: '先学到这里，记好进度', lastAssistantText: '已归档《应用光学》第1-4章笔记，下次从第五章光阑继续。', hasSummary: true },
       { sessionId: 'voidia-serve-17003', title: '继续 Zemax 插件修复', live: false, onDisk: true, turnCount: 26, lastModifiedMs: now - 48 * H, firstText: '继续修 zemax 插件导出乱码', lastUserText: '测一下 UTF-8 BOM', lastAssistantText: '已修复 GBK/UTF-8 编码转换并通过 12 组样本回归。', hasSummary: false },
     ],
@@ -153,7 +153,7 @@ const DATA = {
       source: 'memory',
       turns: [
         { role: 'user', text: '把 Word、Excel、PPT 三个生成脚本整合成一个工具目录，测试通过后打包放进 workspace。', occurredAtMs: now - 6 * H },
-        { role: 'assistant', text: '收到，博士。我先核对环境依赖并搭建 `C:\\voidia-workspace\\office_tool\\`：\n\n- `docx_builder.py`：支持封面、目录与表格样式\n- `xlsx_builder.py`：支持多 Sheet 与公式校验\n- `pptx_builder.py`：支持模板母版与图表插入\n\n已全部通过本地验证，产物位于 `C:\\voidia-workspace\\office_tool\\`。', occurredAtMs: now - 5.8 * H },
+        { role: 'assistant', text: '收到，博士。我先核对环境依赖并搭建 `C:\\prts-workspace\\office_tool\\`：\n\n- `docx_builder.py`：支持封面、目录与表格样式\n- `xlsx_builder.py`：支持多 Sheet 与公式校验\n- `pptx_builder.py`：支持模板母版与图表插入\n\n已全部通过本地验证，产物位于 `C:\\prts-workspace\\office_tool\\`。', occurredAtMs: now - 5.8 * H },
         { role: 'user', text: '很好，下次顺便把组会模板也放进去。', occurredAtMs: now - 5.1 * H },
         { role: 'assistant', text: '已记下，下次继续时直接补充组会母版与自动图表脚本。', occurredAtMs: now - 5 * H },
       ],
@@ -223,7 +223,7 @@ const DATA = {
     jobs: [
       {
         jobId: 'bg_opt_01', taskId: 'tsk_01JCW9', parentSessionId: SESSION, sessionId: 'subtask-bg-opt01',
-        workDir: 'C:\\voidia-workspace\\.voidia-subtask\\bg_opt_01',
+        workDir: 'C:\\prts-workspace\\.voidia-subtask\\bg_opt_01',
         prompt: '核对远端光学材料反射率表并写回摘要', status: 'blocked',
         actionCard: { cardId: 'card_bg_01', taskId: 'tsk_01JCW9', sessionId: 'subtask-bg-opt01', tool: 'voidia_web_fetch', capabilities: ['net.fetch:refractiveindex.info'], reason: '需访问外部光学折射率数据库', phase: 'blocked', createdAtMs: now - 180000 },
         createdAtMs: now - 300000, startedAtMs: now - 280000, finishedAtMs: now - 180000,
@@ -280,7 +280,7 @@ const DATA = {
     hits: [
       { id: 'fact_a1c9', kind: 'fact', time: '2026-10-29T14:02:00.000Z', text: `博士偏好：交付要成套（设计依据＋验证步骤＋选型取舍），与「${q}」相关` },
       { id: 'fact_9e02', kind: 'profile', time: null, text: '博士的显卡是 RTX 5080，16 GB 显存' },
-      { id: 'sum_33f1', kind: 'summary', time: '2026-11-05T09:30:00.000Z', text: '会话摘要：讨论 VOIDIA 桌面端玻璃盒工作台与双人格自适应视图' },
+      { id: 'sum_33f1', kind: 'summary', time: '2026-11-05T09:30:00.000Z', text: '会话摘要：讨论 Voidia 桌面端玻璃盒工作台与双人格自适应视图' },
     ],
   }),
   kb: (q, args) => {
@@ -295,7 +295,7 @@ const DATA = {
       'kbdoc-opt02#c1': {
         chunk: { chunkId: 'kbdoc-opt02#c1', docId: 'kbdoc-opt02', chunkIndex: 1, heading: 'Tolerancing', page: null, text: 'Compensator back focal length shift is bounded within +/- 0.15 mm under Monte Carlo perturbation.', charStart: 380, charEnd: 478, tokenEstimate: 24 },
         document: docs[1],
-        citation: '[kb:kb-dir://C:/voidia-workspace/docs/optics-manual.md#chunk-1]',
+        citation: '[kb:kb-dir://C:/prts-workspace/docs/optics-manual.md#chunk-1]',
       },
     }
     if (args?.chunkId) {
@@ -303,7 +303,7 @@ const DATA = {
     }
     const allHits = [
       { chunkId: 'kbdoc-opt01#c4', docId: 'kbdoc-opt01', uri: 'kb://papers/freeform-singlet.pdf', title: 'freeform-singlet.pdf', sourceTrust: 'external', tags: ['optics'], chunkIndex: 4, heading: '3.2 MTF Evaluation', page: 5, snippet: 'RMS wavefront error converges below 0.04 waves at 587.6 nm across the 18 degree FOV.', citation: '[kb:kb://papers/freeform-singlet.pdf#chunk-4]', score: 1.8 },
-      { chunkId: 'kbdoc-opt02#c1', docId: 'kbdoc-opt02', uri: 'kb-dir://C:/voidia-workspace/docs/optics-manual.md', title: 'optics-manual.md', sourceTrust: 'local', tags: ['manual'], chunkIndex: 1, heading: 'Tolerancing', page: null, snippet: 'Compensator back focal length shift is bounded within +/- 0.15 mm.', citation: '[kb:kb-dir://C:/voidia-workspace/docs/optics-manual.md#chunk-1]', score: 1.2 },
+      { chunkId: 'kbdoc-opt02#c1', docId: 'kbdoc-opt02', uri: 'kb-dir://C:/prts-workspace/docs/optics-manual.md', title: 'optics-manual.md', sourceTrust: 'local', tags: ['manual'], chunkIndex: 1, heading: 'Tolerancing', page: null, snippet: 'Compensator back focal length shift is bounded within +/- 0.15 mm.', citation: '[kb:kb-dir://C:/prts-workspace/docs/optics-manual.md#chunk-1]', score: 1.2 },
     ]
     const trimmed = String(q || '').trim()
     const hits = trimmed === '' ? [] : allHits.filter((h) => (h.snippet + h.title + (h.heading || '')).toLowerCase().includes(trimmed.toLowerCase()) || true)
@@ -344,7 +344,7 @@ const DATA = {
     },
   },
   trial: {
-    dataRoot: 'C:\\voidia-data',
+    dataRoot: 'C:\\prts-data',
     generatedAt: new Date(now).toISOString(),
     activeProfile: 'deepseek',
     sinceMs: now - 7 * 24 * H,
@@ -399,12 +399,12 @@ const DATA = {
       items: [
         {
           id: `${taskId}:evidence:0`, kind: 'evidence', source: 'ledger.evidence',
-          path: 'C:\\voidia-workspace\\tasks\\zemax-summary.md', sha256: shaA, tag: `file-sha256:${shaA}`,
+          path: 'C:\\prts-workspace\\tasks\\zemax-summary.md', sha256: shaA, tag: `file-sha256:${shaA}`,
           producedBy: 'tool:write', recordedAt: now - 3500000,
         },
         {
           id: `${taskId}:evidence:1`, kind: 'evidence', source: 'ledger.evidence',
-          path: 'C:\\voidia-workspace\\tasks\\mtf-table.csv', sha256: shaB, tag: `file-sha256:${shaB}`,
+          path: 'C:\\prts-workspace\\tasks\\mtf-table.csv', sha256: shaB, tag: `file-sha256:${shaB}`,
           producedBy: 'tool:pwsh', recordedAt: now - 4200000,
         },
       ],
@@ -419,12 +419,12 @@ const DATA = {
       snapshots: [
         {
           snapshotId: 'snap-optics-0002', taskId, stepNo: 5, backend: 'shadow-git', kind: 'pre-write', toolName: 'write',
-          ref: 'refs/voidia/snap-optics-0002', workspaceHash: 'f3a1c2d4', affectedPaths: ['tasks/zemax-summary.md', 'tasks/mtf-table.csv'],
+          ref: 'refs/prts/snap-optics-0002', workspaceHash: 'f3a1c2d4', affectedPaths: ['tasks/zemax-summary.md', 'tasks/mtf-table.csv'],
           createdAt: now - 3600000,
         },
         {
           snapshotId: 'snap-optics-0001', taskId, stepNo: 3, backend: 'shadow-git', kind: 'pre-write', toolName: 'pwsh',
-          ref: 'refs/voidia/snap-optics-0001', workspaceHash: '1b2c3d4e', affectedPaths: ['tasks/zemax-summary.md'],
+          ref: 'refs/prts/snap-optics-0001', workspaceHash: '1b2c3d4e', affectedPaths: ['tasks/zemax-summary.md'],
           createdAt: now - 7200000,
         },
       ],
@@ -439,34 +439,34 @@ const DATA = {
 // ---------------------------------------------------------------- 脚本与截图
 
 const BASE_SCRIPT = [
-  [900, host('voidia — 已连接（预览）。\n')],
+  [900, host('prts — 已连接（预览）。\n')],
   [900, status('idle')],
 ]
 const SCRIPT = SCENARIO === 'offline'
   ? [
-      [600, { type: 'link', state: 'retry', attempt: 1, delayMs: 1000, message: 'ENOENT C:\\voidia-data\\terminal.endpoint' }],
-      [1700, { type: 'link', state: 'retry', attempt: 2, delayMs: 2000, message: 'ENOENT C:\\voidia-data\\terminal.endpoint' }],
-      [3800, { type: 'link', state: 'retry', attempt: 3, delayMs: 3000, message: 'ENOENT C:\\voidia-data\\terminal.endpoint' }],
+      [600, { type: 'link', state: 'retry', attempt: 1, delayMs: 1000, message: 'ENOENT C:\\prts-data\\terminal.endpoint' }],
+      [1700, { type: 'link', state: 'retry', attempt: 2, delayMs: 2000, message: 'ENOENT C:\\prts-data\\terminal.endpoint' }],
+      [3800, { type: 'link', state: 'retry', attempt: 3, delayMs: 3000, message: 'ENOENT C:\\prts-data\\terminal.endpoint' }],
     ]
 : SCENARIO === 'pixel-motion'
   ? [
-      [600, { type: 'link', state: 'up', message: 'C:\\voidia-data' }],
-      [650, host('voidia — 点阵工作台动效验证。\n')],
+      [600, { type: 'link', state: 'up', message: 'C:\\prts-data' }],
+      [650, host('prts — 点阵工作台动效验证。\n')],
       [650, status('idle')],
     ]
 : SCENARIO === 'react-approval'
   ? [
-      [600, { type: 'link', state: 'up', message: 'C:\\voidia-data' }],
-      [650, host('voidia — 审批卡片验证。\n')],
+      [600, { type: 'link', state: 'up', message: 'C:\\prts-data' }],
+      [650, host('prts — 审批卡片验证。\n')],
       [650, status('idle')],
       [1200, {
         type: 'approval.request', callId: 'ra-approval-1', approvalId: 'appr-ra-1', tool: 'pwsh',
-        capabilities: ['shell.exec', 'fs.write:C:\\voidia-workspace'],
+        capabilities: ['shell.exec', 'fs.write:C:\\prts-workspace'],
         reason: '模型请求在工作区写入验证文件',
         decisionSummary: {
           headline: '允许 pwsh 写入验证文件？',
           reason: '本轮会在工作区写入 1 个像素工作台审批回归验证文件（verify.txt）。',
-          scope: ['shell.exec', 'fs.write:C:\\voidia-workspace\\verify.txt'],
+          scope: ['shell.exec', 'fs.write:C:\\prts-workspace\\verify.txt'],
           consequence: '仅批准这一次调用，不产生持久授权；拒绝则本次调用不执行。',
           digestShort: '7c2f9a10b1e2d3c4', stepNo: 3, taskRevision: 12,
         },
@@ -475,15 +475,15 @@ const SCRIPT = SCENARIO === 'offline'
     ]
 : (SCENARIO === 'workbench' || SCENARIO === 'pixel' || SCENARIO === 'pixel-projects' || SCENARIO === 'pixel-actions' || SCENARIO === 'pixel-approval' || SCENARIO === 'pixel-wide' || SCENARIO === 'pixel-a1')
     ? [
-        [600, { type: 'link', state: 'up', message: 'C:\\voidia-data' }],
-        [650, host('voidia — 已连接（玻璃盒预览）。\n')],
+        [600, { type: 'link', state: 'up', message: 'C:\\prts-data' }],
+        [650, host('prts — 已连接（玻璃盒预览）。\n')],
         [650, status('idle')],
         [1600, host('[voidia] 当前沙箱档位：区内修改（workspace-write）\n')],
         [1700, { type: 'action.card', cardId: 'card_demo_1', taskId: 'tsk_01JCQ8', sessionId: SESSION, tool: 'pwsh', capabilities: ['shell.exec'], reason: '后台长任务轮次预算耗尽并进入阻塞态，等待博士解除阻塞或调整预算', phase: 'blocked', createdAtMs: now - 120000 }],
-        [1900, { type: 'tool', phase: 'call', callId: `w1-${ts}`, name: 'read', detail: '{"path":"C:\\\\voidia-workspace\\\\paraxial.py"}', kind: 'read', title: 'paraxial.py L1–24', preview: { path: 'C:\\voidia-workspace\\paraxial.py' } }],
-        [2040, { type: 'tool', phase: 'result', callId: `w1-${ts}`, name: 'read', detail: '', isError: false, kind: 'read', summary: '读取 12 / 48 行', durationMs: 140, preview: { path: 'C:\\voidia-workspace\\paraxial.py', lang: 'python', offset: 1, totalLines: 48, output: 'def paraxial_image(n, n_p, r, l):\n    # 高斯像距公式\n    return n_p / ((n_p - n) / r + n / l)\n' } }],
-        [2080, { type: 'tool', phase: 'call', callId: `w2-${ts}`, name: 'edit', detail: '{"path":"C:\\\\voidia-workspace\\\\paraxial.py"}', kind: 'edit', title: 'paraxial.py', preview: { path: 'C:\\voidia-workspace\\paraxial.py' } }],
-        [2220, { type: 'tool', phase: 'result', callId: `w2-${ts}`, name: 'edit', detail: '', isError: false, kind: 'edit', summary: '修改 +3 -1 行', durationMs: 140, preview: { path: 'C:\\voidia-workspace\\paraxial.py', diffs: [{ path: 'C:\\voidia-workspace\\paraxial.py', oldText: 'def paraxial_image(n, n_p, r, l):\n    return n_p / ((n_p - n) / r + n / l)', newText: 'def paraxial_image(n, n_p, r, l):\n    denom = (n_p - n) / r + n / l\n    if abs(denom) < 1e-12:\n        return float("inf")\n    return n_p / denom' }] } }],
+        [1900, { type: 'tool', phase: 'call', callId: `w1-${ts}`, name: 'read', detail: '{"path":"C:\\\\prts-workspace\\\\paraxial.py"}', kind: 'read', title: 'paraxial.py L1–24', preview: { path: 'C:\\prts-workspace\\paraxial.py' } }],
+        [2040, { type: 'tool', phase: 'result', callId: `w1-${ts}`, name: 'read', detail: '', isError: false, kind: 'read', summary: '读取 12 / 48 行', durationMs: 140, preview: { path: 'C:\\prts-workspace\\paraxial.py', lang: 'python', offset: 1, totalLines: 48, output: 'def paraxial_image(n, n_p, r, l):\n    # 高斯像距公式\n    return n_p / ((n_p - n) / r + n / l)\n' } }],
+        [2080, { type: 'tool', phase: 'call', callId: `w2-${ts}`, name: 'edit', detail: '{"path":"C:\\\\prts-workspace\\\\paraxial.py"}', kind: 'edit', title: 'paraxial.py', preview: { path: 'C:\\prts-workspace\\paraxial.py' } }],
+        [2220, { type: 'tool', phase: 'result', callId: `w2-${ts}`, name: 'edit', detail: '', isError: false, kind: 'edit', summary: '修改 +3 -1 行', durationMs: 140, preview: { path: 'C:\\prts-workspace\\paraxial.py', diffs: [{ path: 'C:\\prts-workspace\\paraxial.py', oldText: 'def paraxial_image(n, n_p, r, l):\n    return n_p / ((n_p - n) / r + n / l)', newText: 'def paraxial_image(n, n_p, r, l):\n    denom = (n_p - n) / r + n / l\n    if abs(denom) < 1e-12:\n        return float("inf")\n    return n_p / denom' }] } }],
         [2260, { type: 'tool', phase: 'call', callId: `w3-${ts}`, name: 'pwsh', detail: '{"command":"python -m pytest tests/test_paraxial.py -q"}', kind: 'shell', title: 'python -m pytest tests/test_paraxial.py -q', preview: { lang: 'pwsh', command: 'python -m pytest tests/test_paraxial.py -q' } }],
         [2420, { type: 'tool', phase: 'result', callId: `w3-${ts}`, name: 'pwsh', detail: '', isError: false, kind: 'shell', summary: 'exit 0 · 2 行', durationMs: 160, exitCode: 0, preview: { lang: 'pwsh', command: 'python -m pytest tests/test_paraxial.py -q', output: '6 passed in 0.14s\n[exit code: 0]' } }],
         [2480, delta('## 光学仿真与工作台状态\n\n收到，博士。已完成 `paraxial.py` 零除保护与回归测试，支持表格、公式与代码高亮：\n\n| 模块 | 版本 | 状态 |\n| :--- | :---: | ---: |\n| `python-docx` | 1.2.0 | 就绪 |\n| `openpyxl` | 3.1.5 | 就绪 |\n| `python-pptx` | 1.0.2 | 就绪 |\n\n球面折射高斯公式（本月剩余 $4.94/$5.00）：\n\n$$\\frac{n\'}{l\'} - \\frac{n}{l} = \\frac{n\' - n}{r}$$\n\n- [x] 启动即展示上次工作脉络与历史回看\n- [x] 战术工具遥测盒（光谱条 · Diff · 终端高亮）')],
@@ -491,20 +491,20 @@ const SCRIPT = SCENARIO === 'offline'
         [2620, status('idle')],
       ]
     : SCENARIO === 'pages' || SCENARIO === 'qtimeout'
-      ? [[300, { type: 'link', state: 'up', message: 'C:\\voidia-data' }], ...BASE_SCRIPT]
+      ? [[300, { type: 'link', state: 'up', message: 'C:\\prts-data' }], ...BASE_SCRIPT]
       : [
-          [900, { type: 'link', state: 'up', message: 'C:\\voidia-data' }],
+          [900, { type: 'link', state: 'up', message: 'C:\\prts-data' }],
           ...BASE_SCRIPT,
           [2000, host('[voidia] 当前沙箱档位：区内修改（workspace-write）\n')],
           [2200, delta('收到，博士。我先看一下工作区里')],
           [2350, delta(' voidia-desktop 的渲染层结构。')],
-          [2450, { type: 'tool', phase: 'call', callId: `c1-${ts}`, name: 'read', detail: '{"path":"C:\\\\voidia-workspace\\\\README.md"}' }],
+          [2450, { type: 'tool', phase: 'call', callId: `c1-${ts}`, name: 'read', detail: '{"path":"C:\\\\prts-workspace\\\\README.md"}' }],
           [2700, { type: 'tool', phase: 'result', callId: `c1-${ts}`, name: 'read', detail: '' }],
           [2750, { type: 'tool', phase: 'call', callId: `c2-${ts}`, name: 'pwsh', detail: '{"command":"Get-ChildItem -Recurse renderer | Measure-Object"}' }],
           [2900, delta('\n\n读取完成：README 记录了启动方式与验证命令。')],
-          [3000, { type: 'tool', phase: 'call', callId: `c3-${ts}`, name: 'write', detail: '{"path":"C:\\\\voidia-workspace\\\\notes.md"}' }],
+          [3000, { type: 'tool', phase: 'call', callId: `c3-${ts}`, name: 'write', detail: '{"path":"C:\\\\prts-workspace\\\\notes.md"}' }],
           [3050, { type: 'tool', phase: 'result', callId: `c3-${ts}`, name: 'write', detail: '拒绝访问。', isError: true }],
-          [4200, { type: 'approval.request', callId: `a1-${ts}`, tool: 'pwsh', capabilities: ['shell.exec', 'fs.read:C:\\voidia-workspace'], reason: '模型请求在工作区执行命令：Get-ChildItem -Recurse renderer | Measure-Object' }],
+          [4200, { type: 'approval.request', callId: `a1-${ts}`, tool: 'pwsh', capabilities: ['shell.exec', 'fs.read:C:\\prts-workspace'], reason: '模型请求在工作区执行命令：Get-ChildItem -Recurse renderer | Measure-Object' }],
           [4200, status('awaiting-approval')],
         ]
 
@@ -512,12 +512,12 @@ if (SCENARIO === 'pixel-approval') {
   SCRIPT.push(
     [3500, {
       type: 'approval.request', callId: 'px-approval-1', approvalId: 'appr-px-1', tool: 'pwsh',
-      capabilities: ['shell.exec', 'fs.write:C:\\voidia-workspace'],
+      capabilities: ['shell.exec', 'fs.write:C:\\prts-workspace'],
       reason: '模型请求在工作区写入验证文件（像素工作台审批回归）',
       decisionSummary: {
         headline: '允许 pwsh 写入验证文件？',
         reason: '本轮会在工作区写入 1 个像素工作台审批回归验证文件（verify.txt）。',
-        scope: ['shell.exec', 'fs.write:C:\\voidia-workspace\\verify.txt'],
+        scope: ['shell.exec', 'fs.write:C:\\prts-workspace\\verify.txt'],
         consequence: '仅批准这一次调用，不产生持久授权；拒绝则本次调用不执行。',
         digestShort: '7c2f9a10b1e2d3c4', stepNo: 3, taskRevision: 12,
       },
@@ -530,12 +530,12 @@ if (SCENARIO === 'pixel-a1') {
   SCRIPT.push(
     [7300, {
       type: 'approval.request', callId: 'px-a1-approval', approvalId: 'appr-a1-1', tool: 'pwsh',
-      capabilities: ['shell.exec', 'fs.write:C:\\voidia-workspace\\tasks\\mtf-table.csv'],
+      capabilities: ['shell.exec', 'fs.write:C:\\prts-workspace\\tasks\\mtf-table.csv'],
       reason: '模型请求写入 MTF 汇总表',
       decisionSummary: {
         headline: '允许 pwsh 写入 MTF 汇总表？',
         reason: '本轮会覆盖 tasks/mtf-table.csv，并把 12 组仿真中 MTF 低于 0.3 的 3 组标出来。',
-        scope: ['shell.exec', 'fs.write:C:\\voidia-workspace\\tasks\\mtf-table.csv'],
+        scope: ['shell.exec', 'fs.write:C:\\prts-workspace\\tasks\\mtf-table.csv'],
         consequence: '仅批准这一次调用，不产生持久授权；拒绝则本次调用不执行。',
         digestShort: '9f1c2e3a4b5d6e7f', stepNo: 5, taskRevision: 7,
       },
@@ -618,7 +618,7 @@ const MOTION_SEND_JS = `(async () => {
   while (Date.now() - t0 < 1950) {
     const cur = document.querySelector('.msg-ai .tw-cursor');
     const body = document.querySelector('.msg-ai .msg-body');
-    const last = [...P.state.streams.voidia].filter((x) => x.type === 'assistant').at(-1);
+    const last = [...P.state.streams.prts].filter((x) => x.type === 'assistant').at(-1);
     samples.push({
       ms: Date.now() - t0,
       cursorExists: !!cur,
@@ -643,7 +643,7 @@ const MOTION_FINAL_JS = `(() => {
   for (const x of seq) {
     if (x.cursorVisible !== prev) { vis.push({ ms: x.ms, visible: x.cursorVisible, shown: x.shown }); prev = x.cursorVisible }
   }
-  const last = [...P.state.streams.voidia].filter((x) => x.type === 'assistant').at(-1);
+  const last = [...P.state.streams.prts].filter((x) => x.type === 'assistant').at(-1);
   return {
     sampleCount: s.length, firstCursorMs: firstCursor >= 0 ? s[firstCursor].ms : null,
     visibilityTransitions: vis,
@@ -670,7 +670,7 @@ const SHOT_BANK = {
     [9900, 'wb-02d-transcript', `document.getElementById('btn-focus')?.click(); document.getElementById('rail-toggle')?.click(); setTimeout(() => window.WB.openTranscriptModal('voidia-serve-8832-mx71x7ld', '打包 Word/Excel/PPT 办公工具箱'), 150)`],
     [11000, 'wb-03-tasks', `document.getElementById('modal-no')?.click(); setTimeout(() => document.querySelector('[data-panel=tasks]').click(), 120)`],
     [12100, 'wb-06-priestess', `document.querySelector('[data-persona=priestess]').click()`],
-    [13200, 'wb-07-sessions', `document.querySelector('[data-persona=voidia]').click(); setTimeout(() => document.querySelector('[data-panel=sessions]').click(), 180)`],
+    [13200, 'wb-07-sessions', `document.querySelector('[data-persona=prts]').click(); setTimeout(() => document.querySelector('[data-panel=sessions]').click(), 180)`],
     [14300, 'wb-10-health', `document.querySelector('[data-panel=health]').click()`],
   ],
   full: [[350, '01-boot'], [1100, '02-boot-ok'], [3200, '03-chat'], [5600, '04-approval'], [7600, '05-after'], [8600, '06-palette']],
@@ -796,7 +796,7 @@ const SHOT_BANK = {
       if (!card) return 'no-card';
       const timer = card.querySelector('[role="timer"]');
       const h2 = card.querySelector('h2');
-      return { timer: timer ? timer.textContent : null, headline: h2 ? h2.textContent : null, consequence: card.textContent.includes('仅批准这一次调用'), meta: card.textContent.includes('7c2f9a10b1e2d3c4'), scope: card.textContent.includes('fs.write:C:\\\\voidia-workspace\\\\verify.txt') };
+      return { timer: timer ? timer.textContent : null, headline: h2 ? h2.textContent : null, consequence: card.textContent.includes('仅批准这一次调用'), meta: card.textContent.includes('7c2f9a10b1e2d3c4'), scope: card.textContent.includes('fs.write:C:\\\\prts-workspace\\\\verify.txt') };
     })()`],
     [3400, 'ra-03-allow-y', `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true })); return 'y'; })()`],
     [4400, 'ra-04-after-y', `(() => ({ cards: document.querySelectorAll('[role="alertdialog"]').length, phase: document.querySelector('header') ? document.querySelector('header').textContent.includes('IDLE') : null }))()`],
@@ -901,7 +901,7 @@ const SHOT_BANK = {
       const inp = document.getElementById('input'); inp.value = '检查当前任务状态';
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('sendBtn').click(); await wait(900);
-      const last = P.state.streams.voidia.at(-1);
+      const last = P.state.streams.prts.at(-1);
       return { lastType: last && last.type, lastText: (last && last.text || '').slice(0, 80), busy: P.state.busy, turns: P.state.stats.turns };
     })()`],
     [7400, 'pa-05-model-effort', `(async()=>{
@@ -920,7 +920,7 @@ const SHOT_BANK = {
       const P = window.__VOIDIA_PIXEL__; const wait = ms => new Promise(r => setTimeout(r, ms));
       const b = document.querySelector('.approval-card .btn.primary'); if (!b) return 'no-allow-button';
       b.click(); await wait(1000);
-      return { approvalCleared: P.state.approval === null, phase: P.state.phase, busy: P.state.busy, lastEvent: P.state.streams.voidia.at(-1) && (P.state.streams.voidia.at(-1).text || P.state.streams.voidia.at(-1).type) };
+      return { approvalCleared: P.state.approval === null, phase: P.state.phase, busy: P.state.busy, lastEvent: P.state.streams.prts.at(-1) && (P.state.streams.prts.at(-1).text || P.state.streams.prts.at(-1).type) };
     })()`],
   ],
   'pixel-wide': [
@@ -1270,7 +1270,7 @@ app.whenReady().then(() => {
     width: IS_PIXEL ? 1440 : IS_WORKBENCH ? 1360 : 1120,
     height: IS_PIXEL ? 900 : IS_WORKBENCH ? 840 : 740,
     backgroundColor: IS_PIXEL ? '#eef0f0' : '#07080A',
-    title: 'VOIDIA（预览）',
+    title: 'Voidia（预览）',
     show: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...require('../theme-chrome.cjs').chromeFor(THEME), height: IS_PIXEL ? 64 : IS_WORKBENCH ? 44 : 38 },

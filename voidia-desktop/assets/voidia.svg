@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <!-- Deep alpine pine tile gradient matching desk-work.png (#202e2a / #236957) -->
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2c7b66"/>
+      <stop offset="48%" stop-color="#1e5749"/>
+      <stop offset="100%" stop-color="#14362d"/>
+    </linearGradient>
+
+    <!-- Subtle warm dawn glow in upper right -->
+    <radialGradient id="dawnGlow" cx="68%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#f7e6b2" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#a8d5c5" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#1e5749" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Soft top sheen -->
+    <linearGradient id="topSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="38%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Inner edge highlight -->
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e3f4ee" stop-opacity="0.40"/>
+      <stop offset="50%" stop-color="#9ccab9" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0d241e" stop-opacity="0.35"/>
+    </linearGradient>
+
+    <!-- Morning sun disc -->
+    <radialGradient id="sunGrad" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#fff9e2"/>
+      <stop offset="68%" stop-color="#f4d88e"/>
+      <stop offset="100%" stop-color="#e3bc63"/>
+    </radialGradient>
+
+    <!-- Primary peak facet gradient -->
+    <linearGradient id="peakLeft" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="62%" stop-color="#edf6f2"/>
+      <stop offset="100%" stop-color="#cfe5dc"/>
+    </linearGradient>
+
+    <!-- Subtle inner ridge on primary peak -->
+    <linearGradient id="peakRidge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#b6d6c9" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Secondary peak gradient -->
+    <linearGradient id="peakRight" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#d8eee6" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#94c3b3" stop-opacity="0.72"/>
+    </linearGradient>
+
+    <!-- Horizon baseline gradient -->
+    <linearGradient id="baseBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d5eae2" stop-opacity="0.58"/>
+      <stop offset="50%" stop-color="#f4faf7" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#d5eae2" stop-opacity="0.58"/>
+    </linearGradient>
+
+    <!-- Soft drop shadow under mark -->
+    <filter id="markShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0b211b" flood-opacity="0.34"/>
+    </filter>
+
+    <clipPath id="tileClip">
+      <rect x="36" y="36" width="440" height="440" rx="102"/>
+    </clipPath>
+  </defs>
+
+  <!-- Main rounded-square tile -->
+  <rect x="36" y="36" width="440" height="440" rx="102" fill="url(#bgGrad)"/>
+
+  <g clip-path="url(#tileClip)">
+    <!-- Atmosphere layers -->
+    <rect x="36" y="36" width="440" height="440" fill="url(#dawnGlow)"/>
+    <rect x="36" y="36" width="440" height="440" fill="url(#topSheen)"/>
+
+    <!-- Subtle observatory radio arc sweeping behind the sun -->
+    <path d="M 198 202 A 164 164 0 0 1 412 128" fill="none" stroke="#dceee7" stroke-width="2.5" stroke-opacity="0.22" stroke-linecap="round"/>
+    <path d="M 226 226 A 140 140 0 0 1 416 168" fill="none" stroke="#f7e6b2" stroke-width="2" stroke-opacity="0.18" stroke-linecap="round" stroke-dasharray="4 9"/>
+
+    <!-- Gentle distant contour mist at bottom -->
+    <path d="M 36 392 Q 160 356 268 380 T 476 352 L 476 476 L 36 476 Z" fill="#0f2b24" fill-opacity="0.32"/>
+
+    <!-- Warm morning sun -->
+    <circle cx="356" cy="172" r="54" fill="#f7e6b2" fill-opacity="0.12"/>
+    <circle cx="356" cy="172" r="28" fill="url(#sunGrad)"/>
+  </g>
+
+  <!-- Inner hairline rim -->
+  <rect x="37.5" y="37.5" width="437" height="437" rx="100.5" fill="none" stroke="url(#rimGrad)" stroke-width="3"/>
+
+  <!-- Voidia Twin-Peak Prism Mark (scaled cleanly from src/renderer/components/Icon.tsx) -->
+  <g transform="translate(109.8, 108) scale(8.6)" filter="url(#markShadow)">
+    <!-- Secondary right peak -->
+    <path d="M14 27 23 13l10 14h-9l-1-2-2 2z" fill="url(#peakRight)"/>
+    <!-- Primary left peak -->
+    <path d="M1 27 16 3l5 8-10 16z" fill="url(#peakLeft)"/>
+    <!-- Crisp upper facet sheen on left peak -->
+    <path d="M1 27 16 3l-2.5 11.5L1 27z" fill="url(#peakRidge)"/>
+    <!-- Horizon baseline -->
+    <rect x="2.5" y="30" width="31" height="2.4" rx="1.2" fill="url(#baseBar)"/>
+  </g>
+</svg>

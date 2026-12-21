@@ -182,7 +182,7 @@ export function recentSummaries(ctx: StoreInternalContext, opts: {
  * 阅读阶段拿它做主题卡聚合键；`mentionCount` 供消费方过滤枢纽实体。
  *
  * **SQL 抽成常量是为了让它可被计划测试钉住**：`e.scope = ?` 写成 JOIN 条件时，
- * SQLite 会选「先扫 scope='voidia' 的全部实体、再逐个回查 mentions」——基准库上
+ * SQLite 会选「先扫 scope='prts' 的全部实体、再逐个回查 mentions」——基准库上
  * 单次 646ms；`CROSS JOIN` 强制先按 turn_id 筛（1.0ms）。这条差异只能靠
  * `EXPLAIN QUERY PLAN` 断言，所以查询文本必须能被测试拿到。
  * 见 `test/memory/turn-entities-plan.test.ts`。

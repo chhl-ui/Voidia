@@ -1,3 +1,4 @@
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 /**
  * 本地回环 Anthropic Messages SSE 兼容层（针对 `llama-server` 的事件缺口）。
  *
@@ -272,7 +273,7 @@ export function normalizeAnthropicRequestBody(
   env: NodeJS.ProcessEnv = process.env,
   thinkingPolicy?: LocalThinkingPolicy,
 ): string {
-  const overrideRaw = env.VOIDIA_LOCAL_THINKING_BUDGET?.trim().toLowerCase()
+  const overrideRaw = readVoidiaEnv(env, 'VOIDIA_LOCAL_THINKING_BUDGET')?.trim().toLowerCase()
   if (overrideRaw === 'off' || overrideRaw === 'unlimited') return rawBody
 
   let parsed: unknown

@@ -7,7 +7,7 @@
       "source": "../baseline/wb-02-overview.png",
       "kind": "image",
       "baseline": true,
-      "concept": "VOIDIA 瑞士主义 × 构成主义纸张工作台：左目录栏、中央 12 栏海报舞台、右侧伴随对话。",
+      "concept": "Voidia 瑞士主义 × 构成主义纸张工作台：左目录栏、中央 12 栏海报舞台、右侧伴随对话。",
       "typography": "Helvetica Neue / Segoe UI Variable · 特粗无衬线 + JetBrains Mono",
       "palette": ["#f2efe7", "#141311", "#d92b2b", "#e3a018"],
       "traits": ["136px 目录柱", "右侧对话舱", "12 栏非对称卡片", "暖纸与信号红"]
@@ -34,7 +34,7 @@
       "id": "c-duet",
       "name": "C · 双仪同席",
       "source": "c-duet.html",
-      "concept": "VOIDIA 与普瑞赛斯同席：左侧任务与证据，右侧独立对话，中间是一条共享长期记忆的接缝。",
+      "concept": "Voidia 与普瑞赛斯同席：左侧任务与证据，右侧独立对话，中间是一条共享长期记忆的接缝。",
       "typography": "Trebuchet MS · 人文无衬线 + Cascadia Mono",
       "palette": ["#160f1d", "#24172f", "#f2ae3d", "#f4e7d2"],
       "traits": ["双人格同屏", "共享记忆接缝", "深紫 + 米白", "圆润胶囊"]

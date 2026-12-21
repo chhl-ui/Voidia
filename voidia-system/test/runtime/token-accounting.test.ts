@@ -1,5 +1,5 @@
 /**
- * DeepSeek / OpenAI prompt_tokens includes cached tokens. VOIDIA's inputTokens
+ * DeepSeek / OpenAI prompt_tokens includes cached tokens. Voidia's inputTokens
  * must be the cache-miss remainder (same as DSH), otherwise comparing
  * harnesses and priceOf() double counts the cache-hit part.
  */

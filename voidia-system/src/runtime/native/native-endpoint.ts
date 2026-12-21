@@ -8,6 +8,7 @@ import {
   isDeepSeekVisionModel,
   type OpenAiEndpointConfig,
 } from './llm-transport.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export function createNativeEndpointResolver(
   routeProviders: Map<string, RouteProviderSpec>,
@@ -15,7 +16,7 @@ export function createNativeEndpointResolver(
 ) {
   const visionProbeCache = new Map<string, boolean>()
   function parseVisionEnvOverride(): boolean | undefined {
-    const raw = process.env.VOIDIA_LLM_SUPPORTS_VISION?.trim().toLowerCase()
+    const raw = readVoidiaEnv(process.env, 'VOIDIA_LLM_SUPPORTS_VISION')?.trim().toLowerCase()
     if (raw === '1' || raw === 'true' || raw === 'on') return true
     if (raw === '0' || raw === 'false' || raw === 'off') return false
     return undefined
@@ -36,7 +37,7 @@ export function createNativeEndpointResolver(
     if (providerName?.startsWith('custom-')) throw new Error('自定义服务商尚未连接，请重新选择模型')
     const baseUrl = process.env.DEEPSEEK_BASE_URL?.trim() || 'https://api.deepseek.com'
     const apiKey = credentials?.DEEPSEEK_API_KEY ?? process.env.DEEPSEEK_API_KEY ?? ''
-    const model = modelName || process.env.VOIDIA_LLM_MODEL?.trim() || 'deepseek-flash'
+    const model = modelName || readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL')?.trim() || 'deepseek-flash'
     const cloudVision = isDeepSeekOfficialBaseUrl(baseUrl) && isDeepSeekVisionModel(model)
     return {
       baseUrl,

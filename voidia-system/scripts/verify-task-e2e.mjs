@@ -1,9 +1,9 @@
 /**
- * A01 前哨：VOIDIA 全运行时端到端任务基准执行器（`npm run verify:e2e`）。
+ * A01 前哨：Voidia 全运行时端到端任务基准执行器（`npm run verify:e2e`）。
  *
  * 每一题都在独立隔离的 `dataRoot` + `workspace` 中启动真实 `startRuntime` + `runChat`
  * （含 DSH agent-loop、沙箱、Authority、K1 账本、K4 审计、T2-a KB、T2-c artifacts），
- * 采集工具轨迹与失败归因，输出结构化成绩单。绝对不碰 `C:\voidia-data` 与 `C:\voidia-workspace`。
+ * 采集工具轨迹与失败归因，输出结构化成绩单。绝对不碰 `C:\prts-data` 与 `C:\prts-workspace`。
  *
  * 用法：
  *   node --disable-warning=ExperimentalWarning scripts/verify-task-e2e.mjs [--backend deepseek|local|scripted] [--sandbox local|appcontainer] [--only R01,D02] [--timeout-ms 180000] [--out <path>] [--keep-workspaces] [--baseline]
@@ -51,11 +51,11 @@ const TIMEOUT_OVERRIDE = Number(flagVal('--timeout-ms', '0'))
 const KEEP_WORKSPACES = hasFlag('--keep-workspaces')
 const BASELINE_MODE = hasFlag('--baseline')
 const SEED_POLICY_PATH = flagVal('--seed-policy', '')
-const FROZEN_PATH = resolve(flagVal('--frozen', 'C:/voidia-system/bench/task-e2e-pilot-frozen.json'))
+const FROZEN_PATH = resolve(flagVal('--frozen', 'C:/prts-system/bench/task-e2e-pilot-frozen.json'))
 const OUT_PATH = resolve(
-  flagVal('--out', `C:/voidia-benchmark/task-e2e-pilot-2026-11-25/verify-result-${BACKEND}.json`),
+  flagVal('--out', `C:/prts-benchmark/task-e2e-pilot-2026-11-25/verify-result-${BACKEND}.json`),
 )
-const CONFIG_PATH = resolve('C:/voidia-system/config/voidia.yml')
+const CONFIG_PATH = resolve('C:/prts-system/config/prts.yml')
 
 const seededPolicyProposal = SEED_POLICY_PATH !== ''
   ? buildPolicyBundleProposal(
@@ -99,12 +99,12 @@ let runtimeCredentials = {}
 let activeModelLabel = 'scripted'
 if (BACKEND === 'deepseek') {
   const loaded = loadApiKey({
-    target: 'VOIDIA/DeepSeek',
-    keyFile: 'C:/voidia-data/secrets/deepseek.key',
+    target: 'Voidia/DeepSeek',
+    keyFile: 'C:/prts-data/secrets/deepseek.key',
     envName: 'DEEPSEEK_API_KEY',
   })
   if (!loaded.key) {
-    console.error('缺少 DeepSeek API Key（凭据管理器 VOIDIA/DeepSeek、DEEPSEEK_API_KEY 或 C:/voidia-data/secrets/deepseek.key）')
+    console.error('缺少 DeepSeek API Key（凭据管理器 Voidia/DeepSeek、DEEPSEEK_API_KEY 或 C:/prts-data/secrets/deepseek.key）')
     process.exit(2)
   }
   runtimeCredentials = { DEEPSEEK_API_KEY: loaded.key }
@@ -139,7 +139,7 @@ if (selectedTasks.length === 0) {
 
 const runId = `run-${Date.now()}`
 const shallowBase = (SANDBOX === 'appcontainer' || KEEP_WORKSPACES)
-  ? `C:/voidia-benchmark/task-e2e-pilot-2026-11-25/workspaces/${runId}`
+  ? `C:/prts-benchmark/task-e2e-pilot-2026-11-25/workspaces/${runId}`
   : join(tmpdir(), `voidia-e2e-${runId}`)
 
 async function* linesOf(...items) {
@@ -433,7 +433,7 @@ async function runSingleTask(task) {
   return evalRes
 }
 
-console.log(`=== VOIDIA 全运行时端到端基准 (${frozen.schemaVersion}) ===`)
+console.log(`=== Voidia 全运行时端到端基准 (${frozen.schemaVersion}) ===`)
 console.log(`backend=${BACKEND} (${activeModelLabel}) | sandbox=${SANDBOX} | tasks=${selectedTasks.length}`)
 
 const results = []

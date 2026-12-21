@@ -85,7 +85,7 @@ test('V1-09 ② 回退演练：退下来之后不再生效，确认后能演回�
 
 test('V1-09 ③ 验收原文第三半（人格核心设定未经确认不能改）——本模块未覆盖', () => {
   // 这不是跳过，是如实记账：人格模块尚未落地（`src/` 下没有 persona 层，
-  // 人格目前只是 `config/voidia.yml:104` 的一段 personaPrefix 字符串）。
+  // 人格目前只是 `config/prts.yml:104` 的一段 personaPrefix 字符串）。
   // 技能库只能保证「技能不越权改人格」——它压根没有改人格的通道。
   const tmp = makeTmp('voidia-v109-')
   const store = SkillStore.open(join(tmp.dir, 'skills.sqlite'))

@@ -195,7 +195,7 @@ test('R9 store 层补查：factMeta / turnEntities 返回真实投影数据', ()
     // mem_mentions 由规则巩固写：直接补一行验证 turnEntities 的联查。
     const db = (store as unknown as { db: DatabaseSync }).db
     db.prepare(`INSERT INTO mem_entities (entity_key, scope, name, kind, mention_count, first_seen_ms, last_seen_ms)
-                VALUES ('godox v1', 'voidia', 'Godox V1', 'proper', 2, 1, 1)`).run()
+                VALUES ('godox v1', 'prts', 'Godox V1', 'proper', 2, 1, 1)`).run()
     db.prepare('INSERT INTO mem_mentions (entity_key, turn_id) VALUES (?,?)').run('godox v1', tid)
     const ents = store.turnEntities([tid]).get(tid)
     assert.equal(ents?.length, 1)

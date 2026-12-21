@@ -68,8 +68,8 @@ export interface StartRuntimeOptions {
   memoryDbPath?: string
   /** 测试注入点：替换 workspace-acl 的实现。 */
   aclOps?: BootAclOps
-  /** 可选：显式指定强类型 `voidia.config.json` 路径（缺省读 `<dataRoot>/voidia.config.json`）。 */
-  voidiaConfigPath?: string
+  /** 可选：显式指定强类型 `prts.config.json` 路径（缺省读 `<dataRoot>/prts.config.json`）。 */
+  prtsConfigPath?: string
 }
 
 export interface StartedRuntime<TCtx = unknown> {

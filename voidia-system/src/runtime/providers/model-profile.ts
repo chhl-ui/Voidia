@@ -3,11 +3,12 @@
  *
  * 为什么是「切 profile + 重启」而不是热切：`dsh-llm-deepseek-api-key` 把 provider id
  * 硬编码为 `deepseek-official`（`lib/index.js:47`），同一进程注册两个会互相覆盖；
- * 上下文窗口也是启动期求值（`config/voidia.yml:20` + `start.ts:1027`，`agentOptions`
+ * 上下文窗口也是启动期求值（`config/prts.yml:20` + `start.ts:1027`，`agentOptions`
  * 里没有该字段）。所以这里只负责「选中哪个预设」与「预设怎么变 env」，不碰运行时。
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export type ModelProfileId = 'deepseek' | 'strata'
 
@@ -31,7 +32,7 @@ export interface ModelProfile {
   /** 本地后端不校验真 key，写一个占位值即可；`''` 表示不设。 */
   placeholderKey: string
   /**
-   * 本地后端的启动 argv：VOIDIA 启动时若 `baseUrl` 不可达，就派生它把模型拉起来。
+   * 本地后端的启动 argv：Voidia 启动时若 `baseUrl` 不可达，就派生它把模型拉起来。
    * 只有代码内固定的值（不接受模型/用户拼接）；官方与手动管理的预设不设。
    */
   startCommand?: readonly string[]
@@ -52,7 +53,7 @@ export interface ModelProfile {
  * （`docs/strata-local-integration-2026-11-14.md`）；profile 文件仍可覆盖，以实测为准。
  */
 const DEFAULT_STRATA_CMD =
-  process.env.VOIDIA_STRATA_CMD?.trim() ||
+  readVoidiaEnv(process.env, 'VOIDIA_STRATA_CMD')?.trim() ||
   (process.env.LOCALAPPDATA
     ? join(process.env.LOCALAPPDATA, 'Strata', 'terminal', 'current', 'bin', 'strata.cmd')
     : 'strata.cmd')
@@ -233,11 +234,11 @@ export function resolveLocalFallback(
     if (typeof stored.disableDualLoop === 'boolean') out.disableDualLoop = stored.disableDualLoop
     if (typeof stored.enforceGpuMutex === 'boolean') out.enforceGpuMutex = stored.enforceGpuMutex
   }
-  const rawToggle = env.VOIDIA_LOCAL_FALLBACK?.trim().toLowerCase()
+  const rawToggle = readVoidiaEnv(env, 'VOIDIA_LOCAL_FALLBACK')?.trim().toLowerCase()
   if (rawToggle === '1' || rawToggle === 'true') out.enabled = true
   else if (rawToggle === '0' || rawToggle === 'false') out.enabled = false
 
-  const rawWin = env.VOIDIA_LOCAL_SAFE_WINDOW === undefined ? Number.NaN : Number(env.VOIDIA_LOCAL_SAFE_WINDOW)
+  const rawWin = readVoidiaEnv(env, 'VOIDIA_LOCAL_SAFE_WINDOW') === undefined ? Number.NaN : Number(readVoidiaEnv(env, 'VOIDIA_LOCAL_SAFE_WINDOW'))
   if (Number.isFinite(rawWin) && rawWin > 0) out.safeContextWindow = Math.floor(rawWin)
   return out
 }
@@ -306,7 +307,7 @@ export function applyProfileEnv(
 ): ModelProfile | undefined {
   const profile = readProfileIfPresent(dataRoot)
   if (profile === undefined) return undefined
-  const explicitTier = env.VOIDIA_HARNESS_TIER?.trim().toLowerCase()
+  const explicitTier = readVoidiaEnv(env, 'VOIDIA_HARNESS_TIER')?.trim().toLowerCase()
   for (const [name, value] of Object.entries(profileEnv(profile))) {
     // An explicit harness-tier override (guided|thin) wins over the profile
     // default so A/B runs and local debugging can still opt out.

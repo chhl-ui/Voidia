@@ -2,8 +2,8 @@
  * `voidia chat` 入口：进程内 REPL。
  *
  * 用法：
- *   VOIDIA_DATA_ROOT=C:\voidia-data VOIDIA_WORKSPACE=C:\voidia-workspace \
- *   VOIDIA_CONFIG_PATH=C:\voidia-data\voidia.config.json npm run chat
+ *   VOIDIA_DATA_ROOT=C:\prts-data VOIDIA_WORKSPACE=C:\prts-workspace \
+ *   VOIDIA_CONFIG_PATH=C:\prts-data\prts.config.json npm run chat
  *
  * 缺少任一环境变量直接退出（不猜默认值）。
  */
@@ -17,11 +17,12 @@ import { buildOwnerChatDeps } from './owner-chat-deps.ts'
 import { applyProfileEnv } from '../runtime/providers/model-profile.ts'
 import { ensureLocalBackend, ensureAndWaitForLocalBackend } from '../runtime/providers/local-backend.ts'
 import { heartbeatTransitionMessage } from '../runtime/providers/model-probe.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
-const dataRoot = process.env.VOIDIA_DATA_ROOT
-const workspace = process.env.VOIDIA_WORKSPACE
+const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
+const workspace = readVoidiaEnv(process.env, 'VOIDIA_WORKSPACE')
 if (!dataRoot || !workspace) {
-  console.error('voidia chat: 需要 VOIDIA_DATA_ROOT / VOIDIA_WORKSPACE 两个环境变量')
+  console.error('prts chat: 需要 VOIDIA_DATA_ROOT / VOIDIA_WORKSPACE 两个环境变量')
   process.exit(2)
 }
 
@@ -40,7 +41,7 @@ if (activeProfile !== undefined) {
   })
   if (ensured.action === 'started' || ensured.action === 'starting') {
     process.env.VOIDIA_LOCAL_BACKEND_STARTING = '1'
-    console.error(`voidia chat — ${ensured.action === 'started' ? '已拉起本地模型后端' : '本地模型后端正由另一实例拉起'}（加载约 20–120s；首条消息会等它就绪；VOIDIA 退出时模型随之停止）`)
+    console.error(`voidia chat — ${ensured.action === 'started' ? '已拉起本地模型后端' : '本地模型后端正由另一实例拉起'}（加载约 20–120s；首条消息会等它就绪；Voidia 退出时模型随之停止）`)
   }
   if (activeProfile.startCommand !== undefined && activeProfile.startCommand.length > 0 && activeProfile.baseUrl !== '') {
     const profile = activeProfile
@@ -54,7 +55,7 @@ if (activeProfile !== undefined) {
 // 密钥来源按「被随手读到的门槛」排序：凭据管理器 → 环境变量（读到即清除）→ 文件。
 // 文件路径会给出警告——那是模型 shell 用 Get-Content 就能读走的位置。
 const loaded = loadApiKey({
-  target: 'VOIDIA/DeepSeek',
+  target: 'Voidia/DeepSeek',
   keyFile: join(dataRoot, 'secrets', 'deepseek.key'),
   envName: 'DEEPSEEK_API_KEY',
 })
@@ -104,7 +105,7 @@ const app = await startRuntime({
   mode: 'normal',
   credentials,
 })
-console.error(`voidia chat — 引擎：${app.engine}（VOIDIA Native Engine）`)
+console.error(`voidia chat — 引擎：${app.engine}（Voidia Native Engine）`)
 
 const offBackendHealth = app.modelBackendHealth.onTransition((ev) => {
   const msg = heartbeatTransitionMessage(ev)
@@ -114,7 +115,7 @@ const offBackendHealth = app.modelBackendHealth.onTransition((ev) => {
 // 启动线索：把未结任务列出来，让博士自己决定接不接——不自动恢复执行。
 const openTasksHint = describeOpenTasks(app.ledger)
 if (openTasksHint !== '') process.stdout.write(openTasksHint + '\n')
-process.stdout.write('voidia chat — 输入消息开始对话，/exit 退出，Ctrl-C 中断\nvoidia> ')
+process.stdout.write('prts chat — 输入消息开始对话，/exit 退出，Ctrl-C 中断\nprts> ')
 let exitCode = 0
 try {
   const result = await runChat(buildOwnerChatDeps({
@@ -128,14 +129,14 @@ try {
     dataRoot,
     // `/dispatch` 的分派参数与 chat-serve 同一取法：跟随 VOIDIA_LLM_MODEL。
     provider: 'deepseek-official',
-    model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+    model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
     ...(awaitBackendReady === undefined ? {} : { awaitBackendReady }),
     // 回合结束先换行再打提示符，保证提示符另起一行（流式文本本身不带尾换行）。
-    onIdle: () => process.stdout.write('\nvoidia> '),
+    onIdle: () => process.stdout.write('\nprts> '),
     // T1-a：会话结束自动蒸馏（默认开；VOIDIA_DISTILL_ON_EXIT=0 关）。
     // 生成器/端点由运行时统一解析（复用巩固后端配置），这里只管展示结果。
     onSessionEnd: async (sessionId) => {
-      if (process.env.VOIDIA_DISTILL_ON_EXIT === '0') return
+      if (readVoidiaEnv(process.env, 'VOIDIA_DISTILL_ON_EXIT') === '0') return
       process.stdout.write('\n[voidia] 会话结束，蒸馏会话卡…\n')
       const row = await app.distillSessionCards(sessionId)
       if (row === undefined) return

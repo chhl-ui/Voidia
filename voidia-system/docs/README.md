@@ -6,9 +6,9 @@
 
 ## 1. 上位规范（`docs/reference/`）
 
-- [`reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md`](reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md) — 项目章程：产品目标、C01–C12 能力表、A01–A12 首版验收判据、七条产品行为原则
-- [`reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`](reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md) — 架构需求：§4 受保护核心与插件分级、§5 四方向、§7 V1-01–V1-18 首版范围
-- [原生引擎过渡附录](reference/VOIDIA-NATIVE-ENGINE-TRANSITION-2026-12-12.md) — Step 1 至 Step 3 隔离范围和 §4.1、§4.4 的目标设计
+- [`reference/PRTS-PROJECT-CHARTER-2026-10-09.md`](reference/PRTS-PROJECT-CHARTER-2026-10-09.md) — 项目章程：产品目标、C01–C12 能力表、A01–A12 首版验收判据、七条产品行为原则
+- [`reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`](reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md) — 架构需求：§4 受保护核心与插件分级、§5 四方向、§7 V1-01–V1-18 首版范围
+- [原生引擎过渡附录](reference/PRTS-NATIVE-ENGINE-TRANSITION-2026-12-12.md) — Step 1 至 Step 3 隔离范围和 §4.1、§4.4 的目标设计
 
 ## 2. 工程操作指南（`docs/guides/`）
 
@@ -25,7 +25,7 @@
 - [联网与检索](guides/web-access.md) — 免 Key 搜索、直读正文、Firecrawl 与学术检索的出站域名、授权、取消和桌面状态边界
 - [Native 插件使用指南](guides/native-plugins.md) — 管理 11 组内置工具，组合 CLI / MCP / Skill 功能包，以及导入、测试、审批、停用和重新送审纯计算扩展
 - [`guides/architecture-weight-profile.md`](guides/architecture-weight-profile.md) — 整体架构“重量”分布基线（双仓 LOC、SQLite 体积、Tier 0/3 上下文税、本机单卡并发上限与可复现重采样命令）
-- [`guides/voidia-normalization-baseline-2026-12-15.md`](guides/voidia-normalization-baseline-2026-12-15.md) — VOIDIA 规范化基线与清理队列（当前体量、重复 helper 第一批清理、文档链接/大文件/测试夹具分批原则）
+- [`guides/prts-normalization-baseline-2026-12-15.md`](guides/prts-normalization-baseline-2026-12-15.md) — Voidia 规范化基线与清理队列（当前体量、重复 helper 第一批清理、文档链接/大文件/测试夹具分批原则）
 - [`guides/m5-3-research-lineage-and-living-kb-2026-12-16.md`](guides/m5-3-research-lineage-and-living-kb-2026-12-16.md) — M5-3 科研血缘阶段化/失效传播/隔离重算数值 diff 与活知识库版本演进/冲突标注/撤回传播
 - [`guides/m4-b3-trial-instrumentation-2026-12-16.md`](guides/m4-b3-trial-instrumentation-2026-12-16.md) — B3 M4 14 天试用仪表：起算标记/基线快照、任务质量/工具频次/记忆漏检/接力分叉/Charter 与 A12 只读报表
 

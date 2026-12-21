@@ -31,8 +31,8 @@ import {
 } from '../execution/tool-profile.ts'
 
 export const M4_TRIAL_EVENTS_FILE = 'm4-trial-events.jsonl'
-export const M4_TRIAL_SCHEMA = 'voidia.m4-trial-event.v1'
-export const M4_TRIAL_REPORT_SCHEMA = 'voidia.m4-trial-report.v1'
+export const M4_TRIAL_SCHEMA = 'prts.m4-trial-event.v1'
+export const M4_TRIAL_REPORT_SCHEMA = 'prts.m4-trial-report.v1'
 export const M4_TRIAL_TARGET_DAYS = 14
 export const M4_TRIAL_TARGET_REAL_TASKS = 50
 export const M4_MEMORY_MISS_CATEGORIES = [
@@ -283,8 +283,8 @@ export interface M4TrialReport {
     episodesInWindow: number
     episodesWithTraces: number
     totalCalls: number
-    voidiaCalls: number
-    voidiaTools: M4TrialToolUsageRow[]
+    prtsCalls: number
+    prtsTools: M4TrialToolUsageRow[]
     otherTools: M4TrialToolUsageRow[]
     note: string
   }
@@ -572,7 +572,7 @@ export function recordMemoryMiss(
   const read = readM4TrialEvents(dataRoot)
   if (!read.valid) throw new Error(`m4 trial events invalid: ${read.error ?? 'unknown'}`)
   const start = read.events.find((e) => e.kind === 'start') as M4TrialStartEvent | undefined
-  if (start === undefined) throw new Error('m4 trial not started: run voidia trial start first')
+  if (start === undefined) throw new Error('m4 trial not started: run prts trial start first')
   if (!M4_MEMORY_MISS_CATEGORIES.includes(input?.category as M4MemoryMissCategory)) {
     throw new Error(`m4 memory miss category must be one of: ${M4_MEMORY_MISS_CATEGORIES.join(', ')}`)
   }

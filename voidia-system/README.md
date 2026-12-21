@@ -1,16 +1,16 @@
-# 空想 · Voidia (`voidia-system`)
+# Voidia-Harness (`voidia-system`)
 
 空想（Voidia）的受保护核心与运行时层：提供任务账本、只追加哈希链审计、同步权限守卫、分级停止、启动完整性校验与 OS 级运行沙箱，并在其上实现长期记忆、双人格与情感状态、技能演进（Soft-RSI）、长任务扩散探索与后台作业机制。
 
-- **技术栈**：TypeScript（Node 24+ 原生类型剥离直跑 `.ts`，零构建步骤，平台层含裁剪的 MIT Win32 原语）、`node:sqlite` 持久化（只追加哈希链事件 + 同事务可重建投影）、**纯 VOIDIA Native Engine v2 运行时**（第二决定已完成：零 `@deepseek-ai/*` / `cordis` 依赖，全部 46 个旧包、DSH 回退路径与 `config/voidia.yml` 已移除，回滚锚点保留在 git tag `pre-dsh-removal`）
+- **技术栈**：TypeScript（Node 24+ 原生类型剥离直跑 `.ts`，零构建步骤，平台层含裁剪的 MIT Win32 原语）、`node:sqlite` 持久化（只追加哈希链事件 + 同事务可重建投影）、**纯 Voidia Native Engine v2 运行时**（第二决定已完成：零 `@deepseek-ai/*` / `cordis` 依赖，全部 46 个旧包、DSH 回退路径与 `config/prts.yml` 已移除，回滚锚点保留在 git tag `pre-dsh-removal`）
 - **协议**：[Apache License 2.0](LICENSE)
-- **边界声明**：本仓是 VOIDIA 的核心与运行时，不包含桌面界面（桌面端位于独立仓库 `voidia-desktop`，仅通过 Windows 命名管道对接所有者通道）。产品目标与首版范围原文见 [`docs/reference/`](docs/reference/)。一条贯穿全仓的约束：**机制存在 ≠ 验收通过**。
+- **边界声明**：本仓是 Voidia 的核心与运行时，不包含桌面界面（桌面端位于独立仓库 `voidia-desktop`，仅通过 Windows 命名管道对接所有者通道）。产品目标与首版范围原文见 [`docs/reference/`](docs/reference/)。一条贯穿全仓的约束：**机制存在 ≠ 验收通过**。
 
 ---
 
 ## 核心特性
 
-**第二决定（M2-4b）已完成：VOIDIA Native Engine v2 成为唯一运行时引擎，全仓零 `@deepseek-ai/*` 与 `cordis` 依赖（[架构与切换说明](docs/guides/native-engine-default-switch.md)）。** 默认 `startRuntime()` 与全部 CLI 入口（`chat` / `chat:serve` / `chat:supervised` / `runtime/main`）完全运行在原生宿主与声明式编译管线（`NativeCompilerPipeline`）上，内置原生生产压缩器（`NativeCompactor`）、单一强类型配置源（`voidia.config.json`）与可卸载代际拐杖清单；原生会话落盘至 `<dataRoot>/native-sessions/*.sqlite` 且不改写历史 `dsh-home/sessions/*.v4.jsonl`，显式传入 `VOIDIA_ENGINE=dsh` 将 fail-closed（不可变历史锚点位于 git tag `pre-dsh-removal`）。桌面端由独立仓库 `voidia-desktop` 的 React 工作台接入 Owner v2.1。
+**第二决定（M2-4b）已完成：Voidia Native Engine v2 成为唯一运行时引擎，全仓零 `@deepseek-ai/*` 与 `cordis` 依赖（[架构与切换说明](docs/guides/native-engine-default-switch.md)）。** 默认 `startRuntime()` 与全部 CLI 入口（`chat` / `chat:serve` / `chat:supervised` / `runtime/main`）完全运行在原生宿主与声明式编译管线（`NativeCompilerPipeline`）上，内置原生生产压缩器（`NativeCompactor`）、单一强类型配置源（`voidia.config.json`）与可卸载代际拐杖清单；原生会话落盘至 `<dataRoot>/native-sessions/*.sqlite` 且不改写历史 `dsh-home/sessions/*.v4.jsonl`，显式传入 `VOIDIA_ENGINE=dsh` 将 fail-closed（不可变历史锚点位于 git tag `pre-dsh-removal`）。桌面端由独立仓库 `voidia-desktop` 的 React 工作台接入 Owner v2.1。
 
 **原生回合已统一到 [AgentActor](src/engine/actor.ts)**。默认宿主通过 [生产适配器](src/runtime/native/actor-session.ts) 使用同一回合状态机。模型输出截断时，整批工具都不会执行，模型可按回执缩小请求后重试。断流时保留已回报的用量，未完成的摘要不会替换原文。重开会话可恢复已记录的对话和工具结果，未决调用标记为结果未知，等待核对。后台作业显式续跑时保留原有工具限制。详见[断流处理、会话恢复与验证](docs/guides/native-engine-default-switch.md)。
 
@@ -24,7 +24,7 @@
 
 ### 2. 认知与工作机制层
 - **长期记忆与认知编译**：写入、巩固、检索（FTS5 + 认知编译投影）、纠错与遗忘，支持 PolicyMem / Timeline / WorldModel 投影与跨会话上下文装配。
-- **双人格与情感状态**：VOIDIA / 普瑞赛斯独立频道维护各自 live 会话与短期上下文，共享长期记忆库；带情感状态追踪、主动开口时钟与前瞻意图提醒。
+- **双人格与情感状态**：Voidia / 普瑞赛斯独立频道维护各自 live 会话与短期上下文，共享长期记忆库；带情感状态追踪、主动开口时钟与前瞻意图提醒。
 - **技能库与 Soft-RSI 演进**：候选技能与跨领域演进资产（`meta-assets.sqlite`）支持评估、影子验证、金丝雀采用、否决与回退；`episodes.sqlite` 默认 `private` 隔离。
 - **长任务探索、语义接力与全局后悔药**：主会话限定深度恒为 1 的扩散探索（`voidia_explore_*`，本地默认串行 `maxConcurrent=1` + ≤5 行确定性失败墓碑自动注入洁净后继分支 + 落败 worktree 即时回收 + `promote` 独立核验门禁）、语义驱动多棒注意力接力引擎（K1 `TaskCheckpoint` + `EpochRelay` 四触发源与四道 L0 硬闸）、全局工作区双引擎快照与撤销（Shadow Git Tree + 文件 CAS 级联回退、外部不可逆动作物理硬拒、K1+K4 双哈希链 `/undo` 与 `workspace.undo`）以及 Clean-Room 盲验（`/verify-clean`）。
 - **专才编队协作**：`voidia_fanout` 每批落 `team-*` 记录、成员回执与共享黑板；非盲验成员用既有 `voidia_board_post/read` 共享发现/死胡同，每步自动注入摘要并单调继承 external 污点；`dependsOn` 按拓扑波次交接上游摘要与产物，上游失败则下游 `skipped` 不创建 agent；盲验成员不读黑板且读隔离锚定上游产物/上下文。无新增模型工具（仍 45 个），详见[编排协作指南](docs/guides/agent-orchestration-collaboration-2026-12-19.md)。
@@ -87,7 +87,7 @@ flowchart TB
 
 **清空回收站不可撤销。** 在桌面端「项目与会话 → 回收站」核对清单，输入「永久删除」并在系统对话框再次确认。清空包含本机工作区内被删除项目的文件夹、未提交文件、目录内的 Git 历史，以及所有已归入这些项目的会话（含归档）。单独删除的会话也会清理。服务端通过所有者通道清理原生日志、旧日志与关联记忆，保留任务账本和审计。远端仓库及外部备份不受影响。仍在使用的会话、链接或预览后变化的文件会阻止操作。文件系统与数据库间没有统一事务，中途报错时请刷新核对。
 
-> 只列当前入口与最近实测；此前各轮验收与历史数字原样归档在 [README 实测基线历史](docs/archive/readme-baseline-history-2026-12-15.md)。完整证据见 [B1 整改进度](docs/guides/m4-3-b1-remediation-progress-2026-12-15.md)，结构体量与清理队列见 [VOIDIA 规范化基线](docs/guides/voidia-normalization-baseline-2026-12-15.md)。
+> 只列当前入口与最近实测；此前各轮验收与历史数字原样归档在 [README 实测基线历史](docs/archive/readme-baseline-history-2026-12-15.md)。完整证据见 [B1 整改进度](docs/guides/m4-3-b1-remediation-progress-2026-12-15.md)，结构体量与清理队列见 [Voidia 规范化基线](docs/guides/prts-normalization-baseline-2026-12-15.md)。
 
 | 门禁 / 基准 | 最近实测 | 说明 |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ flowchart TB
 | `npm run docs:check` | **files=186 · checked=471 · broken=0** | `docs/`、README、AGENTS 的本地 markdown 链接检查（含本地交接） |
 | R4 Zemax 受限盲测 | **规范化后重跑：B0 新批次 12/12、smoke 2/2 + 3+3 冷启动 6/6、准入全通道 token 扫描零命中、五类真机负例通过；R0 证据治理已收口** | 真实 AppContainer 预检、真 Electron+chat-serve、native journal receipt 经冻结基准验证；3+3 均值 28.816s/轮；**6/6 是小样本准入；R0 历史证据 ACL 锁定与对外脱敏副本已于 2026-12-16 完成，R0–R4 整改与验收全部收口**。见 [R0 证据收口](docs/guides/m4-3-r0-evidence-closeout-2026-12-16.md)、[规范化后 R4 验收](docs/guides/m4-3-r4-normalized-acceptance-2026-12-15.md) 与 [整改实施进度](docs/guides/m4-3-b1-remediation-progress-2026-12-15.md) |
 | M5-3 科研血缘与活知识库 | **阶段化血缘 + stale 传播 + 隔离分支重算数值 diff；KB 版本演进、冲突标注、替代/撤回传播链与检索降权** | 新增 `evaluateLineageImpact` / `recomputeLineageArtifactIsolated` / `voidia lineage show / recompute`；KB 新 `kb_document_versions` / `kb_relations`，模型只读工具显式展示 status 与替代来源；无新模型工具（45 不变）。本轮只做 M5-3，M5-1/2/4 未动。见 [M5-3 报告](docs/guides/m5-3-research-lineage-and-living-kb-2026-12-16.md) |
-| B3 M4 14 天试用仪表 | **起算标记 + 基线快照、只读五份台账已落地（严格只读入口；真实试用尚未起算）** | `voidia trial start` 写只追加 `m4-trial-events.jsonl` 哈希链（重复幂等、篡改可检出）；`voidia trial m4` 汇总任务质量、45 个 `voidia_*` 工具频次、四类记忆漏检 owner 样本、checkpoint/undo/exploration 接力分叉、Charter A01/A02/A04/A05 回执存在性与 A12 自然日/活跃日/任务数；`voidia trial miss` 记录漏检。未在 `C:\voidia-data` 起算，14 天试用未开始。见 [B3 仪表报告](docs/guides/m4-b3-trial-instrumentation-2026-12-16.md) |
+| B3 M4 14 天试用仪表 | **起算标记 + 基线快照、只读五份台账已落地（严格只读入口；真实试用尚未起算）** | `voidia trial start` 写只追加 `m4-trial-events.jsonl` 哈希链（重复幂等、篡改可检出）；`voidia trial m4` 汇总任务质量、45 个 `voidia_*` 工具频次、四类记忆漏检 owner 样本、checkpoint/undo/exploration 接力分叉、Charter A01/A02/A04/A05 回执存在性与 A12 自然日/活跃日/任务数；`voidia trial miss` 记录漏检。未在 `C:\prts-data` 起算，14 天试用未开始。见 [B3 仪表报告](docs/guides/m4-b3-trial-instrumentation-2026-12-16.md) |
 
 ## 快速开始
 
@@ -134,8 +134,8 @@ npm run verify:charter # Charter A01-A12 总控，复测先将 VOIDIA_CHARTER_OU
 两个环境变量缺任一即直接退出，不猜默认值（可选配置放在 `<VOIDIA_DATA_ROOT>/voidia.config.json`，参考 [`voidia.config.example.json`](voidia.config.example.json)）：
 
 ```pwsh
-$env:VOIDIA_DATA_ROOT = "C:\voidia-data"
-$env:VOIDIA_WORKSPACE = "C:\voidia-workspace"
+$env:VOIDIA_DATA_ROOT = "C:\prts-data"
+$env:VOIDIA_WORKSPACE = "C:\prts-workspace"
 npm run chat
 ```
 
@@ -177,7 +177,7 @@ npm run chat:remote     # 另开终端连接同一 VOIDIA_DATA_ROOT；断线自�
 
 默认 `adaptive` 模式下，Native 宿主每次执行 `tools.resolve()` 时只为同一会话读取一份[工具展示状态](docs/guides/wiring-and-runtime.md#每次工具解析共享一份展示状态)。任务、探索单、技能或知识库变化会在下一次解析生效；Native 活跃回合内另启用[多步前缀缓存稳定器](docs/guides/wiring-and-runtime.md#native-多步前缀缓存抖动治理)（`VOIDIA_NATIVE_PREFIX_STABILIZE=off` 可关闭）以消除单步工具抖动与增量历史重算，工具执行期 K2a 仍逐次查询权限。实验档 `VOIDIA_TOOL_PROFILE=ondemand` 支持按 7 个语义组延迟加载并由 `tool_search` 单调解锁，但本地 Strata 512K 14 题配对实测表明标准 OpenAI `/v1/chat/completions` 下顶层工具变更会触发整前缀缓存重算，因此默认维持 `adaptive`（详见[按需工具展示对照](docs/guides/wiring-and-runtime.md#按需工具展示对照)）。
 
-- **VOIDIA 自有工具**在内置组全开且已配置 Firecrawl 时有 45 个基础 `voidia_*`，未配密钥时有 43 个。另有可选的电脑操作工具、按审批加载的 `voidia_ext_*` 扩展，以及组合插件启用的 `voidia_ext_cli_*` 与 `mcp__*` 工具。工具清单由 `test/runtime/tool-surface.test.ts`、`test/runtime/native-plugins.test.ts` 和 `test/runtime/tool-packages.test.ts` 核对。
+- **Voidia 自有工具**在内置组全开且已配置 Firecrawl 时有 45 个基础 `voidia_*`，未配密钥时有 43 个。另有可选的电脑操作工具、按审批加载的 `voidia_ext_*` 扩展，以及组合插件启用的 `voidia_ext_cli_*` 与 `mcp__*` 工具。工具清单由 `test/runtime/tool-surface.test.ts`、`test/runtime/native-plugins.test.ts` 和 `test/runtime/tool-packages.test.ts` 核对。
   - 任务账本（14）：创建 `draft`、列表/查询、步骤推进、证据挂载、声明完成、阻塞/暂停/恢复
   - 技能库（7）：提案、列举、评估、采用、否决、退役、恢复
   - 探索与黑板（9）：`voidia_explore_*` 与 `voidia_board_*`（主会话限定，深度恒为 1）
@@ -200,7 +200,7 @@ npm run chat:remote     # 另开终端连接同一 VOIDIA_DATA_ROOT；断线自�
 | `/step-retry <taskId> <stepNo>` · `/step-end <taskId> <stepNo> <succeeded\|failed>` | 恢复重启后标为 `unknown` 的非幂等步骤或手工收口 |
 | `/memory <检索词>` · `/correct <factId> <新内容>` · `/forget <id,...> [--yes]` · `/forget-session <id,...> [--yes]` | 长期记忆检索、纠错与删除 |
 | `/intent [list [--all] \| cancel <id或前缀,...>]` | 查看或取消前瞻意图 |
-| `/persona [预设名]` | 在 VOIDIA / 普瑞赛斯双人格独立频道间切换 |
+| `/persona [预设名]` | 在 Voidia / 普瑞赛斯双人格独立频道间切换 |
 | `/skill [list \| show \| eval \| adopt \| reject \| retire \| restore ...]` | 管理技能候选生命周期（`reject`/`retire`/`restore` 须附理由；`rejected` 为终态） |
 | `/model <预设名>` | 切换模型预设（`deepseek` / `strata`，重启入口生效） |
 | `/effort [off\|low\|high\|max]` | 热切当前会话思考强度（下一轮生效） |
@@ -261,7 +261,7 @@ npm run chat:remote     # 另开终端连接同一 VOIDIA_DATA_ROOT；断线自�
 | 仓内全部设计稿、评测与归档索引 | [`docs/README.md`](docs/README.md) |
 | 开发者协作规则与核心红线 | [`AGENTS.md`](AGENTS.md) |
 | 沙箱 / 所有者通道 / 运行时接线指南 | [`docs/guides/sandbox-and-owner-channel.md`](docs/guides/sandbox-and-owner-channel.md) · [`docs/guides/wiring-and-runtime.md`](docs/guides/wiring-and-runtime.md) |
-| 产品章程与架构需求原文 | [`docs/reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md`](docs/reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md) · [`docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`](docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md) |
+| 产品章程与架构需求原文 | [`docs/reference/PRTS-PROJECT-CHARTER-2026-10-09.md`](docs/reference/PRTS-PROJECT-CHARTER-2026-10-09.md) · [`docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`](docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md) |
 
 ---
 

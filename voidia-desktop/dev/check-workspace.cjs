@@ -24,7 +24,7 @@ Object.assign(process.env, {
 delete process.env.ELECTRON_RENDERER_URL
 const pipe = '\\\\.\\pipe\\voidia-ui-' + process.pid
 fs.writeFileSync(path.join(root, 'data','owner-v2.endpoint'), JSON.stringify({ pipe, pid: process.pid }))
-let active = 'voidia', sid = 'session-1', socket, seq = 0
+let active = 'prts', sid = 'session-1', socket, seq = 0
 const builtinModels = {cloud:'deepseek-flash',local:'qwen4-35b-a3b-ud-q4_k_xl'}
 const models = new Map(), providers = []
 const efforts = new Map(), tasks = new Map(), relays = []
@@ -181,7 +181,7 @@ const server = net.createServer(s => {
           {model:providers[0].model,routing:{provider:providers[0].id,activeTarget:'local'}})
         ok({data:models.get(sid)})
       }
-      else if (r.op === 'persona.switch') { active = r.args.preset; sid = active === 'voidia' ? 'session-1' : 'session-2'; ok({data:{active,sessionId:sid}}) }
+      else if (r.op === 'persona.switch') { active = r.args.preset; sid = active === 'prts' ? 'session-1' : 'session-2'; ok({data:{active,sessionId:sid}}) }
       else if (r.type === 'session.new') { sid = 'session-3'; ok({sessionId:sid}) }
       else if (r.type === 'session.switch') { sid = r.sessionId; ok({sessionId:sid,switched:true}) }
       else if (r.type === 'turn.submit') { ok({}); emit('input.accepted',{text:r.text}); emit('turn.completed',{text:'收到研究笔记'}) }

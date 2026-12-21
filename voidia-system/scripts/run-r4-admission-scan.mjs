@@ -6,7 +6,7 @@
  *
  * Usage:
  *   node scripts/run-r4-admission-scan.mjs --lens=b1-2-singlet \
- *     --out-root=C:/voidia-benchmark/b1-remediation-20261215/r4-normalized-admission
+ *     --out-root=C:/prts-benchmark/b1-remediation-20261215/r4-normalized-admission
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -19,7 +19,7 @@ import { argValue, sleep } from './lib/run-support.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lens = argValue('lens')
 if (lens !== 'b1-2-singlet' && lens !== 'r3-thick-biconvex') throw new Error('usage: --lens=b1-2-singlet|r3-thick-biconvex')
-const outRoot = resolve(argValue('out-root', 'C:/voidia-benchmark/b1-remediation-20261215/r4-normalized-admission'))
+const outRoot = resolve(argValue('out-root', 'C:/prts-benchmark/b1-remediation-20261215/r4-normalized-admission'))
 const runId = argValue('run-id', r4RunId(lens))
 const outDir = join(outRoot, runId)
 if (existsSync(outDir)) throw new Error(`run output already exists: ${outDir}`)
@@ -72,13 +72,13 @@ pollTokens()
 // The provider key is a second, stronger token candidate. It is expected only
 // in the outbound Authorization header (never captured by the request audit).
 try {
-  const secret = readFileSync('C:/voidia-data/secrets/deepseek.key', 'utf8').trim()
+  const secret = readFileSync('C:/prts-data/secrets/deepseek.key', 'utf8').trim()
   if (secret.length > 0) tokens.set(secret, { label: 'deepseek-api-key', value: secret })
 } catch { /* absence is reported by the scan's token list */ }
 
 const exportDir = join(outDir, 'export')
 const exp = spawnSync(process.execPath, [
-  '--disable-warning=ExperimentalWarning', join(ROOT, 'src', 'cli', 'voidia.ts'),
+  '--disable-warning=ExperimentalWarning', join(ROOT, 'src', 'cli', 'prts.ts'),
   'archive', 'export', '--data-root', dataRoot, '--out', exportDir, '--force',
 ], { cwd: ROOT, env: process.env, encoding: 'utf8', timeout: 180_000, windowsHide: true })
 mkdirSync(join(outDir, 'audit'), { recursive: true })

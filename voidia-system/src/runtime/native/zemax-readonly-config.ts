@@ -1,5 +1,5 @@
 /**
- * Owner-only configuration for the VOIDIA Zemax read-only bridge.
+ * Owner-only configuration for the Voidia Zemax read-only bridge.
  * Config lives under dataRoot; the model never supplies or edits it.
  */
 import { existsSync, readFileSync } from 'node:fs'

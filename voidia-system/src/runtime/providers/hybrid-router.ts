@@ -10,6 +10,7 @@
 import type { CostArbiter } from '../../cost/arbiter.ts'
 import type { CostStore } from '../../cost/types.ts'
 import type { PolicyBundle } from '../../skills/policy-bundle.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export const DEFAULT_HYBRID_MONTHLY_CAP_USD = 5
 const DEFAULT_ESCALATE_AFTER_ERRORS = 3
@@ -79,19 +80,19 @@ export function resolveHybridRouteConfig(opts: {
   defaultEnabled?: boolean
 } = {}): HybridRouteConfig {
   const env = opts.env ?? process.env
-  const flag = env.VOIDIA_HYBRID_ROUTE?.trim().toLowerCase()
+  const flag = readVoidiaEnv(env, 'VOIDIA_HYBRID_ROUTE')?.trim().toLowerCase()
   const enabled = flag === 'on' || flag === '1' || flag === 'true'
     ? true
     : (flag === 'off' || flag === '0' || flag === 'false' ? false : (opts.policy?.enabled ?? opts.defaultEnabled ?? false))
   const rawAfter = opts.policy?.escalateAfterErrors ?? DEFAULT_ESCALATE_AFTER_ERRORS
   const escalateAfterErrors = Math.max(1, Math.min(10, Math.round(rawAfter)))
-  const monthlyCapUsd = parseCapUsd(env.VOIDIA_HYBRID_MONTHLY_CAP_USD, DEFAULT_HYBRID_MONTHLY_CAP_USD)
+  const monthlyCapUsd = parseCapUsd(readVoidiaEnv(env, 'VOIDIA_HYBRID_MONTHLY_CAP_USD'), DEFAULT_HYBRID_MONTHLY_CAP_USD)
   return {
     enabled,
     escalateAfterErrors,
     monthlyCapUsd,
-    localModel: env.VOIDIA_LOCAL_MODEL ?? 'qwen4-35b-a3b-ud-q4_k_xl',
-    cloudModel: env.VOIDIA_CLOUD_MODEL ?? 'deepseek-flash',
+    localModel: readVoidiaEnv(env, 'VOIDIA_LOCAL_MODEL') ?? 'qwen4-35b-a3b-ud-q4_k_xl',
+    cloudModel: readVoidiaEnv(env, 'VOIDIA_CLOUD_MODEL') ?? 'deepseek-flash',
   }
 }
 

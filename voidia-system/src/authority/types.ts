@@ -15,7 +15,7 @@ export const DEFAULT_READ_ONLY_SUBPATHS = ['.git'] as const
 export interface AuthorityConfig {
   /** 绝对路径，可写工作区。 */
   workspaceRoots: string[]
-  /** 绝对路径，任何来源都禁止写入或删除（VOIDIA 数据根、守护进程目录）。 */
+  /** 绝对路径，任何来源都禁止写入或删除（Voidia 数据根、守护进程目录）。 */
   protectedRoots: string[]
   /**
    * 绝对路径，工具结果卸载（spill）的存储根：模型**可读、不可写、不可删**。

@@ -1,5 +1,5 @@
 /**
- * One-time read-only importer for legacy IndexedDB Free Whiteboard boards (`voidia.whiteboards.<scope>`).
+ * One-time read-only importer for legacy IndexedDB Free Whiteboard boards (`prts.whiteboards.<scope>`).
  * Strictly read-only: NEVER mutates, clears, or deletes the original IndexedDB database.
  */
 import type { Board } from './whiteboard.ts'
@@ -136,7 +136,7 @@ export function readLegacyIndexedDbBoards(scope: string): Promise<Board[]> {
       resolve(boards)
     }
     try {
-      const req = indexedDB.open('voidia.whiteboards.' + scope)
+      const req = indexedDB.open('prts.whiteboards.' + scope)
       let createdFresh = false
       req.onupgradeneeded = () => {
         createdFresh = true

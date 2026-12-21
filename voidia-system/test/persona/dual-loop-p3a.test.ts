@@ -19,7 +19,7 @@ const SAMPLE_SKELETON: FactSkeleton = {
 
 test('DL1 日常闲聊走单脑快路径，不调用 Sys1 渲染器', async () => {
   const decision = shouldUseDualLoop({
-    activePersona: 'voidia',
+    activePersona: 'prts',
     emotion: { valence: 0.2, arousal: 0.3 },
   })
   assert.equal(decision.useDualLoop, false)
@@ -28,7 +28,7 @@ test('DL1 日常闲聊走单脑快路径，不调用 Sys1 渲染器', async () =
   let sys1Called = 0
   const out = await renderDualLoop({
     skeleton: SAMPLE_SKELETON,
-    trigger: { activePersona: 'voidia', emotion: { valence: 0.2, arousal: 0.3 } },
+    trigger: { activePersona: 'prts', emotion: { valence: 0.2, arousal: 0.3 } },
     renderSys1: () => {
       sys1Called += 1
       return 'should not run'
@@ -43,10 +43,10 @@ test('DL1 日常闲聊走单脑快路径，不调用 Sys1 渲染器', async () =
 })
 
 test('DL2 科研汇报 / 高情绪 / 普瑞赛斯长任务触发双回路且合法措辞渲染放行', async () => {
-  assert.equal(shouldUseDualLoop({ activePersona: 'voidia', isResearchReport: true }).useDualLoop, true)
-  assert.equal(shouldUseDualLoop({ activePersona: 'voidia', hasVerifiedEvidence: true }).useDualLoop, true)
+  assert.equal(shouldUseDualLoop({ activePersona: 'prts', isResearchReport: true }).useDualLoop, true)
+  assert.equal(shouldUseDualLoop({ activePersona: 'prts', hasVerifiedEvidence: true }).useDualLoop, true)
   assert.equal(
-    shouldUseDualLoop({ activePersona: 'voidia', emotion: { valence: -0.75, arousal: 0.4 } }).useDualLoop,
+    shouldUseDualLoop({ activePersona: 'prts', emotion: { valence: -0.75, arousal: 0.4 } }).useDualLoop,
     true,
   )
   assert.equal(
@@ -92,7 +92,7 @@ test('DL3 System 1 篡改数字 / 哈希 / 任务相位 / 权限结论 → fail-
     let violationSeen = false
     const res = await renderDualLoop({
       skeleton: SAMPLE_SKELETON,
-      trigger: { activePersona: 'voidia', isResearchReport: true },
+      trigger: { activePersona: 'prts', isResearchReport: true },
       renderSys1: () => c.badText,
       onViolation: () => { violationSeen = true },
     })
@@ -115,7 +115,7 @@ test('DL3 System 1 篡改数字 / 哈希 / 任务相位 / 权限结论 → fail-
 test('DL4 System 1 渲染器抛错同样 fail-closed 回退骨架', async () => {
   const out = await renderDualLoop({
     skeleton: SAMPLE_SKELETON,
-    trigger: { activePersona: 'voidia', isResearchReport: true },
+    trigger: { activePersona: 'prts', isResearchReport: true },
     renderSys1: () => { throw new Error('upstream renderer offline') },
   })
   assert.equal(out.usedDualLoop, true)

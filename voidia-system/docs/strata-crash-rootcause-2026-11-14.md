@@ -1,6 +1,6 @@
 # Strata 六次 0x116 归因综合分析（2026-11-14）
 
-> 范围：本机 Strata（qwen3.8-flash-next-iq3_xxs，RTX 5080 16 GB，Windows 11 26200，驱动 621.24）在 VOIDIA 长跑下的六次蓝屏。
+> 范围：本机 Strata（qwen3.8-flash-next-iq3_xxs，RTX 5080 16 GB，Windows 11 26200，驱动 621.24）在 Voidia 长跑下的六次蓝屏。
 > 口径：**已核实**附来源；**推算**写依据；**未知**单列。不作「已修好」的结论。
 
 ## 一、结论
@@ -143,7 +143,7 @@ prefill 大段读入（GPU 执行）
 | 2 | Gen 5 + ASPM=`0x1` 下开机零 GPU 负载即产生大量 PCIe 重传：`00:32` 测得 **`Replays Since Reset = 338`**，`01:03` 重启后测得 **`215`**（`Host Max=5`，空载在 `Gen 1 ↔ Gen 5` 间切换） | `nvidia-smi -q` |
 | 3 | BIOS 锁定 **`PCIe Gen 4 ×16`**（`Host Max=4`、`DEVPKEY_PciDevice_CurrentLinkSpeed=4`、`Link Width=16x`）后重启，空载 `Replays Since Reset` 立即降为 **`0`**；随后执行 `powercfg /setacvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 0` 与 `/setactive SCHEME_CURRENT` 关掉交流 ASPM（`0x00000000`），`Current/Device Current` 稳定锁定在 `4` | `nvidia-smi -q` + `powercfg /q`（`01:13–01:15`） |
 | 4 | `Gen4 + ASPM Off` 下按与 `run6` 同口径跑 **20 分钟 `FurMark 2.3 GL @4K`（`--max-time 1200`）全过**：连续运行 **`1212s`（`procExitCode=0`）**，峰值功耗 **`362.71W` / 均值 `357.03W`**，峰值温度 `71.1°C`，`HW Thermal Slowdown = 0 us`、`HW Power Braking = 0 us`，**`Replays Since Reset` 全程 `0 → 0`（`delta=0`）**，期间 `nvlddmkm` / `WHEA` / `20261125` 新 `WATCHDOG` 全为 **`0`**（仅 `01:15:56` WER 例行补报 11-14~11-24 历史队列） | `C:\voidia-ops\gputest\furmark-gen4_1-telemetry.log`、`C:\voidia-ops\gputest\furmark-gen4_1.out` |
-| 5 | `Gen4 + ASPM Off` 下按与昨晚 23:48 同款本地 CUDA 批测重跑 **Charter A02 满额 50 题**（`llama-sage-q4` / `llama-server b12626`、新版默认 `-b 512 -ub 256`、`01:43:18–01:48:52`，约 5 分 30 秒）：4K prefill 拆批耗时 ~5.27–5.87s（722–730 tok/s，单次批稳居 2s TDR 线内）且多次 prompt cache 驱逐（含 `282.046 MiB`）平稳通过；**模型证据支持 50/50（100.0%）、定位 40/40、诱导拒答 10/10、虚构引用 0（`verdict=PASS`）**，赛后 **`Replays Since Reset` `0 → 0`**、`nvlddmkm`/`WHEA`/新 `WATCHDOG` 全 **`0`**、`HW Thermal/Power Braking = 0 us` | `C:\voidia-benchmark\kb-a02-50-2026-11-24\verify-result-local-gen4.json`、`C:\local-llm\logs\voidia-llama-auto.log` |
+| 5 | `Gen4 + ASPM Off` 下按与昨晚 23:48 同款本地 CUDA 批测重跑 **Charter A02 满额 50 题**（`llama-sage-q4` / `llama-server b12626`、新版默认 `-b 512 -ub 256`、`01:43:18–01:48:52`，约 5 分 30 秒）：4K prefill 拆批耗时 ~5.27–5.87s（722–730 tok/s，单次批稳居 2s TDR 线内）且多次 prompt cache 驱逐（含 `282.046 MiB`）平稳通过；**模型证据支持 50/50（100.0%）、定位 40/40、诱导拒答 10/10、虚构引用 0（`verdict=PASS`）**，赛后 **`Replays Since Reset` `0 → 0`**、`nvlddmkm`/`WHEA`/新 `WATCHDOG` 全 **`0`**、`HW Thermal/Power Braking = 0 us` | `C:\prts-benchmark\kb-a02-50-2026-11-24\verify-result-local-gen4.json`、`C:\local-llm\logs\voidia-llama-auto.log` |
 
 ### 结论更新与剩余边界
 

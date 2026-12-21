@@ -11,7 +11,11 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 
 const ROOT = path.join(__dirname, '..')
-const SOURCE = process.env.VOIDIA_OWNER_PROTOCOL || path.join(ROOT, '..', 'voidia-system', 'src', 'runtime', 'owner-protocol.ts')
+const DEFAULT_SOURCE = ['voidia-system', 'prts-system']
+  .map((dir) => path.join(ROOT, '..', dir, 'src', 'runtime', 'owner-protocol.ts'))
+  .find((p) => fs.existsSync(p))
+  || path.join(ROOT, '..', 'prts-system', 'src', 'runtime', 'owner-protocol.ts')
+const SOURCE = process.env.VOIDIA_OWNER_PROTOCOL || process.env.PRTS_OWNER_PROTOCOL || DEFAULT_SOURCE
 const TARGET = path.join(ROOT, 'src', 'shared', 'protocol.types.ts')
 
 test('PD1 protocol.types.ts 与 voidia-system owner-protocol.ts 同步（漂移检测）', async () => {

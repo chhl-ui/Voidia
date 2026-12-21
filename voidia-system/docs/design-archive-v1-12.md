@@ -3,8 +3,8 @@
 **验收原文**：「导出后导入全新安装，记忆、人格设定和任务历史逐项核对一致。」
 
 ```bash
-voidia archive export --data-root <d> --out <dir> [--force]
-voidia archive import --data-root <d> --archive <dir> [--force]
+prts archive export --data-root <d> --out <dir> [--force]
+prts archive import --data-root <d> --archive <dir> [--force]
 ```
 
 ## 归档形态
@@ -44,7 +44,7 @@ SQLite 会在这时把 WAL checkpoint 回主库；早算一步就会得到一个
 
 旧库可能没有新版本才加的表（例如 `mem_intents`）。`countIn` 对不存在的表返回 `-1`，
 导入核对时**跳过 `-1`**：新库会把表建出来、计数为 0，拿 0 与 -1 比会把一次正常迁移
-判成失败。这条是真实库冒烟时发现的（`C:/voidia-data` 是 11-01 的结构，没有 mem_intents）。
+判成失败。这条是真实库冒烟时发现的（`C:/prts-data` 是 11-01 的结构，没有 mem_intents）。
 
 ## 核对方式
 
@@ -71,7 +71,7 @@ SQLite 会在这时把 WAL checkpoint 回主库；早算一步就会得到一个
 A1 导出产出 manifest + 两库副本且链状态入档 / A2 导入后条数与链逐项一致 /
 A3 目标已有库时拒绝 / A4 manifest 被篡改时拒绝 / A5 导出到非空目录时拒绝。
 
-真实往返冒烟：`C:/voidia-data`（11-01 结构，缺 mem_intents）→ 导出 → 导入空目录 →
+真实往返冒烟：`C:/prts-data`（11-01 结构，缺 mem_intents）→ 导出 → 导入空目录 →
 再导出，条数逐项一致。
 
 ## 人格设定（2026-11-03 补）
@@ -84,8 +84,8 @@ agent scope 会遮蔽部署级配置，写在那里对 standard preset 完全不
 **做法：整份 profile 文件入档，不抽 persona.prefix。**
 
 ```bash
-voidia archive export --data-root <d> --out <dir> --persona-path <cordis.patch.yml>
-voidia archive import --data-root <d> --archive <dir> [--persona-path <落点>] [--force-persona]
+prts archive export --data-root <d> --out <dir> --persona-path <cordis.patch.yml>
+prts archive import --data-root <d> --archive <dir> [--persona-path <落点>] [--force-persona]
 ```
 
 为什么整份而不是只抽那一段：

@@ -3,7 +3,7 @@
 """
 
 __version__ = "1.0.0"
-__author__ = "VOIDIA"
+__author__ = "PRTS"
 
 from .connection import ZemaxConnection
 from .system import ZemaxSystem

@@ -1,13 +1,13 @@
 /**
  * 压缩决策的策略层（CP1—CP7）。
  *
- * 依据 `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.3 第④条
+ * 依据 `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.3 第④条
  * 「压缩：超限时先移除低相关材料与可回读的原文，再压缩旧对话。压缩结果保留指向
  * 原文的引用」与第③条「未知窗口不按无限处理」。
  *
  * 为什么需要这一层：DSH 的 `compactIfNeeded` 在 `requestHeader` / `routedTarget`
  * 为空时静默 `return null`（dsh-compaction-basic/lib/index.js:932-935），
- * 既不压也不报告。VOIDIA 的取向相反——信息不足必须可见，不能伪装成「不需要压」。
+ * 既不压也不报告。Voidia 的取向相反——信息不足必须可见，不能伪装成「不需要压」。
  *
  * 所以本层把二值（压/不压）改成三态：
  *   compact      确定要压

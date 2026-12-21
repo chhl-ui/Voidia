@@ -1,18 +1,18 @@
 ﻿RHINE LAB · INTERNAL DATABASE
 FILE X-017 / 用一句话介绍你自己
-voidia-chat-1793445926900
+prts-chat-1793445926900
 
 科室：生命科学
 编目范围：2026-10-31
 相关人物：1 回合 · 0 次工具调用
-访问范围：VOIDIA SESSION
+访问范围：PRTS SESSION
 
-VOIDIA 会话 voidia-chat-1793445926900。首条输入：「用一句话介绍你自己」。本档案直接对应这条真实会话，通过 EXPORT 可切回并继续对话。
+PRTS 会话 prts-chat-1793445926900。首条输入：「用一句话介绍你自己」。本档案直接对应这条真实会话，通过 EXPORT 可切回并继续对话。
 
 研究记录
-1. 会话标识 voidia-chat-1793445926900，共 1 个回合。
+1. 会话标识 prts-chat-1793445926900，共 1 个回合。
 2. 期间发生 0 次工具调用，记录在同一份 session.v4.jsonl。
 3. 切回该会话后，历史上下文由 agents.create 重新加载。
 
-设定参考：https://voidia.local/session/voidia-chat-1793445926900
+设定参考：https://prts.local/session/prts-chat-1793445926900
 本文为基于公开设定的档案式改写，非游戏原文。

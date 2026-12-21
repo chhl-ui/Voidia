@@ -46,7 +46,7 @@ test('W1 装配层：四条都由专用解析函数读取，且不再出现在 e
   const scanned = new Set(calls.map((c) => c.name))
   for (const m of MIGRATED) {
     // 允许换行/多空格：钉的是「解析函数吃的是这个 env」，不是某一种排版。
-    const wiring = new RegExp(`${m.parse}\\(\\s*process\\.env\\.${m.name}\\s*\\)`)
+    const wiring = new RegExp(`${m.parse}\\(\\s*(?:process\\.env\\.${m.name}|readVoidiaEnv\\(process\\.env,\\s*'${m.name}'\\))\\s*\\)`)
     assert.match(START, wiring,
       `${m.name} 没有接到 ${m.parse}(process.env.${m.name})——0 还会被 envNum 吃掉`)
     assert.equal(scanned.has(m.name), false,

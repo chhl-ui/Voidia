@@ -10,7 +10,7 @@ async function report() {
       body { margin:60px; color:#234839; font:18px/1.8 sans-serif }
       h1 { font-size:36px; border-bottom:2px solid #28937c }
       h2 { break-before:page }
-    </style><p>VOIDIA · 研究记录</p><h1>光学设计报告</h1>
+    </style><p>Voidia · 研究记录</p><h1>光学设计报告</h1>
     <p>测量方案与样品对照</p><p>在 532 nm 和 632 nm 下分别测量三组样品的透过率。</p>
     <h2>测量结果</h2><p>样品 A 透过率为 96.2%，样品 B 为 94.7%。</p>`
     await temp.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html))

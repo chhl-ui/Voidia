@@ -37,7 +37,7 @@ function runRunner(args: readonly string[]): Promise<RunResult> {
 test('runner: 输出穿过两层管道、退出码原样透传', { timeout: 180000 }, async () => {
   const ws = join(tmpdir(), `voidia-runner-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const profile = `VOIDIA.RunnerTest.${process.pid}.${Date.now()}`
+  const profile = `Voidia.RunnerTest.${process.pid}.${Date.now()}`
   try {
     const r = await runRunner([
       '--profile', profile, '--workspace', ws, '--',
@@ -54,7 +54,7 @@ test('runner: 输出穿过两层管道、退出码原样透传', { timeout: 1800
 test('runner: 大输出在两层管道里不丢不死锁', { timeout: 180000 }, async () => {
   const ws = join(tmpdir(), `voidia-runner-big-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const profile = `VOIDIA.RunnerBig.${process.pid}.${Date.now()}`
+  const profile = `Voidia.RunnerBig.${process.pid}.${Date.now()}`
   try {
     const r = await runRunner([
       '--profile', profile, '--workspace', ws, '--',
@@ -71,7 +71,7 @@ test('runner: 大输出在两层管道里不丢不死锁', { timeout: 180000 }, 
 test('runner: 启动失败必须 fail-closed（非零 + 可读错误）', { timeout: 180000 }, async () => {
   const ws = join(tmpdir(), `voidia-runner-bad-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const profile = `VOIDIA.RunnerBad.${process.pid}.${Date.now()}`
+  const profile = `Voidia.RunnerBad.${process.pid}.${Date.now()}`
   try {
     const r = await runRunner([
       '--profile', profile, '--workspace', ws, '--',
@@ -98,10 +98,10 @@ test('runner: cwd 设到工作区——pwsh 能执行（继承错目录会报「
   // 必须用**浅层**目录：workspace 放在 %TEMP% 下时，PowerShell 解析相对路径要
   // realpath 整条祖先链，而 AppData / Temp 对 AppContainer 没有 traverse 权限，
   // 于是报「对路径 … 的访问被拒绝」。cmd 不做 realpath 所以看不出来。
-  // 生产配置的 C:\voidia-workspace 就符合这个要求，测试也跟着放 C:\ 下。
+  // 生产配置的 C:\prts-workspace 就符合这个要求，测试也跟着放 C:\ 下。
   const ws = join('C:\\', `voidia-ac-test-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const profile = `VOIDIA.RunnerCwd.${process.pid}.${Date.now()}`
+  const profile = `Voidia.RunnerCwd.${process.pid}.${Date.now()}`
   try {
     const r = await runRunner([
       '--profile', profile, '--workspace', ws, '--',
@@ -121,7 +121,7 @@ test('runner: --inherit 透传 stdio（持久 shell / PTY 走这条）', { timeo
   // runner 自己不捕获、也不往 stdout 写东西（否则会污染 PTY 流）。
   const ws = join('C:\\', `voidia-ac-inherit-${process.pid}-${Date.now()}`)
   mkdirSync(ws, { recursive: true })
-  const profile = `VOIDIA.RunnerInherit.${process.pid}.${Date.now()}`
+  const profile = `Voidia.RunnerInherit.${process.pid}.${Date.now()}`
   try {
     const r = await runRunner([
       '--profile', profile, '--workspace', ws, '--inherit', '--',

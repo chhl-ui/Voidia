@@ -48,8 +48,8 @@ function seedDataRoot(dataRoot: string): void {
 
   const persona = PersonaStore.open(join(dataRoot, 'persona.sqlite'))
   try {
-    persona.define(OWNER, { preset: 'voidia', core: 'VOIDIA Core', style: 'concise' })
-    persona.switchTo(OWNER, 'voidia')
+    persona.define(OWNER, { preset: 'prts', core: 'Voidia Core', style: 'concise' })
+    persona.switchTo(OWNER, 'prts')
   } finally { persona.close() }
 
   const skills = SkillStore.open(join(dataRoot, 'skills.sqlite'))
@@ -113,7 +113,7 @@ test('AR2 加密增量备份（防错口令/篡改）与端到端一键灾备演
   const t = makeTmp('voidia-bk-1-')
   try {
     const pass = 'doctor-passphrase-2026'
-    const secret = Buffer.from('sensitive voidia archive payload')
+    const secret = Buffer.from('sensitive prts archive payload')
     const enc = encryptBytes(secret, pass)
     assert.deepEqual(decryptBytes(enc, pass), secret)
     assert.throws(() => decryptBytes(enc, 'wrong-pass'))

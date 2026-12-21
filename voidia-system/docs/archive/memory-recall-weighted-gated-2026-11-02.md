@@ -159,7 +159,7 @@ ANN 索引（sqlite-vec 一类）能同时降内存和延迟但引入新依赖�
 ## 九、复现
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 # 全量扫描（本篇第三～五节的数字）
 node --max-old-space-size=8192 --disable-warning=ExperimentalWarning \

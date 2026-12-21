@@ -57,8 +57,8 @@ function seedAllFiveStores(dataRoot: string) {
   // 3. persona.sqlite
   const persona = PersonaStore.open(join(dataRoot, 'persona.sqlite'))
   try {
-    persona.define(OWNER, { preset: 'voidia', core: '你是 VOIDIA。', style: '冷静、精确' })
-    persona.switchTo(OWNER, 'voidia')
+    persona.define(OWNER, { preset: 'prts', core: '你是 Voidia。', style: '冷静、精确' })
+    persona.switchTo(OWNER, 'prts')
   } finally { persona.close() }
 
   // 4. skills.sqlite
@@ -179,8 +179,8 @@ test('AC2 导入到全新 dataRoot：7 条链全过，rebuildProjections 后投�
     try {
       assert.equal(persona.verifyChain().ok, true)
       persona.rebuildProjections()
-      assert.equal(persona.activePreset(), 'voidia')
-      assert.equal(persona.get('voidia')?.style, '冷静、精确')
+      assert.equal(persona.activePreset(), 'prts')
+      assert.equal(persona.get('prts')?.style, '冷静、精确')
     } finally { persona.close() }
 
     const skills = SkillStore.open(join(dst, 'skills.sqlite'))

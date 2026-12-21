@@ -42,7 +42,7 @@ export function loadDeepSeekTrialKey(deps?: SecretDeps): { key: string; source: 
     ? { ...deps, readFile: () => undefined }
     : undefined
   const loaded = loadApiKey({
-    target: 'VOIDIA/DeepSeek',
+    target: 'Voidia/DeepSeek',
     envName: 'DEEPSEEK_API_KEY',
     keyFile: '',
     deps: safeDeps,

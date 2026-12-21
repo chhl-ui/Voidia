@@ -1,9 +1,9 @@
-# VOIDIA 非参数递归自我改进（RSI）闭环架构设计（2026-11-26）
+# Voidia 非参数递归自我改进（RSI）闭环架构设计（2026-11-26）
 
 > **状态**：设计稿（待博士审阅与冻结，未修改代码；模型后训练线已按博士 2026-11-26 决定继续冻结）
 > **依据文档**：
-> - `docs/reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md`（产品能力 `C01–C12`、首版验收 `A01–A12`）
-> - `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`（§4.1/4.2 受保护核心与插件信任分级、§5.2 互补学习与记忆上下文、§5.4 进化、§7 `V1-09`）
+> - `docs/reference/PRTS-PROJECT-CHARTER-2026-10-09.md`（产品能力 `C01–C12`、首版验收 `A01–A12`）
+> - `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`（§4.1/4.2 受保护核心与插件信任分级、§5.2 互补学习与记忆上下文、§5.4 进化、§7 `V1-09`）
 > - `docs/TODO.md`、`docs/design-t2bc-deliverables-and-research-2026-11-24.md`
 > **代码基线**：`HEAD = 07c2d8e`
 > **标注规范**：`【已核实】` 仅用于直接阅读仓内源码/基准产物确认的事实；`【设计提案】` 为本稿提出的新增契约与接线；`【待验证假设】` 为需通过 Stage 0–3 实测验证的判断。
@@ -61,7 +61,7 @@
 
 ## §2 宪法分层边界与非参数 7 步闭环（L0–L4）
 
-VOIDIA 的自我改进严格受 `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §4.2 与 §5.4 约束：**非代码内容永远不持有权限；自我进化不得削弱边界、不得自改评估器、不得绕过博士对硬能力的逐个批准。**
+Voidia 的自我改进严格受 `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §4.2 与 §5.4 约束：**非代码内容永远不持有权限；自我进化不得削弱边界、不得自改评估器、不得绕过博士对硬能力的逐个批准。**
 
 ### 2.1 五层进化边界（L0–L4）
 
@@ -200,7 +200,7 @@ export interface SampleEvalResult {
 ### 3.4 `src/skills/rsi-runner.ts` 与 CLI `voidia evolve`
 
 - 将 `scripts/verify-task-e2e.mjs` 的单题沙箱执行逻辑抽成可编程 `SampleEvaluator`：
-  - 每道题使用独立临时 `dataRoot` 与 `workspace`（严格禁止读写 `C:\voidia-data` 与 `C:\voidia-workspace`）；
+  - 每道题使用独立临时 `dataRoot` 与 `workspace`（严格禁止读写 `C:\prts-data` 与 `C:\prts-workspace`）；
   - 通过 `CostArbiter` 的 `shadow-replay` 通道申请租约（缺省单次硬顶 `$0.50` / 20 样本）；
   - 当使用本地模型后端时强制包裹 `LocalGpuMutex`，一旦博士在前台发消息立即让路挂起，绝不抢占推理显存或拖慢交互。
 - 新增 `voidia evolve` 子命令：
@@ -305,7 +305,7 @@ export interface PolicyBundle {
 
 ## §6 冻结边界：模型后训练（L5 / Phase 2）不进入本轮实施
 
-根据博士 2026-11-26 指示与 `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.4 规定，**模型参数微调 / 后训练（SFT、LoRA、DPO、GRPO 等一切权重改动方向）、专用训练环境（WSL2 / 云端训练机）与自定义权重版本管线继续维持冻结状态，不进入本轮设计实施与工程排期。**
+根据博士 2026-11-26 指示与 `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.4 规定，**模型参数微调 / 后训练（SFT、LoRA、DPO、GRPO 等一切权重改动方向）、专用训练环境（WSL2 / 云端训练机）与自定义权重版本管线继续维持冻结状态，不进入本轮设计实施与工程排期。**
 
 - **未来解冻的最低前置条件**（仅作边界备案，不触发任何工作）：
   1. Stage 0–3 非参数 RSI 闭环已在 `A01` 60 题三池体系上稳定运行且连续迭代收益见顶；

@@ -164,9 +164,9 @@ test('2C 多步助手回复入库清洗：最后一步有实质正文时丢弃�
     finalizeAssistantTurnText([
       '先看看镜头库结构：',
       '路径转义问题，写脚本测试：',
-      '已验证全部 12 个模块，其中连接、镜头加载、优化器与公差分析均已通过，结果保存在 C:\\voidia-workspace\\report.md。',
+      '已验证全部 12 个模块，其中连接、镜头加载、优化器与公差分析均已通过，结果保存在 C:\\prts-workspace\\report.md。',
     ]),
-    '已验证全部 12 个模块，其中连接、镜头加载、优化器与公差分析均已通过，结果保存在 C:\\voidia-workspace\\report.md。',
+    '已验证全部 12 个模块，其中连接、镜头加载、优化器与公差分析均已通过，结果保存在 C:\\prts-workspace\\report.md。',
   )
 
   assert.equal(
@@ -210,7 +210,7 @@ test('2C 多步助手回复入库清洗：最后一步有实质正文时丢弃�
       agent,
       frame: {
         type: 'chunk',
-        chunk: { type: 'text-delta', text: '所有功能测试均已通过，详见工作区报告文件 C:\\voidia-workspace\\summary.md。' },
+        chunk: { type: 'text-delta', text: '所有功能测试均已通过，详见工作区报告文件 C:\\prts-workspace\\summary.md。' },
       },
     })
     emit('agent/turn-stopping', { agent, turn: 1 })
@@ -219,7 +219,7 @@ test('2C 多步助手回复入库清洗：最后一步有实质正文时丢弃�
     assert.equal(turns.length, 1)
     assert.equal(
       turns[0]!.text,
-      '所有功能测试均已通过，详见工作区报告文件 C:\\voidia-workspace\\summary.md。',
+      '所有功能测试均已通过，详见工作区报告文件 C:\\prts-workspace\\summary.md。',
     )
   } finally {
     await disposables.dispose()
@@ -322,7 +322,7 @@ test('2D-3 工程类多值槽（软件/目录/工具链）共存不覆盖、不�
         validFromMs: baseMs + i * 1000,
       })
     }
-    for (const [i, dir] of ['C:\\voidia-workspace\\zemax_control\\', 'C:\\Users\\Administrator\\Desktop\\zemax文件夹'].entries()) {
+    for (const [i, dir] of ['C:\\prts-workspace\\zemax_control\\', 'C:\\Users\\Administrator\\Desktop\\zemax文件夹'].entries()) {
       store.assertFact({
         actor: 'system',
         subject: '博士',

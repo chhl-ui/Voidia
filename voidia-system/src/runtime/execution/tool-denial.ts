@@ -10,7 +10,7 @@
  *
  * ## 为什么用文本匹配而不是错误码
  *
- * 拒绝来自 DSH 内部（`dsh-tool-fs`），VOIDIA 拿不到结构化的拒绝原因，只有回给模型的
+ * 拒绝来自 DSH 内部（`dsh-tool-fs`），Voidia 拿不到结构化的拒绝原因，只有回给模型的
  * 错误正文。这条匹配规则必须钉住实际文案，改文案会让它失效——所以有测试。
  * 匹配失败不会漏掉强制（写入仍然被拒），只会漏掉审计这一条观测。
  */
@@ -37,7 +37,7 @@ export function isPermissionOrApprovalDenial(result: unknown): boolean {
   return text.includes('the user rejected tool')
     || text.includes('approval unavailable')
     || text.includes('LOOP_GUARD_DENIAL_BLOCKED')
-    || text.includes('voidia authority:')
+    || text.includes('prts authority:')
     || /\b(?:net|fs\.read|fs\.write|fs\.delete|tool)\s+denied:/i.test(text)
     || text.includes('仅可查看（read-only）档')
 }

@@ -19,6 +19,7 @@
  * 结果是：切换预设后**下一回合**就生效，不需要重启。
  */
 import type { RuntimeContext } from '../boot/host-seam.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 /** 与 DSH 内置人格 section 区分开的独立名字（不能重名，重名会抛「already registered」）。 */
 export const PERSONA_SECTION_NAME = 'voidia-persona'
@@ -58,7 +59,7 @@ export function attachEpistemicContractSection(
   ctx: Pick<RuntimeContext, 'get'>,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  if ((env.VOIDIA_EPISTEMIC_CONTRACT ?? '').trim().toLowerCase() === 'off') return false
+  if ((readVoidiaEnv(env, 'VOIDIA_EPISTEMIC_CONTRACT') ?? '').trim().toLowerCase() === 'off') return false
   const systemPrompt = ctx.get('systemPrompt') as SystemPromptLike | undefined
   if (systemPrompt === undefined || typeof systemPrompt.section !== 'function') return false
   systemPrompt.section({

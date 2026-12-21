@@ -7,7 +7,7 @@ import { extractEntities } from '../../src/memory/extract.ts'
 
 test('2A-1 过滤 PowerShell Cmdlet、参数旗标、.NET 异常与路径碎片', () => {
   const pwshLog = [
-    'New-Item C:\\voidia-workspace\\test.txt -ItemType File -Force',
+    'New-Item C:\\prts-workspace\\test.txt -ItemType File -Force',
     'Invoke-WebRequest https://example.com -ErrorAction SilentlyContinue',
     'Get-ChildItem C:\\Users\\Administrator\\Desktop -Recurse',
     'CategoryInfo : PermissionDenied: (C:\\Program Files\\OpticStudio:String) [New-Item], UnauthorizedAccessException',

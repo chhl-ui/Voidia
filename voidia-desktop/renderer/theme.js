@@ -18,11 +18,11 @@
     endfield: {
       text: {
         '.crumb': '终末地工业 / 协议终端',
-        '.scene-word': 'VOIDIA // ENDFIELD',
+        '.scene-word': 'Voidia // ENDFIELD',
         '#boot-start b': '进入终端',
         '#boot-start small': 'ENTER',
       },
-      bootLines: ['读取终端配置', '校验所有者通道', '接入 VOIDIA 服务端'],
+      bootLines: ['读取终端配置', '校验所有者通道', '接入 Voidia 服务端'],
     },
   }
   window.VOIDIA_COPY = COPY[theme] ?? null
@@ -43,9 +43,9 @@
     else mount()
 
     // 接收 iframe 里 rhinelab-bridge.js 的消息：
-    // EXPORT ↓ → 以该档案为主题向 VOIDIA 发一条开场消息（开新会话；VOIDIA 的 /switch
+    // EXPORT ↓ → 以该档案为主题向 Voidia 发一条开场消息（开新会话；Voidia 的 /switch
     //            只能切进程内的 live 会话，历史会话在 DSH 门面上没有运行时 resume 入口）
-    // 收藏 → VOIDIA 没有收藏表，先落在本机 localStorage，仅作展示
+    // 收藏 → Voidia 没有收藏表，先落在本机 localStorage，仅作展示
     addEventListener('message', (e) => {
       const d = e.data
       if (!d || d.source !== 'rhinelab') return
@@ -54,7 +54,7 @@
         window.voidia?.send(`我们从档案「${title}」继续。（原会话 ${d.sessionId}）`)
       } else if (d.type === 'bookmark-session' && typeof d.sessionId === 'string') {
         try {
-          const KEY = 'voidia.rhinelab.bookmarks'
+          const KEY = 'prts.rhinelab.bookmarks'
           const list = JSON.parse(localStorage.getItem(KEY) || '[]')
           if (!list.includes(d.sessionId)) list.push(d.sessionId)
           localStorage.setItem(KEY, JSON.stringify(list))

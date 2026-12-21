@@ -54,6 +54,7 @@ import {
   type OwnerV2Server,
   type OwnerV2SessionBinding,
 } from './owner-v2-server.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 const OWNER_V2_DB_FILE = 'owner-v2.sqlite'
 
@@ -62,7 +63,7 @@ export function resolveOwnerV2Enabled(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   if (engine !== 'native') return false
-  const raw = env.VOIDIA_OWNER_V2?.trim().toLowerCase()
+  const raw = readVoidiaEnv(env, 'VOIDIA_OWNER_V2')?.trim().toLowerCase()
   if (raw === '0' || raw === 'false' || raw === 'off') return false
   return true
 }

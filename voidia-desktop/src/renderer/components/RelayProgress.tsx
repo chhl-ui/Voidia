@@ -15,7 +15,7 @@ function reason(job: RelayJob) {
 
 export function RelayProgress({job}:{job:RelayJob}) {
   const {relay:r, actionCard:card} = job
-  const summary = job.summary?.replace(/(?:^|\n)\s*VOIDIA_RELAY_JSON:\s*\{.*\}\s*$/,'').trim()
+  const summary = job.summary?.replace(/(?:^|\n)\s*(?:VOIDIA|PRTS)_RELAY_JSON:\s*\{.*\}\s*$/,'').trim()
   const message = reason(job)
   return <div className="relay-progress">
     <div className="relay-goal">{job.prompt}</div>

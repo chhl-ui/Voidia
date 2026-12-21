@@ -20,7 +20,7 @@ import { extractJsonArray, type TextGenerator } from './generate.ts'
 import { commitWithBaseSeq, readMemoryHeadSeq } from './optimistic-writeback.ts'
 import { writeProfile } from './write.ts'
 
-const DEFAULT_SCOPE = 'voidia'
+const DEFAULT_SCOPE = 'prts'
 const DEFAULT_BATCH_TURNS = 100
 const DEFAULT_MAX_TURNS = 1000
 /**
@@ -286,7 +286,7 @@ Return only the JSON array. If nothing is extractable, return [].`
 
 export interface ConsolidateModelOptions {
   generator: TextGenerator
-  /** 水位线 scope。默认 'voidia:profile'——与规则巩固的游标分开，否则会互相跳过。 */
+  /** 水位线 scope。默认 'prts:profile'——与规则巩固的游标分开，否则会互相跳过。 */
   scope?: string
   batchTurns?: number
   maxTurns?: number
@@ -313,7 +313,7 @@ export interface ConsolidateModelResult {
  * 三条不变量与规则巩固一致，但模型层多一条：**调用失败不推进游标**——
  * 否则一次网络抖动就会把整批 turn 永久跳过，且不会有任何报错。
  *
- * 游标 scope 默认 `'voidia:profile'`：规则巩固已经把 `'voidia'` 游标推到 24.6 万，
+ * 游标 scope 默认 `'prts:profile'`：规则巩固已经把 `'prts'` 游标推到 24.6 万，
  * 共用会直接跳过全部 turn（静默零产出）。
  */
 export async function consolidateProfiles(
@@ -350,7 +350,7 @@ export async function consolidateProfiles(
     if (turns >= maxTurns) { stopped = 'budget'; break }
 
     const limit = Math.min(batchTurns, maxTurns - turns)
-    // turn 的 scope 恒为 'voidia'，与游标 scope 无关——游标只是「处理到哪」的记账
+    // turn 的 scope 恒为 'prts'，与游标 scope 无关——游标只是「处理到哪」的记账
     const origBatch = db.prepare(
       `SELECT t.rowid AS rid, t.turn_id AS turnId, t.session_id AS sessionId, b.body AS body
          FROM mem_turns t JOIN mem_bodies b ON b.body_ref = t.body_ref

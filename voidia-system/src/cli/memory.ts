@@ -1,5 +1,5 @@
 /**
- * voidia memory：记忆库的运维入口。
+ * prts memory：记忆库的运维入口。
  *
  * 存在的理由：巩固、退役、恢复这三件事此前只被 `.rivet/scratch/` 的探针调用，
  * 生产链路上没有任何触发点——`mem_facts` 因此长期为 0，生命周期那套机制空转。
@@ -24,20 +24,21 @@ import { probeSessions, purgeSessions } from '../memory/session-purge.ts'
 import { AuditLog } from '../audit/audit.ts'
 import { OpenAIGenerator } from '../memory/generate.ts'
 import { summarizeSession } from '../memory/summarize.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 const USAGE = `usage:
-  voidia memory stats      [--db <path>]
-  voidia memory consolidate [--db <path>]
-  voidia memory retire     [--db <path>] [--limit N] [--floor F] [--min-age-days D] [--apply]
-  voidia memory restore <factId...> [--db <path>]
-  voidia memory find --query <text> [--db <path>]
-  voidia memory forget --id <id,...> [--yes] [--db <path>]
-  voidia memory forget-session --id <sessionId,...> [--yes]
-  voidia memory correct --fact <id> --object <text> [--db <path>]
-  voidia memory extract-facts [--db <path>] [--limit N] [--batch N] [--model M] [--base URL] --apply
-  voidia memory distill-cards [--db <path>] [--session <id,...>] [--limit N] [--model M] [--base URL] --apply`
+  prts memory stats      [--db <path>]
+  prts memory consolidate [--db <path>]
+  prts memory retire     [--db <path>] [--limit N] [--floor F] [--min-age-days D] [--apply]
+  prts memory restore <factId...> [--db <path>]
+  prts memory find --query <text> [--db <path>]
+  prts memory forget --id <id,...> [--yes] [--db <path>]
+  prts memory forget-session --id <sessionId,...> [--yes]
+  prts memory correct --fact <id> --object <text> [--db <path>]
+  prts memory extract-facts [--db <path>] [--limit N] [--batch N] [--model M] [--base URL] --apply
+  prts memory distill-cards [--db <path>] [--session <id,...>] [--limit N] [--model M] [--base URL] --apply`
 
-/** 与 `voidia.ts` 同构的最小参数解析：带值 flag 取下一个元素，不做 `--k=v` 形式。 */
+/** 与 `prts.ts` 同构的最小参数解析：带值 flag 取下一个元素，不做 `--k=v` 形式。 */
 function arg(args: string[], name: string): string | undefined {
   const i = args.indexOf(name)
   return i >= 0 ? args[i + 1] : undefined
@@ -69,10 +70,10 @@ function positional(args: string[]): string[] {
 function resolveDbPath(args: string[]): string | undefined {
   const explicit = arg(args, '--db')
   if (explicit !== undefined) return explicit
-  if (process.env.VOIDIA_MEMORY_DB !== undefined && process.env.VOIDIA_MEMORY_DB !== '') {
-    return process.env.VOIDIA_MEMORY_DB
+  if (readVoidiaEnv(process.env, 'VOIDIA_MEMORY_DB') !== undefined && readVoidiaEnv(process.env, 'VOIDIA_MEMORY_DB') !== '') {
+    return readVoidiaEnv(process.env, 'VOIDIA_MEMORY_DB')
   }
-  const dataRoot = process.env.VOIDIA_DATA_ROOT
+  const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
   if (dataRoot === undefined || dataRoot === '') return undefined
   return join(dataRoot, 'memory.sqlite')
 }
@@ -134,7 +135,7 @@ function restore(store: MemoryStore, args: string[]): number {
   // 症状是「没有给 id」时也返回 0。
   const ids = positional(args.slice(1))
   if (ids.length === 0) {
-    console.error('voidia memory restore: 需要至少一个 factId')
+    console.error('prts memory restore: 需要至少一个 factId')
     console.error(USAGE)
     return 2
   }
@@ -147,7 +148,7 @@ function restore(store: MemoryStore, args: string[]): number {
  * 模型层事实抽取：把 live turn 抽成 mem_facts。
  *
  * 单独导出而不是塞进 `memoryCommand`：它要调模型（异步），而其余子命令是同步的。
- * 为了让同步入口保持同步（既有的 6 个 CLI 测试因此不用改成 async），在 `voidia.ts`
+ * 为了让同步入口保持同步（既有的 6 个 CLI 测试因此不用改成 async），在 `prts.ts`
  * 的顶层按子命令名分流到本函数。
  *
  * 默认**不调用模型**：只报「将要处理多少条」。抽一条 turn 就要一次推理，
@@ -156,14 +157,14 @@ function restore(store: MemoryStore, args: string[]): number {
 export async function memoryExtractFacts(args: string[]): Promise<number> {
   const dbPath = resolveDbPath(args)
   if (dbPath === undefined) {
-    console.error('voidia memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
+    console.error('prts memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
     return 2
   }
   const apply = args.includes('--apply')
   const limit = numArg(args, '--limit') ?? 200
   const batchSize = numArg(args, '--batch') ?? 20
   const model = arg(args, '--model') ?? 'qwen4-35b-a3b-ud-q4_k_xl'
-  const baseUrl = arg(args, '--base') ?? process.env.VOIDIA_CONSOLIDATE_BASE ?? 'http://127.0.0.1:8080/v1'
+  const baseUrl = arg(args, '--base') ?? readVoidiaEnv(process.env, 'VOIDIA_CONSOLIDATE_BASE') ?? 'http://127.0.0.1:8080/v1'
 
   let store: MemoryStore | undefined
   try {
@@ -193,19 +194,19 @@ export async function memoryExtractFacts(args: string[]): Promise<number> {
  *
  * 选会话：`--session a,b` 指定；否则取 `sessionsWithTurns(limit)` 的最近会话。
  * 端点/模型：`--base` > `VOIDIA_DISTILL_BASE` > 本机 Strata；`--model` 默认 `qwen4-35b-a3b-ud-q4_k_xl`。
- * 不在 `memoryCommand` 的同步 switch 里——它要 await 模型，由 `voidia.ts` 按子命令名分流。
+ * 不在 `memoryCommand` 的同步 switch 里——它要 await 模型，由 `prts.ts` 按子命令名分流。
  */
 export async function memoryDistillCards(args: string[]): Promise<number> {
   const dbPath = resolveDbPath(args)
   if (dbPath === undefined) {
-    console.error('voidia memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
+    console.error('prts memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
     return 2
   }
   const apply = args.includes('--apply')
   const limit = numArg(args, '--limit') ?? 20
   const sessionArg = arg(args, '--session')
   const model = arg(args, '--model') ?? 'qwen4-35b-a3b-ud-q4_k_xl'
-  const baseUrl = arg(args, '--base') ?? process.env.VOIDIA_DISTILL_BASE ?? 'http://127.0.0.1:8080/v1'
+  const baseUrl = arg(args, '--base') ?? readVoidiaEnv(process.env, 'VOIDIA_DISTILL_BASE') ?? 'http://127.0.0.1:8080/v1'
 
   let store: MemoryStore | undefined
   try {
@@ -255,7 +256,7 @@ export async function memoryDistillCards(args: string[]): Promise<number> {
  * 但全仓没有生产者，于是检索只能召回 turn 碎片。这个命令补上写入端。
  *
  * 与 `extract-facts` 同构：默认干跑，加 `--apply` 才真调模型并写库。
- * 不进 `memoryCommand` 的 switch——它要 await 模型，由 `voidia.ts` 按子命令名分流。
+ * 不进 `memoryCommand` 的 switch——它要 await 模型，由 `prts.ts` 按子命令名分流。
  */
 export async function memorySummarize(args: string[]): Promise<number> {
   const sessionId = arg(args, '--session')
@@ -265,12 +266,12 @@ export async function memorySummarize(args: string[]): Promise<number> {
   const limit = numArg(args, '--limit') ?? 40
 
   if (sessionId === undefined) {
-    console.error('voidia memory summarize: 需要 --session <sessionId>')
+    console.error('prts memory summarize: 需要 --session <sessionId>')
     return 2
   }
   const dbPath = resolveDbPath(args)
   if (dbPath === undefined) {
-    console.error('voidia memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
+    console.error('prts memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
     return 2
   }
 
@@ -309,10 +310,10 @@ export async function memorySummarize(args: string[]): Promise<number> {
 
 /**
  * 子命令入口。返回退出码而不调用 `process.exit`——测试要能直接调它，
- * 退出码由 `voidia.ts` 的顶层统一处理（与 `upgrade` 同构）。
+ * 退出码由 `prts.ts` 的顶层统一处理（与 `upgrade` 同构）。
  *
  * `extract-facts` 不在这个 switch 里：它要调模型（异步），由 `memoryExtractFacts`
- * 承担，`voidia.ts` 按子命令名分流。
+ * 承担，`prts.ts` 按子命令名分流。
  */
 export function memoryCommand(args: string[]): number {
   const sub = args[0]
@@ -322,7 +323,7 @@ export function memoryCommand(args: string[]): number {
   }
   const dbPath = resolveDbPath(args)
   if (dbPath === undefined) {
-    console.error('voidia memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
+    console.error('prts memory: 无法确定记忆库路径——传 --db，或设置 VOIDIA_MEMORY_DB / VOIDIA_DATA_ROOT')
     return 2
   }
 
@@ -354,7 +355,7 @@ export function memoryCommand(args: string[]): number {
 /** 所有者找回：带退役行（找回「淡忘的东西」）。 */
 function find(store: MemoryStore, args: string[]): number {
   const q = arg(args, '--query')
-  if (q === undefined) { console.error('voidia memory find: 需要 --query <text>'); return 2 }
+  if (q === undefined) { console.error('prts memory find: 需要 --query <text>'); return 2 }
   const hits = findForOwner(store, q)
   if (hits.length === 0) { console.log('无命中'); return 0 }
   for (const h of hits) console.log(`${h.id}	${h.kind}	${h.time ?? '时间未知'}	${h.text}`)
@@ -364,17 +365,17 @@ function find(store: MemoryStore, args: string[]): number {
 /** 所有者删除：--yes 才执行；K4 记账需要 VOIDIA_DATA_ROOT。 */
 function forget(store: MemoryStore, args: string[]): number {
   const raw = arg(args, '--id')
-  if (raw === undefined) { console.error('voidia memory forget: 需要 --id <id,...>'); return 2 }
+  if (raw === undefined) { console.error('prts memory forget: 需要 --id <id,...>'); return 2 }
   const ids = raw.split(',').map(s => s.trim()).filter(s => s !== '')
   const yes = args.includes('--yes')
-  const dataRoot = process.env.VOIDIA_DATA_ROOT
+  const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
   let audit: AuditLog | undefined
   if (yes) {
     if (dataRoot === undefined) {
-      console.error('voidia memory forget --yes: 需要 VOIDIA_DATA_ROOT（定位 core.sqlite 与会话日志）')
+      console.error('prts memory forget --yes: 需要 VOIDIA_DATA_ROOT（定位 core.sqlite 与会话日志）')
       return 2
     }
-    audit = AuditLog.open(process.env.VOIDIA_DB ?? join(dataRoot, 'core.sqlite'))
+    audit = AuditLog.open(readVoidiaEnv(process.env, 'VOIDIA_DB') ?? join(dataRoot, 'core.sqlite'))
   }
   try {
     const r = forgetFlow({
@@ -393,15 +394,15 @@ function forget(store: MemoryStore, args: string[]): number {
  */
 function forgetSessionCmd(args: string[]): number {
   const raw = arg(args, '--id')
-  if (raw === undefined) { console.error('voidia memory forget-session: 需要 --id <sessionId,...>'); return 2 }
+  if (raw === undefined) { console.error('prts memory forget-session: 需要 --id <sessionId,...>'); return 2 }
   const ids = raw.split(',').map(s => s.trim()).filter(s => s !== '')
-  const dataRoot = process.env.VOIDIA_DATA_ROOT
+  const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
   if (dataRoot === undefined) {
-    console.error('voidia memory forget-session: 需要 VOIDIA_DATA_ROOT（定位会话目录与 core.sqlite）')
+    console.error('prts memory forget-session: 需要 VOIDIA_DATA_ROOT（定位会话目录与 core.sqlite）')
     return 2
   }
   const sessionsRoot = join(dataRoot, 'dsh-home', 'sessions')
-  const memDbPath = process.env.VOIDIA_MEMORY_DB ?? join(dataRoot, 'memory.sqlite')
+  const memDbPath = readVoidiaEnv(process.env, 'VOIDIA_MEMORY_DB') ?? join(dataRoot, 'memory.sqlite')
   const yes = args.includes('--yes')
   if (!yes) {
     for (const p of probeSessions(sessionsRoot, ids)) {
@@ -420,7 +421,7 @@ function forgetSessionCmd(args: string[]): number {
   let audit: AuditLog | undefined
   let store: MemoryStore | undefined
   try {
-    audit = AuditLog.open(process.env.VOIDIA_DB ?? join(dataRoot, 'core.sqlite'))
+    audit = AuditLog.open(readVoidiaEnv(process.env, 'VOIDIA_DB') ?? join(dataRoot, 'core.sqlite'))
     const r = purgeSessions({ sessionsRoot, sessionIds: ids, audit })
     console.log(r.message)
     const blockedSet = new Set([
@@ -445,7 +446,7 @@ function forgetSessionCmd(args: string[]): number {
 /** 所有者纠正：新值顶替旧值，旧值可逆找回。 */
 function correct(store: MemoryStore, args: string[]): number {
   const id = arg(args, '--fact'); const obj = arg(args, '--object')
-  if (id === undefined || obj === undefined) { console.error('voidia memory correct: 需要 --fact <id> --object <text>'); return 2 }
+  if (id === undefined || obj === undefined) { console.error('prts memory correct: 需要 --fact <id> --object <text>'); return 2 }
   const r = correctFlow({ store, factId: id, object: obj })
   console.log(r.message)
   return r.ok ? 0 : 2

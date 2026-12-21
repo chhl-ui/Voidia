@@ -14,7 +14,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { sha256hex } from '../chain/index.ts'
 import type { MemorySensitivity, Origin } from './types.ts'
 
-const SCOPE = 'voidia'
+const SCOPE = 'prts'
 
 export interface WriteProfileInput {
   subject: string

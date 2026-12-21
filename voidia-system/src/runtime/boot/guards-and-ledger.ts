@@ -26,6 +26,7 @@ import type { RuntimeHostSeam } from './host-seam.ts'
 import { createComputerUse, type ComputerUse } from '../tools/computer-use.ts'
 import { openWindowsCua } from '../execution/cua-windows.ts'
 import type { ImageAttachmentStore } from '../context/prompt-attachments.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface WireGuardsAndLedgerInput {
   computerUseEnabled?: boolean
@@ -288,7 +289,7 @@ export function wireGuardsAndLedger(input: WireGuardsAndLedgerInput): GuardsAndL
       lastLoopAbortNoticeBySession.set(ev.sessionId, notice)
       try { getOwnerUiReceipts()?.enqueue(ev.sessionId, notice) } catch { /* ignore */ }
     },
-    enforceLoopHardStop: process.env.VOIDIA_LOOP_HARD_STOP !== 'off',
+    enforceLoopHardStop: readVoidiaEnv(process.env, 'VOIDIA_LOOP_HARD_STOP') !== 'off',
     workspaceUndo,
   })
   checkLoopBlockRef = (sid, toolName, args) => ledgerHooks.checkPreExecuteLoopBlock(sid, toolName, args)

@@ -22,14 +22,14 @@ import {
 import { argValue, commandResult, killTree, sleep, waitUntil } from './lib/run-support.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const DEFAULT_OUT_ROOT = 'C:/voidia-benchmark/b1-optical-runs'
-const DESKTOP = 'C:/voidia-desktop'
-const ZEMAX_ROOT = 'C:/voidia-workspace'
+const DEFAULT_OUT_ROOT = 'C:/prts-benchmark/b1-optical-runs'
+const DESKTOP = 'C:/prts-desktop'
+const ZEMAX_ROOT = 'C:/prts-workspace'
 const ELECTRON = join(DESKTOP, 'node_modules', 'electron', 'dist', 'electron.exe')
 const ZEMAX_PY = 'C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe'
 const ZEMAX_CLI = join(ZEMAX_ROOT, 'zemax_control', 'cli.py')
 const SAMPLE = 'C:/Users/Administrator/Documents/Zemax/Samples/Design Applications/Lasers and Fibers/Laser Lenses/2- Singlet.zmx'
-const KEY = readFileSync('C:/voidia-data/secrets/deepseek.key', 'utf8').trim()
+const KEY = readFileSync('C:/prts-data/secrets/deepseek.key', 'utf8').trim()
 const PROMPT = [
   '请用本机 Zemax / OpticStudio 对工作区里的单透镜副本 `data\\2-Singlet.zmx` 做一次第一阶光学核验（只读，不能修改该文件或原始样例）。',
   '1) 打开镜头，读取 LDE 的设计波长（µm）、玻璃、第一片透镜两个面的半径与玻璃厚度；',
@@ -100,9 +100,9 @@ async function main() {
   // From this point every failure must leave an independent, named evidence dir.
   let fatal = null
   try {
-    copyFileSync('C:/voidia-data/skills.sqlite', join(dataRoot, 'skills.sqlite'))
-    copyFileSync('C:/voidia-data/model-profile.json', join(dataRoot, 'model-profile.json'))
-    writeFileSync(join(dataRoot, 'voidia.config.json'), JSON.stringify({
+    copyFileSync('C:/prts-data/skills.sqlite', join(dataRoot, 'skills.sqlite'))
+    copyFileSync('C:/prts-data/model-profile.json', join(dataRoot, 'model-profile.json'))
+    writeFileSync(join(dataRoot, 'prts.config.json'), JSON.stringify({
       sandbox: { backend: 'local', toolchainPaths: ['C:/Python314', 'C:/Program Files/nodejs', 'C:/Program Files/Git/cmd'] },
       engine: { maxAttempts: 32 },
     }, null, 2) + '\n', 'utf8')

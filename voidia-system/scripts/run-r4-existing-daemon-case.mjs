@@ -1,8 +1,8 @@
 /**
  * R4 negative case · a real user-owned Zemax daemon/OpticStudio already exists.
  *
- * Starts a normal (non-VOIDIA) user daemon on its own endpoint, runs one normal
- * blind VOIDIA trial, then checks the user's endpoint/token/PIDs are untouched
+ * Starts a normal (non-Voidia) user daemon on its own endpoint, runs one normal
+ * blind Voidia trial, then checks the user's endpoint/token/PIDs are untouched
  * and still healthy. Only after those checks does this wrapper stop the user
  * daemon it started for the test.
  */
@@ -16,10 +16,10 @@ import { argValue, sleep } from './lib/run-support.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PYTHON = 'C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe'
-const CLI = 'C:/voidia-data/zemax-adapter/v1/zemax_control/cli.py'
+const CLI = 'C:/prts-data/zemax-adapter/v1/zemax_control/cli.py'
 const lens = argValue('lens', 'b1-2-singlet')
 if (lens !== 'b1-2-singlet' && lens !== 'r3-thick-biconvex') throw new Error('usage: --lens=b1-2-singlet|r3-thick-biconvex')
-const outRoot = resolve(argValue('out-root', 'C:/voidia-benchmark/b1-remediation-20261215/r4-normalized-existing-daemon'))
+const outRoot = resolve(argValue('out-root', 'C:/prts-benchmark/b1-remediation-20261215/r4-normalized-existing-daemon'))
 if (!existsSync(outRoot)) mkdirSync(outRoot, { recursive: true })
 const runId = argValue('run-id', r4RunId(`existing-${lens}`))
 const outDir = join(outRoot, runId)

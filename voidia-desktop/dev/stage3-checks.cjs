@@ -225,7 +225,7 @@ const server = net.createServer((s) => {
           model: { sessionId: sid, model: 'deepseek-flash', routing: { activeTarget: 'cloud' }, efforts: ['off', 'high'], reasoningEffort: 'high' },
           health: { status: 'healthy', alerts: [] },
           cost: { todayUsd: 0, activity: { days: [], todayKey: '2026-12-20', windowDays: 7 } },
-          persona: { active: 'voidia', currentSessionId: sid },
+          persona: { active: 'prts', currentSessionId: sid },
           'context.xray': { attention: { tierTokens: { tier0: 100, tier1: 0, tier2: 0, tier3: 0 }, entries: [] } },
           runs: runsPayload,
           teams: teamsPayload,

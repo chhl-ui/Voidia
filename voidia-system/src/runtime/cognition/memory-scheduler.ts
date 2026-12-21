@@ -29,6 +29,7 @@ import { formatUnknownError } from '../../core/error-text.ts'
 import type { CostArbiter } from '../../cost/index.ts'
 import { runReflector, type MemoryStore, type PersonaScope, type TextGenerator } from '../../memory/index.ts'
 import type { LocalGpuMutex } from '../execution/gpu-mutex.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface MemorySchedulerDeps {
   store: MemoryStore
@@ -421,17 +422,17 @@ function toOpenAiV1Base(raw: string): string {
 export function resolveConsolidateOpenAiTarget(
   env: Record<string, string | undefined> = process.env,
 ): { baseUrl: string; model: string | undefined; migratedFromStrata: boolean } {
-  const explicitBase = env.VOIDIA_CONSOLIDATE_BASE?.trim()
+  const explicitBase = readVoidiaEnv(env, 'VOIDIA_CONSOLIDATE_BASE')?.trim()
   const hasExplicitBase = explicitBase !== undefined && explicitBase !== ''
   const mainLocal = isLocalHttpUrl(env.DEEPSEEK_BASE_URL)
-  const mainModel = env.VOIDIA_LLM_MODEL?.trim() || (mainLocal ? DEFAULT_LOCAL_OPENAI_MODEL : 'deepseek-flash')
+  const mainModel = readVoidiaEnv(env, 'VOIDIA_LLM_MODEL')?.trim() || (mainLocal ? DEFAULT_LOCAL_OPENAI_MODEL : 'deepseek-flash')
   const baseUrl = hasExplicitBase
     ? explicitBase.replace(/\/+$/, '')
     : env.DEEPSEEK_BASE_URL?.trim()
       ? toOpenAiV1Base(env.DEEPSEEK_BASE_URL)
       : 'https://api.deepseek.com/v1'
 
-  const rawModel = env.VOIDIA_CONSOLIDATE_MODEL
+  const rawModel = readVoidiaEnv(env, 'VOIDIA_CONSOLIDATE_MODEL')
   const trimmedModel = typeof rawModel === 'string' ? rawModel.trim() : ''
   if (trimmedModel === '') {
     return { baseUrl, model: mainModel, migratedFromStrata: false }
@@ -452,7 +453,7 @@ export function resolveConsolidateOpenAiTarget(
 export function resolveSummaryOpenAiTarget(
   env: Record<string, string | undefined> = process.env,
 ): { baseUrl: string; model: string } {
-  const explicitBase = env.VOIDIA_SUMMARY_BASE?.trim()
+  const explicitBase = readVoidiaEnv(env, 'VOIDIA_SUMMARY_BASE')?.trim()
   const mainLocal = isLocalHttpUrl(env.DEEPSEEK_BASE_URL)
   const baseUrl = explicitBase !== undefined && explicitBase !== ''
     ? explicitBase.replace(/\/+$/, '')
@@ -460,10 +461,10 @@ export function resolveSummaryOpenAiTarget(
       ? toOpenAiV1Base(env.DEEPSEEK_BASE_URL)
       : 'https://api.deepseek.com/v1'
 
-  const explicitModel = env.VOIDIA_SUMMARY_MODEL?.trim()
+  const explicitModel = readVoidiaEnv(env, 'VOIDIA_SUMMARY_MODEL')?.trim()
   const model = explicitModel !== undefined && explicitModel !== ''
     ? explicitModel
-    : env.VOIDIA_LLM_MODEL?.trim() || (mainLocal ? DEFAULT_LOCAL_OPENAI_MODEL : 'deepseek-flash')
+    : readVoidiaEnv(env, 'VOIDIA_LLM_MODEL')?.trim() || (mainLocal ? DEFAULT_LOCAL_OPENAI_MODEL : 'deepseek-flash')
 
   return { baseUrl, model }
 }

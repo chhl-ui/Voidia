@@ -40,7 +40,7 @@ function pngChunk(type, data) {
 }
 
 /**
- * 程序化生成 32×32 RGBA VOIDIA 棱形双环构成主义托盘图标（零外部图标文件依赖）。
+ * 程序化生成 32×32 RGBA Voidia 棱形双环构成主义托盘图标（零外部图标文件依赖）。
  * 黑底 + 米白外菱环 + 朱红内核，深/浅 Windows 任务栏均清晰可辨。
  */
 function buildTrayIconPng(size = 32) {
@@ -189,9 +189,9 @@ function createDesktopShell(deps) {
       },
       { type: 'separator' },
       {
-        id: 'persona-voidia',
-        label: '切换至 VOIDIA 战术台',
-        click: () => { showWindow(); onAction({ type: 'switch-persona', preset: 'voidia' }) },
+        id: 'persona-prts',
+        label: '切换至 Voidia 工作台',
+        click: () => { showWindow(); onAction({ type: 'switch-persona', preset: 'prts' }) },
       },
       {
         id: 'persona-priestess',
@@ -223,7 +223,7 @@ function createDesktopShell(deps) {
       { type: 'separator' },
       {
         id: 'quit',
-        label: '彻底退出 VOIDIA',
+        label: '彻底退出 Voidia',
         click: () => onQuit(),
       },
     ])
@@ -239,7 +239,7 @@ function createDesktopShell(deps) {
       try {
         const icon = electron.nativeImage.createFromBuffer(buildTrayIconPng(32))
         tray = new electron.Tray(icon)
-        tray.setToolTip('VOIDIA · 罗德岛终端工作台')
+        tray.setToolTip('空想 · Voidia 工作台')
         tray.on('click', () => toggleWindow())
         trayReady = true
       } catch (e) {
@@ -277,7 +277,7 @@ function createDesktopShell(deps) {
     if (!trayNoticeShown) {
       trayNoticeShown = true
       const hk = hotkeyRegistered && activeHotkey ? `，按 ${activeHotkey} 可随时呼出` : ''
-      notify('VOIDIA 已驻留系统托盘', `点击右下角托盘图标可恢复窗口${hk}；右键菜单可彻底退出。`)
+      notify('空想（Voidia）已驻留系统托盘', `点击右下角托盘图标可恢复窗口${hk}；右键菜单可彻底退出。`)
     }
     return true
   }
@@ -297,7 +297,7 @@ function createDesktopShell(deps) {
     if (push.type === 'approval.request') {
       if (isWindowBackgrounded()) {
         const body = `${push.tool || '工具操作'}${push.reason ? `：${String(push.reason).slice(0, 90)}` : ''}`
-        notify('VOIDIA 等待操作批准', body)
+        notify('Voidia 等待操作批准', body)
       }
       return
     }
@@ -314,7 +314,7 @@ function createDesktopShell(deps) {
       turnStartedAt = 0
       turnSnippet = ''
       if (elapsed >= LONG_TURN_NOTIFY_MS && isWindowBackgrounded()) {
-        notify('VOIDIA 已完成回复', snippet || `耗时 ${Math.round(elapsed / 1000)} 秒，点击查看结果。`)
+        notify('Voidia 已完成回复', snippet || `耗时 ${Math.round(elapsed / 1000)} 秒，点击查看结果。`)
       }
     }
   }

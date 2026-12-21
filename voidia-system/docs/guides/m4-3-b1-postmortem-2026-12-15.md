@@ -1,10 +1,10 @@
 # M4-3 / B1 复盘：暴露的问题（2026-12-15）
 
-> **2026-12-15 整改后修订提示（历史复盘）**：本复盘保留当时发现的问题与原始事实。原 P0-1/P0-2 中“模型在沙箱内直调 CLI”的路径已由 R1–R3 替代：模型只调用 owner 启用的宿主工具 `zemax_readonly`，不再在 pwsh 里调 `zemax-cli`、写 Python 探测或自起 OpticStudio；旧直调技能已 retired。**这不是修好了 AppContainer 读 venv**——旧通用 CLI 仍留给用户，VOIDIA 专用路径已隔离。当前状态与 R4 挂账见 [B1 整改实施进度](C:/voidia-system/docs/guides/m4-3-b1-remediation-progress-2026-12-15.md)。
+> **2026-12-15 整改后修订提示（历史复盘）**：本复盘保留当时发现的问题与原始事实。原 P0-1/P0-2 中“模型在沙箱内直调 CLI”的路径已由 R1–R3 替代：模型只调用 owner 启用的宿主工具 `zemax_readonly`，不再在 pwsh 里调 `zemax-cli`、写 Python 探测或自起 OpticStudio；旧直调技能已 retired。**这不是修好了 AppContainer 读 venv**——旧通用 CLI 仍留给用户，Voidia 专用路径已隔离。当前状态与 R4 挂账见 [B1 整改实施进度](C:/prts-system/docs/guides/m4-3-b1-remediation-progress-2026-12-15.md)。
 >
 > **2026-12-15 后续定位**：本页 P0-4 / “已核实·推断·未知”中 `Start-Process OpticStudio` 的 cleanup unknown 当时未单变量复现；后续已复现、取得 HRESULT 并定位根因，且验证 `05b8970`/`d9a7290` 修复。见 [Start-Process OpticStudio 原始故障定位](m4-3-start-process-opticstudio-rootcause-2026-12-15.md)。本页历史状态不改写。
 
-**结论先说**：B1 是一次**有真实价值的可行性证明**——模型确实能在 thin 下通过 VOIDIA 技能发现并调用 `zemax-cli`，数值也经独立复核。但它是一次**带运行前提的条件性通过**，不是“VOIDIA 默认设置下已可日常用 Zemax”。复盘把“模型已走通的部分”和“环境/产品暴露的问题”分开，避免把 `B1 PASS` 扩大解释。
+**结论先说**：B1 是一次**有真实价值的可行性证明**——模型确实能在 thin 下通过 Voidia 技能发现并调用 `zemax-cli`，数值也经独立复核。但它是一次**带运行前提的条件性通过**，不是“Voidia 默认设置下已可日常用 Zemax”。复盘把“模型已走通的部分”和“环境/产品暴露的问题”分开，避免把 `B1 PASS` 扩大解释。
 
 ## 证据时间线（已核实）
 
@@ -30,13 +30,13 @@
 
 ### P0-3 AppContainer 留下的 package ACE 会污染后续 local 工作区（跨后端状态不干净）
 
-- 事实：attempt1 用 AppContainer 跑过 `C:\voidia-workspace` 后，该目录多出 4 个 `S-1-15-2-*` package allow ACE；随后同样的 local 调用报 `ACL readback failed: C:\voidia-workspace`；用 `diagnose-windows-sandbox-acl.ps1` 在备份后移除 4 个 package ACE，重新验证 local 沙箱能读 CLI，随后 B1 run1 成功。
+- 事实：attempt1 用 AppContainer 跑过 `C:\prts-workspace` 后，该目录多出 4 个 `S-1-15-2-*` package allow ACE；随后同样的 local 调用报 `ACL readback failed: C:\prts-workspace`；用 `diagnose-windows-sandbox-acl.ps1` 在备份后移除 4 个 package ACE，重新验证 local 沙箱能读 CLI，随后 B1 run1 成功。
 - 影响：不只是 Zemax 问题——用户在 appcontainer↔local 之间切换、或 appcontainer 运行中断后，可能再次撞到同类 ACL readback 空白/权限报错；排查成本高（我们为此花了 2 次失败尝试）。
-- 状态：**环境已修**（备份与回滚脚本在 `b1-optical-20261215\acl-repair\`，未手工动 deny/其他 ACE）。VOIDIA 是否应该在 appcontainer 结束后主动清理自己加的 ACE，是待定的产品修复。
+- 状态：**环境已修**（备份与回滚脚本在 `b1-optical-20261215\acl-repair\`，未手工动 deny/其他 ACE）。Voidia 是否应该在 appcontainer 结束后主动清理自己加的 ACE，是待定的产品修复。
 
 ### P0-4 模型在“工具不可用”时会自行升级为手写 ZOS-API / 启动 OpticStudio
 
-- 事实：attempt1 中 CLI 失败后，模型写 PowerShell 读 ZOSAPI.dll、用 `Start-Process OpticStudio.exe` 启动 GUI；下一次 `pwsh` 的 shell retire 报 `cleanup unknown: delete profile VOIDIA.Trial.407…`，随后同 profile 的所有工具调用都失败。之后模型继续猜路径/枚举进程，直到 attempt limit。
+- 事实：attempt1 中 CLI 失败后，模型写 PowerShell 读 ZOSAPI.dll、用 `Start-Process OpticStudio.exe` 启动 GUI；下一次 `pwsh` 的 shell retire 报 `cleanup unknown: delete profile Voidia.Trial.407…`，随后同 profile 的所有工具调用都失败。之后模型继续猜路径/枚举进程，直到 attempt limit。
 - 影响：一次环境错误会滚成一整回合工具污染（同一 shell 的 rejected retire promise 被重复 await），并可能留下受控子进程/占用 profile；这比“工具返回一条 isError 后停止”更糟。
 - 状态：skill 已加“先让宿主预启动，不要自己起 OpticStudio”的边界；**harness 层面的失败隔离/首个错误提示没有改**。严格说 cleanup unknown 的精确根因只有日志时间相关性，未做单变量复现；但“Start-Process 后在同一个 profile 下清理失败”的证据链很强。
 
@@ -68,9 +68,9 @@
 ### P1-5 原生工具的既有缺陷没有被修，只做了文档规避
 
 - `system.lde.get_first_order_data()` 的 dict 键名错位：实际 `focal_length` 装的是 paraxial working F/#、`entrance_pupil_diameter` 装的是 real working F/#；正确顺序由原始 `GetFirstOrderData()` tuple 给出 `[EFL, paraxialWorkF#, realWorkF#, imageHeight, magnification]`。B1 靠技能里的提醒绕过，其他不用该技能的脚本仍会误读。
-- 用户级 `C:\Users\Administrator\.agents\skills\zemax-cli\SKILL.md` 的示例把 `--json` 放子命令后面（argparse 实际只接受全局 `--json` 在前）；本轮 VOIDIA 新技能写对了，但旧 agent skill 文件未改。
+- 用户级 `C:\Users\Administrator\.agents\skills\zemax-cli\SKILL.md` 的示例把 `--json` 放子命令后面（argparse 实际只接受全局 `--json` 在前）；本轮 Voidia 新技能写对了，但旧 agent skill 文件未改。
 - `zemax-cli.cmd` 找不到 venv 时静默 fallback 到 `python`，给出的是“找不到 python”而不是“venv 被沙箱拒绝”，把根因掩盖了。
-- 状态：均未改代码，只在 VOIDIA 技能中记述。外部 `cli.py` 的纯 HTTP 补丁不在 git（只在 `C:\voidia-workspace` + 备份）。
+- 状态：均未改代码，只在 Voidia 技能中记述。外部 `cli.py` 的纯 HTTP 补丁不在 git（只在 `C:\prts-workspace` + 备份）。
 
 ### P1-6 前置预检缺失，排障全花在真实模型回合上
 
@@ -87,7 +87,7 @@
 
 1. **先把“运行形态”定死**：优先把常驻 Zemax 守护做成 owner 侧服务（明确谁启动、只起一个、默认停止、最小回环 RPC），再让 AppContainer 的 CLI 只做网络 RPC；或明确给 AppContainer 最小只读/可执行白名单。**不能靠 local 的无读隔离当默认。**
 2. **补 harness 失败隔离**：某个受限进程失败后，不应让同一 shell 的 rejected retire 污染后续所有调用；至少清理 lease/retiring，并在 cleanup unknown 时返回可诊断的独立错误。
-3. **清掉 / 治理 AppContainer 留下的 package ACE**：让 VOIDIA 的离开路径负责清理，或至少在后续 local provisioning 报错时给出唯一可执行修复；不要再让模型盲试。
+3. **清掉 / 治理 AppContainer 留下的 package ACE**：让 Voidia 的离开路径负责清理，或至少在后续 local provisioning 报错时给出唯一可执行修复；不要再让模型盲试。
 4. **把 thin 的 active 技能注入加回归测试**；补 B0 thin 在恢复注入后的重测，或正式标注旧数字为“注入前”。
 5. **修 `zemax_control` 的 API 包装/键名/`--json` 文档错误**；将 `cli.py` 纯 HTTP 补丁纳入版本管理，并给 `zemax-cli.cmd` 显式 fail-closed 错误。
 6. 之后才考虑 B1 复测/B2/B3；当前不建议把 B1 称为“稳定可用”，也不建议直接进入 14 天试用。
@@ -95,5 +95,5 @@
 ## 参考
 
 - B1 报告：`docs/guides/m4-3-b1-zemax-thin-cli-2026-12-15.md`
-- B0 报告与 thin 报告：`docs/guides/m4-3-b0-harness-compare-2026-12-15.md`、`docs/guides/m4-3-b0-voidia-thin-2026-12-15.md`
-- 原始现场：`C:\voidia-benchmark\b1-optical-20261215\attempt1-appcontainer\`、`attempt2-local-root-acl-fail\`、`attempt3-local-acl-fail\`、`attempt4-local-dotnet-pipe-fail\`、`run1-success\`、`run2-attempt-limit\`、`acl-repair\`
+- B0 报告与 thin 报告：`docs/guides/m4-3-b0-harness-compare-2026-12-15.md`、`docs/guides/m4-3-b0-prts-thin-2026-12-15.md`
+- 原始现场：`C:\prts-benchmark\b1-optical-20261215\attempt1-appcontainer\`、`attempt2-local-root-acl-fail\`、`attempt3-local-acl-fail\`、`attempt4-local-dotnet-pipe-fail\`、`run1-success\`、`run2-attempt-limit\`、`acl-repair\`

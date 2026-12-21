@@ -8,8 +8,8 @@
  *
  * 用法：
  *   node scripts/export-b1-evidence-redacted.mjs \
- *     --out=C:/voidia-benchmark/b1-optical-20261215-redacted-20261216 \
- *     [--source=C:/voidia-benchmark/b1-optical-20261215] \
+ *     --out=C:/prts-benchmark/b1-optical-20261215-redacted-20261216 \
+ *     [--source=C:/prts-benchmark/b1-optical-20261215] \
  *     [--replay-summary=<path>] [--now=<ISO time>]
  */
 import { readFileSync } from 'node:fs'

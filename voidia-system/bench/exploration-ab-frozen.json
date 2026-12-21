@@ -540,8 +540,8 @@
       "subDomain": "literature-synthesis",
       "title": "5 篇光学计量 KB 文献跨文冲突消解与诱导拒答综合",
       "capabilitiesTested": [
-        "voidia_kb_search",
-        "voidia_kb_read_chunk",
+        "prts_kb_search",
+        "prts_kb_read_chunk",
         "conflict-resolution",
         "zero-fabrication"
       ],
@@ -652,8 +652,8 @@
       "subDomain": "literature-synthesis",
       "title": "5 篇存储引擎架构 RFC 与勘误文献权衡矩阵综合",
       "capabilitiesTested": [
-        "voidia_kb_search",
-        "voidia_kb_read_chunk",
+        "prts_kb_search",
+        "prts_kb_read_chunk",
         "architecture-tradeoff",
         "zero-fabrication"
       ],

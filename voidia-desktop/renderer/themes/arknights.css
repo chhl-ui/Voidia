@@ -185,7 +185,7 @@ button { font: inherit; color: inherit; border: none; background: none; cursor: 
 .entry time { font: 12px/1 var(--f-num); color: var(--mute); }
 .entry .text { white-space: pre-wrap; word-break: break-word; font-size: 14.5px; }
 
-/* VOIDIA：蓝色竖条 + 纸面正文 */
+/* Voidia：蓝色竖条 + 纸面正文 */
 .entry.assistant .who::after { content: 'RHODES ISLAND'; margin-left: 8px; font: 10px/1 var(--f-en); letter-spacing: .14em; color: var(--blue); }
 .entry.assistant .text { padding: 2px 0 2px 16px; border-left: 4px solid var(--blue); color: var(--ink); }
 .entry.assistant .text.streaming::after {

@@ -31,7 +31,7 @@ export interface McpServerEntry {
   /** `stdio` 必填：可执行文件名或路径（不经过 shell 解释）。 */
   command?: string
   args?: string[]
-  /** `stdio` 可选工作目录；缺省回落至 VOIDIA workspace。 */
+  /** `stdio` 可选工作目录；缺省回落至 Voidia workspace。 */
   cwd?: string
   /** 非敏感静态环境变量（敏感值请改用 `envSecretKeys`）。 */
   env?: Record<string, string>
@@ -427,7 +427,7 @@ export function resolveMcpSecretEnv(
   return { env, missing }
 }
 
-/** 计算 stdio 子进程的工作目录：显式绝对路径用显式值，否则落回 VOIDIA workspace。 */
+/** 计算 stdio 子进程的工作目录：显式绝对路径用显式值，否则落回 Voidia workspace。 */
 export function resolveMcpCwd(entryCwd: string | undefined, workspace: string): string {
   if (entryCwd !== undefined && entryCwd.trim() !== '' && isAbsolute(entryCwd)) {
     return entryCwd

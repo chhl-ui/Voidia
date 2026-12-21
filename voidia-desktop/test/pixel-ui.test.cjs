@@ -105,9 +105,9 @@ test('PIXEL-05a 活跃任务可启动长程接力，后台面板展示棒次与�
 test('PIXEL-06 双人格切换走 owner 通道并切主题，流与占位符跟随视图', () => {
   assert.match(app, /async function switchPersona\(target\)[\s\S]*?mutate\('persona\.switch', \{ preset: target \}\)/)
   assert.match(app, /function applyView\(view,[\s\S]*?window\.voidia\?\.chrome\?\.\(CHROME\[view\]\)/)
-  assert.match(app, /S\.view === 'priestess' \? '普瑞赛斯' : 'VOIDIA'/)
-  assert.match(app, /S\.view === 'priestess' \? '想和她说些什么…' : '向 VOIDIA 下达指令…'/)
-  assert.ok(app.includes("streams: { voidia: [], priestess: [] }"))
+  assert.match(app, /S\.view === 'priestess' \? '普瑞赛斯' : 'Voidia'/)
+  assert.match(app, /S\.view === 'priestess' \? '想和她说些什么…' : '向 Voidia 下达指令…'/)
+  assert.ok(app.includes("streams: { prts: [], priestess: [] }"))
   assert.match(css, /--comms-w: clamp\(400px, 32vw, 500px\)/)
   assert.match(app, /COMMS_WIDTH_KEY = 'voidia\.grid\.commsWidth'/)
   assert.match(app, /function initChatResize\(\)[\s\S]*?setPointerCapture/)
@@ -193,7 +193,7 @@ test('PIXEL-11 主进程日志管道断开（EPIPE）不得弹错或拖垮 Owner
   assert.match(main, /if \(e\?\.code !== 'EPIPE' && e\?\.code !== 'ERR_STREAM_DESTROYED'\) throw e/)
   assert.match(main, /if \(push\.type === 'event' && push\.kind === 'delta'\) writeStdout\(push\.text\)/)
   assert.equal((main.match(/console\.log\('\[voidia-ui\]'/g) || []).length, 1, 'console.log 前缀只允许出现在 safe log 内')
-  assert.match(main, /log\('已有 VOIDIA 窗口在运行，切换到该窗口'\)/)
+  assert.match(main, /log\('已有 Voidia 窗口在运行，切换到该窗口'\)/)
 })
 
 test('PIXEL-12 真实数据无开放任务时总览仍有新建与进入任务面板的入口', () => {
@@ -204,12 +204,12 @@ test('PIXEL-12 真实数据无开放任务时总览仍有新建与进入任务�
   assert.match(css, /\.empty-focus \{ display: flex;/)
 })
 
-test('PIXEL-13 桌面启动器不把退役 voidia.yml 交给 supervisor 的 VOIDIA_CONFIG_PATH', () => {
+test('PIXEL-13 桌面启动器不把退役 prts.yml 交给 supervisor 的 VOIDIA_CONFIG_PATH', () => {
   const launcher = read('voidia-desktop.cmd')
-  assert.ok(!/set\s+"VOIDIA_CONFIG=%VOIDIA_SYSTEM_DIR%\\config\\voidia\.yml"/i.test(launcher), 'launcher 不得默认指向不存在的 YAML')
+  assert.ok(!/set\s+"VOIDIA_CONFIG=%VOIDIA_SYSTEM_DIR%\\config\\prts\.yml"/i.test(launcher), 'launcher 不得默认指向不存在的 YAML')
   assert.match(launcher, /if defined VOIDIA_CONFIG if not exist "%VOIDIA_CONFIG%" set "VOIDIA_CONFIG="/)
-  assert.match(launcher, /if exist "%VOIDIA_DATA_ROOT%\\voidia\.config\.json" set "VOIDIA_CONFIG=%VOIDIA_DATA_ROOT%\\voidia\.config\.json"/)
-  assert.ok(!/process\.env\.VOIDIA_CONFIG \|\| 'C:\\\\voidia-system\\\\config\\\\voidia\.yml'/.test(main), 'main restarted serve 不得回落到旧 YAML')
+  assert.match(launcher, /if exist "%VOIDIA_DATA_ROOT%\\prts\.config\.json" set "VOIDIA_CONFIG=%VOIDIA_DATA_ROOT%\\prts\.config\.json"/)
+  assert.ok(!/process\.env\.(?:VOIDIA|PRTS)_CONFIG \|\| 'C:\\\\(?:voidia|prts)-system\\\\config\\\\prts\.yml'/.test(main), 'main restarted serve 不得回落到旧 YAML')
   assert.match(main, /VOIDIA_CONFIG_PATH: VOIDIA_CONFIG/)
   assert.match(main, /\.find\(\(p\) => p !== '' && fs\.existsSync\(p\)\) \|\| ''/)
   const raw = fs.readFileSync(path.join(ROOT, 'voidia-desktop.cmd'))

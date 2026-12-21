@@ -44,7 +44,7 @@ test('查找按字面量和 Unicode 大小写匹配，偏移以 DOM 使用的 UT
   }
 })
 
-test('全工具单行标签覆盖常用内建/VOIDIA/联网工具且不改 webActivityLabel',()=>{
+test('全工具单行标签覆盖常用内建/Voidia/联网工具且不改 webActivityLabel',()=>{
   assert.equal(chat.toolActivityLabel('read',''),'读取文件')
   assert.equal(chat.toolActivityLabel('write',''),'修改文件')
   assert.equal(chat.toolActivityLabel('edit',''),'修改文件')

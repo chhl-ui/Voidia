@@ -1,7 +1,7 @@
 [
   {
     "file": "a-mission-deck.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\a-mission-deck.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\a-mission-deck.html",
     "name": "A · 任务甲板",
     "state": null,
     "size": "1440x900",
@@ -43,7 +43,7 @@
         "count": 2,
         "examples": [
           "article.strip.on「待验收 T-041 / 01 整理本周光学仿真数」（首屏 7 块各自加框）",
-          "aside.log「PILOT LOG 最新回执 · VOIDIA PR」（框里又有 2 个加框的块）"
+          "aside.log「PILOT LOG 最新回执 · Voidia PR」（框里又有 2 个加框的块）"
         ]
       },
       {
@@ -58,7 +58,7 @@
   },
   {
     "file": "b-evidence-dossier.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\b-evidence-dossier.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\b-evidence-dossier.html",
     "name": "B · 证据卷宗",
     "state": null,
     "size": "1440x900",
@@ -81,14 +81,14 @@
         "label": "正文与列表字重整体过重（超 35% 非标题/按钮文本用了 >=600 粗体，或超 75% 用了 >=500；请改用 400 正文与 400–500 列表，靠字号与墨色深浅而非满屏加粗拉层级）",
         "count": 1,
         "examples": [
-          "b「VOIDIA」（44% 文本 >=600（426/958 字））"
+          "b「Voidia」（44% 文本 >=600（426/958 字））"
         ]
       }
     ]
   },
   {
     "file": "c-duet.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\c-duet.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\c-duet.html",
     "name": "C · 双仪同席",
     "state": null,
     "size": "1440x900",

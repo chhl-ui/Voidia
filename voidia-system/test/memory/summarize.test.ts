@@ -24,7 +24,7 @@ test('SM1 摘要：一个会话的 turn 压成一条可检索的摘要', async (
     })
     m.recordTurn({
       actor: 'model', sessionId: 'sess-1', turnIndex: 2, speaker: 'model',
-      text: 'audit.md、table-for-docs.md 都在 C:\\voidia-workspace\\reference-audit',
+      text: 'audit.md、table-for-docs.md 都在 C:\\prts-workspace\\reference-audit',
     })
 
     const result = await summarizeSession(

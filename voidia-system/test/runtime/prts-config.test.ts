@@ -2,9 +2,9 @@
  * M2-4a 单一强类型配置源 & 代际拐杖显式分层测试套件（CFG1–CFG5）：
  * - CFG1: voidia.config.example.json 通过严格 schema 解析且 8 节齐全
  * - CFG2: 未知顶层键、未知节内键、类型错误、越界比例/窗口一律大声抛出带路径的 VoidiaConfigError
- * - CFG3: 加载优先级 DEFAULT < voidia.config.json < 显式应急环境变量覆层
+ * - CFG3: 加载优先级 DEFAULT < prts.config.json < 显式应急环境变量覆层
  * - CFG4: REMOVABLE_SCAFFOLDS 显式清单与 resolveEffectiveScaffolds 一键关闭对照
- * - CFG5: startRuntime 端到端加载 <dataRoot>/voidia.config.json（关闭全部拐杖时不挂载认知契约、工作台、仪表盘与防空转）
+ * - CFG5: startRuntime 端到端加载 <dataRoot>/prts.config.json（关闭全部拐杖时不挂载认知契约、工作台、仪表盘与防空转）
  */
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -64,7 +64,7 @@ test('CFG2 严格校验大声失败：未知键、类型错误、越界比例与
 
   const t = makeTmp('voidia-cfg2-')
   try {
-    const badFile = join(t.dir, 'voidia.config.json')
+    const badFile = join(t.dir, 'prts.config.json')
     writeFileSync(badFile, '{ broken json', 'utf8')
     assert.throws(
       () => loadVoidiaConfig({ dataRoot: t.dir, env: {} }),
@@ -93,17 +93,17 @@ test('CFG2b sandbox.toolchainPaths 只接受非空字符串数组并去重', () 
   )
 })
 
-test('CFG3 加载优先级：DEFAULT < voidia.config.json < 显式应急环境变量覆层', () => {
+test('CFG3 加载优先级：DEFAULT < prts.config.json < 显式应急环境变量覆层', () => {
   const t = makeTmp('voidia-cfg3-')
   try {
-    writeFileSync(join(t.dir, 'voidia.config.json'), JSON.stringify({
+    writeFileSync(join(t.dir, 'prts.config.json'), JSON.stringify({
       model: { contextWindow: 524_288, modelId: 'qwen4-35b-a3b-ud-q4_k_xl' },
       compaction: { thresholdRatio: 0.72, keepRecentTokens: 1200 },
       scaffolds: { loopHint: false },
     }), 'utf8')
 
     const fromFile = loadVoidiaConfig({ dataRoot: t.dir, env: {} })
-    assert.equal(fromFile.sourcePath, join(t.dir, 'voidia.config.json'))
+    assert.equal(fromFile.sourcePath, join(t.dir, 'prts.config.json'))
     assert.equal(fromFile.config.model.modelId, 'qwen4-35b-a3b-ud-q4_k_xl')
     assert.equal(fromFile.config.model.contextWindow, 524_288)
     assert.equal(fromFile.config.compaction.thresholdRatio, 0.72)
@@ -153,7 +153,7 @@ test('CFG4 可卸载代际拐杖清单与一键关闭对照开关', () => {
 test('CFG6 privacy.localOnlyRoots 从配置读取，并支持 VOIDIA_LOCAL_ONLY_ROOTS 应急覆层', () => {
   const t = makeTmp('voidia-cfg6-')
   try {
-    writeFileSync(join(t.dir, 'voidia.config.json'), JSON.stringify({
+    writeFileSync(join(t.dir, 'prts.config.json'), JSON.stringify({
       privacy: { localOnlyRoots: ['C:/secret-lab', 'C:/secret-lab', 'C:/patents'] },
     }), 'utf8')
     const fromFile = loadVoidiaConfig({ dataRoot: t.dir, env: {} })
@@ -182,13 +182,13 @@ test('CFG7 旧配置残留字段（model.profile/localAutostart、sandbox.pwshMo
   assert.equal('enforceLocalOnlyEgress' in cfg.privacy, false)
 })
 
-test('CFG5 startRuntime 端到端加载 <dataRoot>/voidia.config.json：一键关闭全部代际拐杖', async () => {
+test('CFG5 startRuntime 端到端加载 <dataRoot>/prts.config.json：一键关闭全部代际拐杖', async () => {
   const t = makeTmp('voidia-cfg5-')
   const dataRoot = join(t.dir, 'data')
   const ws = join(t.dir, 'ws')
   mkdirSync(join(dataRoot, 'secrets'), { recursive: true })
   mkdirSync(ws, { recursive: true })
-  writeFileSync(join(dataRoot, 'voidia.config.json'), JSON.stringify({
+  writeFileSync(join(dataRoot, 'prts.config.json'), JSON.stringify({
     engine: { mode: 'native' },
     scaffolds: { enabled: false },
   }), 'utf8')
@@ -215,7 +215,7 @@ test('CFG5 startRuntime 端到端加载 <dataRoot>/voidia.config.json：一键�
     })
     try {
       assert.equal(app.engine, 'native')
-      assert.equal(app.resolvedConfig.sourcePath, join(dataRoot, 'voidia.config.json'))
+      assert.equal(app.resolvedConfig.sourcePath, join(dataRoot, 'prts.config.json'))
       assert.equal(app.scaffolds.masterEnabled, false)
       assert.deepEqual(app.scaffolds.activeIds, [])
 

@@ -3,11 +3,11 @@
 ## 这份文档回答什么
 
 架构需求 §5.3 定义了记忆与上下文的一套结构：八种存储 + 五项过程（原文见
-`docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.3）。
+`docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §5.3）。
 `C:\Users\Administrator\Desktop\参考库\` 里已有三个记忆类条目。本文回答三件事：
 
 1. 它们各自覆盖了 §5.3 的哪几格；
-2. VOIDIA 能从中拿到什么，按「复用 / 适配 / 借鉴设计 / 自建」四选一给出结论与理由；
+2. PRTS 能从中拿到什么，按「复用 / 适配 / 借鉴设计 / 自建」四选一给出结论与理由；
 3. 剩下哪几格没人做过，必须自建。
 
 ## 方法与证据纪律
@@ -58,7 +58,7 @@
 
 - `models.py` 用 `Vector(EMBEDDING_DIMENSION)`（pgvector）、`gen_random_uuid()`、`JSONB` —— **[实测]**
 - `db_url.py:43` 注释明确拒绝非 PostgreSQL 输入（包括 sqlite）—— **[实测]**
-- 它是 Python + PostgreSQL；VOIDIA 是 TypeScript + `node:sqlite`（架构需求 §4.4 第 4 条）
+- 它是 Python + PostgreSQL；PRTS 是 TypeScript + `node:sqlite`（架构需求 §4.4 第 4 条）
 
 引入它的代价不是「加个依赖」，是加一个 PostgreSQL 服务到单机部署里。
 
@@ -78,13 +78,13 @@
 | PersonaMem | 86.6% | 同 `:100` |
 
 同页对照：SuperMemory 81.6%、Zep 63.8%、Mem0 49.0%（`2026-04-21:136`）。
-**均为厂商自报；评测已迁至独立仓库 AMB 统一计分，VOIDIA 未复现，引用须标"自报"。**
+**均为厂商自报；评测已迁至独立仓库 AMB 统一计分，PRTS 未复现，引用须标"自报"。**
 
 **它还顺带否定了我们选基准的方式**（`2026-03-23-agent-memory-benchmark.mdx:40-42`）：
 
 > 现代模型有百万 token 上下文窗口。在多数 LoComo 与 LongMemEval 实例上，naive 的「全都塞进上下文」打得有来有回——不是因为它是好的记忆架构，而是因为检索已经变成简单的那部分。**这些原本用来压检索的基准，现在主要在测你的 LLM 会不会读。**
 
-VOIDIA 自己的数据正面印证：同一批 500 题，整段 haystack 全给 reader = **0.5640**，top-8 检索 = **0.3760**（`design-memory-v1.md` §9.3）。全给比检索高 18.8pp。
+PRTS 自己的数据正面印证：同一批 500 题，整段 haystack 全给 reader = **0.5640**，top-8 检索 = **0.3760**（`design-memory-v1.md` §9.3）。全给比检索高 18.8pp。
 
 **后果**：拿 LongMemEval / LoCoMo 当 V1-17 的唯一基线，可能只能测出 reader 能力，测不出记忆架构差异。这是开放问题，不能当噪音忽略。后续若要跨系统对标，应先看 AMB 的评测协议（记录见参考库 `AMB-agent-memory-benchmark/`），它是目前唯一统一持有数据集 / prompts / answer model / judge 的框架。
 
@@ -100,7 +100,7 @@ VOIDIA 自己的数据正面印证：同一批 500 题，整段 haystack 全给 
 
 三条都需显式开启，所以「原文层 verbatim」成立；但「不做抽取」这个宣称本身不成立。这条正好是引用纪律的实例：README 与代码冲突时，报冲突，不选边。
 
-**为什么不复用。** `pyproject.toml` 强制 `chromadb>=1.5.4,<2` **[实测]**，另有可插拔后端（milvus / pgvector / qdrant / rust_exact）**[探查]**。VOIDIA 要复用它就得带一个向量库运行时，与单进程 TypeScript 的部署假设冲突。
+**为什么不复用。** `pyproject.toml` 强制 `chromadb>=1.5.4,<2` **[实测]**，另有可插拔后端（milvus / pgvector / qdrant / rust_exact）**[探查]**。PRTS 要复用它就得带一个向量库运行时，与单进程 TypeScript 的部署假设冲突。
 
 **可以借的三条**：wings/rooms 的分层作用域（对「两个人格 + 多个项目」的划分直接可用）；协议层强制「回答前先查」而不是靠提示词自律；删除连带清派生索引的实现方式。
 
@@ -117,11 +117,11 @@ UNIQUE(project, qualified_name)
 
 无自由文本列、无用户/主体列、无事实时间列。节点标签全部是代码/文档/基础设施结构类型（Function/Method/Class/Section/File/Module/Route…）**[探查]**。唯一可写自由文本的是每项目一份 ADR，硬上限 8000 字符、整篇替换 **[探查]**。时间维度只有元数据时间戳（indexed_at / mtime / observed 首末次），没有事实有效时间与事件时序 **[探查]**。冲突是 last-write-wins（`UNIQUE(project, qualified_name)` + upsert）**[实测 DDL]**。
 
-**结论**：它填不了 §5.3 任何一格。保留在参考库的理由只在另一条线——如果 VOIDIA 将来需要「代码/项目知识」这类结构记忆（C02 个人知识库的代码维度），它有现成实现（纯 C、17 个 MCP 工具、162 语言）。但那不是 §5.3 的事。
+**结论**：它填不了 §5.3 任何一格。保留在参考库的理由只在另一条线——如果 PRTS 将来需要「代码/项目知识」这类结构记忆（C02 个人知识库的代码维度），它有现成实现（纯 C、17 个 MCP 工具、162 语言）。但那不是 §5.3 的事。
 
 ## 四、零覆盖的四格
 
-三家合起来，以下四格**没有任何实现可参考**。它们恰好是 VOIDIA 相对通用 agent 记忆系统的差异所在：
+三家合起来，以下四格**没有任何实现可参考**。它们恰好是 PRTS 相对通用 agent 记忆系统的差异所在：
 
 | 格 | §5.3 要求 | 对应验收 | 现状 |
 |---|---|---|---|
@@ -144,7 +144,7 @@ UNIQUE(project, qualified_name)
 
 **不拉，直接判自建**：意图库、provenance 列。它们没有合适参照，拉了也只能借形状。
 
-**先冻结的**：StreamingLLM / KV 持久化 / 测试时学习（§5.3 已明确「不进入第一版」，解冻条件是 VOIDIA 稳定运行本地模型且有记忆基准可比较）。
+**先冻结的**：StreamingLLM / KV 持久化 / 测试时学习（§5.3 已明确「不进入第一版」，解冻条件是 PRTS 稳定运行本地模型且有记忆基准可比较）。
 
 ## 附：与架构需求的对账
 

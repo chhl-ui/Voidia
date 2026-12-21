@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import { assertSafeDataRoot } from '../../src/runtime/boot/sandbox-preflight.ts'
 
 describe('prod-data-guard (M0 防污硬闸)', () => {
-  it('测试上下文直指生产目录 C:\\voidia-data 或其子目录时 fail-closed 拒绝', () => {
+  it('测试上下文直指生产目录 C:\\prts-data 或其子目录时 fail-closed 拒绝', () => {
     const env = { NODE_TEST_CONTEXT: 'child-v8' }
     assert.throws(
-      () => assertSafeDataRoot('C:\\voidia-data', { env }),
+      () => assertSafeDataRoot('C:\\prts-data', { env }),
       /拒绝在测试上下文中写入生产数据目录/,
     )
     assert.throws(
@@ -37,11 +37,11 @@ describe('prod-data-guard (M0 防污硬闸)', () => {
 
   it('非测试上下文（正常生产启动）放行生产目录', () => {
     const env: NodeJS.ProcessEnv = {}
-    assert.doesNotThrow(() => assertSafeDataRoot('C:\\voidia-data', { env }))
+    assert.doesNotThrow(() => assertSafeDataRoot('C:\\prts-data', { env }))
   })
 
   it('显式声明 VOIDIA_ALLOW_PROD_DATA_IN_TEST=1 时放行', () => {
     const env = { NODE_TEST_CONTEXT: 'child-v8', VOIDIA_ALLOW_PROD_DATA_IN_TEST: '1' }
-    assert.doesNotThrow(() => assertSafeDataRoot('C:\\voidia-data', { env }))
+    assert.doesNotThrow(() => assertSafeDataRoot('C:\\prts-data', { env }))
   })
 })

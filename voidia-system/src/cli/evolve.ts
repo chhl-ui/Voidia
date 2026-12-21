@@ -1,13 +1,13 @@
 /**
  * `voidia evolve`：Soft-RSI 离线闭环命令（owner 通道，设计稿 §3.4）。
  *
- *   voidia evolve diagnose --data-root <d> [--import-report a.json[,b.json] --domain-prefix pilot[,batch2]]
+ *   prts evolve diagnose --data-root <d> [--import-report a.json[,b.json] --domain-prefix pilot[,batch2]]
  *                        [--deep] [--llm [--backend local|deepseek] [--allow-paid] [--max-budget-usd 0.05]
  *                        [--max-proposals 3] [--base-url u] [--model m]] [--propose] [--facts] [--json]
- *   voidia evolve capture-private --data-root <src> [--out-data-root <dst>]
+ *   prts evolve capture-private --data-root <src> [--out-data-root <dst>]
  *                        [--only-repair-chains|--all-terminal] [--episode-ids a,b]
  *                        [--domain owner-captured] [--dry-run] [--in-place] [--allow-protected] [--json]
- *   voidia evolve run      --data-root <d> --asset <id> --frozen-dev <p> --frozen-holdout <p>
+ *   prts evolve run      --data-root <d> --asset <id> --frozen-dev <p> --frozen-holdout <p>
  *                        [--dev-prefix pilot] [--holdout-prefix batch2]
  *                        [--only-target ids] [--only-holdout ids] [--only-regression ids]
  *                        [--baseline-dev r.json] [--baseline-holdout r.json]
@@ -15,7 +15,7 @@
  *                        [--timeout-ms n] [--eval-cache dir] [--max-fresh-evals n]
  *                        [--max-samples n] [--max-budget-usd n] [--evaluate-holdout-baseline]
  *                        [--allow-paid] [--out receipt.json] [--json]
- *   voidia evolve run-dual --data-root <d> --asset <id> --frozen-regular <p> --frozen-explore <p> --frozen-holdout <p>
+ *   prts evolve run-dual --data-root <d> --asset <id> --frozen-regular <p> --frozen-explore <p> --frozen-holdout <p>
  *                        [--regular-prefix pilot] [--explore-prefix pool-e] [--holdout-prefix batch2]
  *                        [--only-regular ids] [--only-explore ids] [--only-holdout ids]
  *                        [--baseline-regular r.json] [--baseline-explore r.json]
@@ -23,14 +23,14 @@
  *                        [--timeout-ms n] [--eval-cache dir] [--max-fresh-evals n]
  *                        [--max-budget-usd n] [--max-explore-avg-cost-usd n] [--min-holdout-pass-rate n]
  *                        [--reject-on-fail] [--allow-paid] [--out receipt.json] [--json]
- *   voidia evolve sweep    --data-root <d> [--dry-run] [--allow-protected] [--json]
- *   voidia evolve status   --data-root <d> [--allow-protected] [--json]
- *   voidia evolve audit-assets --data-root <d> [--min-samples 2] [--allow-protected] [--json]
- *   voidia evolve import-asset --data-root <d> --from-db <src.sqlite> --asset <id> [--as-canary] [--allow-protected] [--json]
- *   voidia evolve propose-policy --data-root <d> --title <t> --policy-json <json-or-path> --domains <csv> [--summary <s>] [--json]
+ *   prts evolve sweep    --data-root <d> [--dry-run] [--allow-protected] [--json]
+ *   prts evolve status   --data-root <d> [--allow-protected] [--json]
+ *   prts evolve audit-assets --data-root <d> [--min-samples 2] [--allow-protected] [--json]
+ *   prts evolve import-asset --data-root <d> --from-db <src.sqlite> --asset <id> [--as-canary] [--allow-protected] [--json]
+ *   prts evolve propose-policy --data-root <d> --title <t> --policy-json <json-or-path> --domains <csv> [--summary <s>] [--json]
  *
  * 退出码：0 成功 / 1 门禁未通过或失败 / 2 用法错误 / 75 评估分片暂停（缓存续跑）。
- * 数据根默认只读写 `--data-root` 指定隔离目录并拒绝 `C:\voidia-data` / `C:\voidia-workspace`；
+ * 数据根默认只读写 `--data-root` 指定隔离目录并拒绝 `C:\prts-data` / `C:\prts-workspace`；
  * 仅只读 `status` 与显式 owner 操作 `sweep` / `import-asset` 在传入 `--allow-protected` 时允许操作。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -39,6 +39,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { AuditLog } from '../audit/index.ts'
 import { verifyChainRows } from '../chain/index.ts'
 import { initCoreDb } from '../core/init.ts'
+import { resolveVoidiaDir } from '../core/env-compat.ts'
 import { createCostArbiter, resolveActiveModelPrice } from '../cost/index.ts'
 import { ExplorationStore } from '../exploration/index.ts'
 import { MemoryStore, OpenAIGenerator } from '../memory/index.ts'
@@ -77,6 +78,7 @@ import {
   type DeepDiagnosisReport,
   type LlmReflectResult,
 } from '../evolve/rsi-cycle.ts'
+import { readVoidiaEnv } from '../core/env-compat.ts'
 
 function opt(args: string[], name: string): string | undefined {
   const i = args.indexOf(name)
@@ -166,12 +168,12 @@ async function diagnose(args: string[], dataRoot: string): Promise<number> {
         let apiKey: string | undefined
         if (backend === 'deepseek') {
           const loaded = loadApiKey({
-            target: 'VOIDIA/DeepSeek',
-            keyFile: 'C:/voidia-data/secrets/deepseek.key',
+            target: 'Voidia/DeepSeek',
+            keyFile: join(resolveVoidiaDir('data'), 'secrets', 'deepseek.key'),
             envName: 'DEEPSEEK_API_KEY',
           })
           if (loaded.key === undefined) {
-            console.error('diagnose --llm: 缺少 DeepSeek API Key（凭据管理器 VOIDIA/DeepSeek、DEEPSEEK_API_KEY 或 C:/voidia-data/secrets/deepseek.key）')
+            console.error(`diagnose --llm: 缺少 DeepSeek API Key（凭据管理器 Voidia/DeepSeek、DEEPSEEK_API_KEY 或 ${join(resolveVoidiaDir('data'), 'secrets', 'deepseek.key')}）`)
             return 1
           }
           apiKey = loaded.key
@@ -180,11 +182,11 @@ async function diagnose(args: string[], dataRoot: string): Promise<number> {
         const baseUrl = opt(args, '--base-url')
           ?? (backend === 'deepseek'
             ? 'https://api.deepseek.com/v1'
-            : (process.env.VOIDIA_SUMMARY_BASE ?? 'http://127.0.0.1:8080/v1'))
+            : (readVoidiaEnv(process.env, 'VOIDIA_SUMMARY_BASE') ?? 'http://127.0.0.1:8080/v1'))
         const model = opt(args, '--model')
           ?? (backend === 'deepseek'
             ? 'deepseek-flash'
-            : (process.env.VOIDIA_SUMMARY_MODEL ?? 'qwen4-35b-a3b-ud-q4_k_xl'))
+            : (readVoidiaEnv(process.env, 'VOIDIA_SUMMARY_MODEL') ?? 'qwen4-35b-a3b-ud-q4_k_xl'))
         const generator = new OpenAIGenerator({
           baseUrl,
           model,

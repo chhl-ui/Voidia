@@ -1,5 +1,5 @@
 /**
- * VOIDIA · FIELD GRID（点阵工作台）— 2026-12-16 冷灰白重构。
+ * Voidia · FIELD GRID（点阵工作台）— 2026-12-16 冷灰白重构。
  *
  * 只依赖 preload 暴露的 window.voidia（owner 管道协议）；点阵数字、柱图、溶解转场、
  * 网点悬停、逐字光标、20 格加载条的帧动效都在 motion.js 中实现。
@@ -34,7 +34,7 @@
     return n
   }
   const $ = (id) => document.getElementById(id)
-  const M = window.VOIDIAMotion
+  const M = window.VoidiaMotion
   const p2 = (n) => String(n).padStart(2, '0')
   function fmtTime(ms) {
     if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—'
@@ -100,7 +100,7 @@
     all: ['全部', () => true],
   }
   const CHROME = {
-    voidia: { color: '#eef0f0', symbolColor: '#141817' },
+    prts: { color: '#eef0f0', symbolColor: '#141817' },
     priestess: { color: '#f0eeeb', symbolColor: '#181513' },
   }
   const COMMANDS = [
@@ -131,7 +131,7 @@
     approval: null,
     approvalShownAt: 0,
     xray: { open: false, loading: false, data: null, error: null, seq: 0 },
-    view: 'voidia',
+    view: 'prts',
     panel: 'overview',
     renderedPanel: null,
     chatWide: false,
@@ -146,7 +146,7 @@
     cards: new Map(),
     runProgress: new Map(),
     unlockedNotes: new Map(),
-    streams: { voidia: [], priestess: [] },
+    streams: { prts: [], priestess: [] },
     attachments: [],
     history: [],
     histIdx: -1,
@@ -249,15 +249,15 @@
     for (const b of document.querySelectorAll('.persona-switch [data-view]')) {
       b.setAttribute('aria-checked', String(b.dataset.view === S.view))
     }
-    els.commName.textContent = S.view === 'priestess' ? '普瑞赛斯' : 'VOIDIA'
+    els.commName.textContent = S.view === 'priestess' ? '普瑞赛斯' : 'Voidia'
     els.commSession.textContent = S.sessionId ? `SESSION ${S.sessionId}` : 'SESSION —'
-    els.input.placeholder = S.view === 'priestess' ? '想和她说些什么…' : '向 VOIDIA 下达指令…'
+    els.input.placeholder = S.view === 'priestess' ? '想和她说些什么…' : '向 Voidia 下达指令…'
     els.abortBtn.hidden = !S.busy
     els.clock.textContent = fmtClock().slice(0, 5)
     syncComposer()
   }
   function applyView(view, { chrome = true } = {}) {
-    if (view !== 'voidia' && view !== 'priestess') return
+    if (view !== 'prts' && view !== 'priestess') return
     S.view = view
     document.body.dataset.view = view
     if (chrome) {
@@ -325,7 +325,7 @@
     const now = Date.now()
     let active = false
     let changed = false
-    for (const view of ['voidia', 'priestess']) {
+    for (const view of ['prts', 'priestess']) {
       for (const it of S.streams[view]) {
         if (it.type !== 'assistant' || !it.tw) continue
         const chars = Array.from(it.text || '')
@@ -393,7 +393,7 @@
     }
     if (it.type === 'assistant') {
       const body = h('div', { class: 'msg-body' })
-      const md = window.VOIDIAMarkdown?.renderMarkdown
+      const md = window.VoidiaMarkdown?.renderMarkdown
       if (typeof md === 'function') {
         try { body.innerHTML = md(it.text || (it.tw ? '' : ' ')) } catch { body.textContent = it.text || '' }
       } else body.textContent = it.text || ''
@@ -409,7 +409,7 @@
         else body.append(cursor)
       }
       return h('div', { class: `msg msg-ai${it.tw || it.streaming ? ' streaming' : ''}` },
-        h('div', { class: 'msg-head' }, S.view === 'priestess' ? '普瑞赛斯' : 'VOIDIA',
+        h('div', { class: 'msg-head' }, S.view === 'priestess' ? '普瑞赛斯' : 'Voidia',
           h('small', it.tw || it.streaming ? 'STREAMING · 逐字' : fmtTime(it.timeMs))),
         body)
     }
@@ -421,10 +421,10 @@
     const atBottom = els.stream.scrollHeight - els.stream.scrollTop - els.stream.clientHeight < 110
     if (arr.length === 0) {
       els.stream.replaceChildren(h('div', { class: 'stream-empty' },
-        h('b', S.view === 'priestess' ? '你回来了，博士' : 'VOIDIA 在线。'),
+        h('b', S.view === 'priestess' ? '你回来了，博士' : 'Voidia 在线。'),
         h('span', S.view === 'priestess'
-          ? '普瑞赛斯独立频道，长期记忆与 VOIDIA 共享，当前对话完全独立。'
-          : '向 VOIDIA 下达任务，或在左侧直接操作状态。'),
+          ? '普瑞赛斯独立频道，长期记忆与 Voidia 共享，当前对话完全独立。'
+          : '向 Voidia 下达任务，或在左侧直接操作状态。'),
         h('div', { class: 'keys' },
           ...['/task', '/accept', '/memory', '/effort', '/sessions'].map((x) => h('span', { class: 'tag plain' }, x)))))
       return
@@ -959,7 +959,7 @@
     return true
   }
   async function rejectTask(task) {
-    const reason = await askText('驳回返工', `${task.title} · ${task.id}`, '驳回理由（VOIDIA 将据此返工）', '', '说明缺失或不符合预期的验收条件…')
+    const reason = await askText('驳回返工', `${task.title} · ${task.id}`, '驳回理由（Voidia 将据此返工）', '', '说明缺失或不符合预期的验收条件…')
     if (reason === null) return
     await doTaskOp('task.reject', task, { reason })
   }
@@ -1654,7 +1654,7 @@
   let purgingTrash = false
   async function emptyTrash(root,sessions) {
     if (purgingTrash) return
-    const {trashItems,clearTrashKeys} = window.VOIDIAProjects
+    const {trashItems,clearTrashKeys} = window.PRTSProjects
     const items = trashItems(localStorage,root)
     if (!items.names.length && !items.ids.length) return toast('warn','回收站为空')
     purgingTrash = true
@@ -1721,10 +1721,10 @@
 
   function projectList(catalog, sessions, current) {
     const {root, names} = catalog
-    const {projectShelves, moveProject, saveProject, moveSession} = window.VOIDIAProjects
+    const {projectShelves, moveProject, saveProject, moveSession} = window.PRTSProjects
     const shelves = projectShelves(localStorage,root,names,sessions)
     const browsing = projectView === 'active'
-    const trash = root ? window.VOIDIAProjects.trashItems(localStorage,root) : null
+    const trash = root ? window.PRTSProjects.trashItems(localStorage,root) : null
     const groups = shelves[projectView]
     const choices = shelves.active.map(g=>g.name).filter(Boolean)
     function projectControls(name,state) {
@@ -1865,11 +1865,11 @@
         const body = h('div', { class: 'body' })
         const isUser = t.role === 'user'
         if (isUser) body.textContent = t.text ?? ''
-        else if (typeof window.VOIDIAMarkdown?.renderMarkdown === 'function') {
-          try { body.innerHTML = window.VOIDIAMarkdown.renderMarkdown(t.text ?? '') } catch { body.textContent = t.text ?? '' }
+        else if (typeof window.VoidiaMarkdown?.renderMarkdown === 'function') {
+          try { body.innerHTML = window.VoidiaMarkdown.renderMarkdown(t.text ?? '') } catch { body.textContent = t.text ?? '' }
         } else body.textContent = t.text ?? ''
         return h('div', { class: `transcript-turn ${isUser ? 'user' : 'assistant'}` },
-          h('div', { class: 'who' }, isUser ? '博士' : 'VOIDIA', t.occurredAtMs ? ` · ${fmtTime(t.occurredAtMs)}` : ''),
+          h('div', { class: 'who' }, isUser ? '博士' : 'Voidia', t.occurredAtMs ? ` · ${fmtTime(t.occurredAtMs)}` : ''),
           body)
       })))
       return root
@@ -2340,7 +2340,7 @@
       }
       case 'voice.state': return
       case 'desktop-action': {
-        if (p.action === 'switch-persona' && (p.preset === 'voidia' || p.preset === 'priestess')) void switchPersona(p.preset)
+        if (p.action === 'switch-persona' && (p.preset === 'prts' || p.preset === 'priestess')) void switchPersona(p.preset)
         else if (p.action === 'open-panel' && typeof p.panel === 'string') openPanel(p.panel)
         return
       }
@@ -2370,7 +2370,7 @@
           currentSessionId: rp.data.currentSessionId ?? null,
         }
         if (rp.data.currentSessionId) S.sessionId = rp.data.currentSessionId
-        if (rp.data.active === 'voidia' || rp.data.active === 'priestess') {
+        if (rp.data.active === 'prts' || rp.data.active === 'priestess') {
           if (S.view !== rp.data.active) applyView(rp.data.active, { chrome: true })
         }
       }
@@ -2384,7 +2384,7 @@
     } finally { bootstrapBusy = false }
   }
   async function switchPersona(target) {
-    if (target !== 'voidia' && target !== 'priestess') return
+    if (target !== 'prts' && target !== 'priestess') return
     if (target === S.view) return
     if (S.approval) { toast('warn', '请先处理审批'); return }
     if (S.busy) { toast('warn', '正在运行回合，等这一轮结束再切换人格'); return }
@@ -2393,7 +2393,7 @@
     if (!res.ok) { toast('err', rpcError(res, 'persona.switch')); return }
     S.stats.mutations += 1
     if (res.data && typeof res.data === 'object') {
-      if (res.data.active === 'voidia' || res.data.active === 'priestess') S.persona.active = res.data.active
+      if (res.data.active === 'prts' || res.data.active === 'priestess') S.persona.active = res.data.active
       if (res.data.channels && typeof res.data.channels === 'object') S.persona.channels = res.data.channels
       if (typeof res.data.sessionId === 'string' && res.data.sessionId !== '') S.sessionId = res.data.sessionId
     }
@@ -2570,7 +2570,7 @@
       if (e.key === 'Escape' && S.xray.open && !S.approval) { e.preventDefault(); setXrayOpen(false); return }
       if (e.key === 'F5') { e.preventDefault(); void refreshPanel(); return }
       if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === '\\' || e.key === '|')) { e.preventDefault(); setChatWide(!S.chatWide); return }
-      if (e.ctrlKey && e.shiftKey && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); void switchPersona(S.view === 'voidia' ? 'priestess' : 'voidia'); return }
+      if (e.ctrlKey && e.shiftKey && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); void switchPersona(S.view === 'prts' ? 'priestess' : 'prts'); return }
       if (e.ctrlKey && !e.altKey && !e.shiftKey && ((e.key >= '1' && e.key <= '9') || e.key === '0')) {
         const idx = e.key === '0' ? 9 : Number(e.key) - 1
         const nav = NAV[idx]
@@ -2601,7 +2601,7 @@
       window.voidia.onPush(onPush)
       try { window.voidia.ready() } catch { /* ignore */ }
     } else {
-      setBanner('preload 未加载：无法连接 VOIDIA 所有者通道')
+      setBanner('preload 未加载：无法连接 Voidia 所有者通道')
     }
     try { window.voidia?.chrome?.(CHROME[S.view]) } catch { /* ignore */ }
   }

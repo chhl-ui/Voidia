@@ -1,8 +1,8 @@
 /**
- * RhineLabUI ⇄ VOIDIA 桥接。
+ * RhineLabUI ⇄ Voidia 桥接。
  *
  * 在 RhineLabUI 的详情页里：
- *   - 「EXPORT ↓」(.export-button) → 进入该档案对应的 VOIDIA 会话（/switch）
+ *   - 「EXPORT ↓」(.export-button) → 进入该档案对应的 Voidia 会话（/switch）
  *   - 「SAVE ARCHIVE」([data-action="bookmark"]) → 收藏该会话
  *
  * 档案与真实会话的对应关系由 content/archives.json 决定：每条的 en 字段就是
@@ -11,7 +11,7 @@
 ;(() => {
   'use strict'
 
-  const SESSION_RE = /^voidia-(serve|chat)-[\w-]+$/
+  const SESSION_RE = /^prts-(serve|chat)-[\w-]+$/
 
   const currentArchive = () => {
     const h2 = document.querySelector('#detail-content h2, .detail-content h2')

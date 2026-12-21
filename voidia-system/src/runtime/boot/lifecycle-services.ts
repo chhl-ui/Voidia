@@ -34,6 +34,7 @@ import {
 } from '../providers/model-probe.ts'
 import type { DisposeRegistry } from './disposables.ts'
 import type { RuntimeHostSeam } from './host-seam.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export function wireBackendHealthMonitors(input: {
   deferLocalColdStartProbe: boolean
@@ -58,7 +59,7 @@ export function wireBackendHealthMonitors(input: {
     const delayedReprobe = attachDelayedModelReprobe({
       initialStatus: startupProbe,
       probe: modelProbe,
-      maxDurationMs: process.env.VOIDIA_LOCAL_BACKEND_STARTING === '1' ? 180_000 : 60_000,
+      maxDurationMs: readVoidiaEnv(process.env, 'VOIDIA_LOCAL_BACKEND_STARTING') === '1' ? 180_000 : 60_000,
       onReady: (st) => {
         const ctxNote = st.maxContext !== undefined ? `, n_ctx=${st.maxContext}` : ''
         console.error(`[voidia] 本地模型后端延迟重探活已就绪（${st.baseUrl ?? 'local'}${ctxNote}）`)
@@ -104,7 +105,7 @@ export function priestessNoteEnabled(
   proactiveEnabled: boolean | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  return proactiveEnabled !== false && env.VOIDIA_PRIESTESS_NOTES !== 'off'
+  return proactiveEnabled !== false && readVoidiaEnv(env, 'VOIDIA_PRIESTESS_NOTES') !== 'off'
 }
 
 export function wireSpillAndSignals(input: {
@@ -153,7 +154,7 @@ export function wireSpillAndSignals(input: {
         try {
           const nowMs = Date.now()
           const cur = emotion!.decay(nowMs)
-          const activePersona = persona?.activePreset() ?? 'voidia'
+          const activePersona = persona?.activePreset() ?? 'prts'
           if (cur.revision > 0 && Math.abs(cur.valence) >= 0.75 && cur.arousal >= 0.75) {
             const label = cur.label.trim() !== '' ? cur.label.trim() : '强烈波动'
             const tone = cur.valence >= 0 ? '这一刻的光线很亮，记得留一点余裕给自己。' : '刚才那一下起伏不小，慢一点也没关系，我在。'
@@ -184,13 +185,13 @@ export function createSessionDistiller(input: {
 }): (sessionId: string) => Promise<SessionDistillRow | undefined> {
   const { memory, gpuMutex, isSessionLocalOnly } = input
   return async function distillSessionCards(sessionId: string): Promise<SessionDistillRow | undefined> {
-    if (process.env.VOIDIA_DISTILL_ON_EXIT === '0' || memory === undefined) return undefined
+    if (readVoidiaEnv(process.env, 'VOIDIA_DISTILL_ON_EXIT') === '0' || memory === undefined) return undefined
     // M3 复检：local-only 会话的退出蒸馏不得发往非回环巩固端点。
     if (isSessionLocalOnly?.(sessionId) === true
       && !isLocalLoopbackBaseUrl(resolveConsolidateOpenAiTarget(process.env).baseUrl)) {
       return undefined
     }
-    const timeoutMs = Number(process.env.VOIDIA_DISTILL_TIMEOUT_MS ?? '30000')
+    const timeoutMs = Number(readVoidiaEnv(process.env, 'VOIDIA_DISTILL_TIMEOUT_MS') ?? '30000')
     const effectiveTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 30_000
     let gpuRelease: (() => void) | undefined
     if (gpuMutex.enabled) {

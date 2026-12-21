@@ -239,7 +239,7 @@ async function captureCli(args: string[]): Promise<{ code: number; out: string }
   } finally { console.log = orig }
 }
 
-test('RSI4 voidia evolve：diagnose / status / sweep / run（scripted 后端）端到端', { timeout: 170_000 }, async () => {
+test('RSI4 prts evolve：diagnose / status / sweep / run（scripted 后端）端到端', { timeout: 170_000 }, async () => {
   const t = makeTmp('voidia-rsi-4-')
   const dataRoot = join(t.dir, 'data')
   mkdirSync(dataRoot, { recursive: true })
@@ -265,8 +265,8 @@ test('RSI4 voidia evolve：diagnose / status / sweep / run（scripted 后端）�
     // scripted 模型不会完成任务：门禁必然 gate-failed（退出码 1），但整条 evolve run 管线要真跑通
     const run = await captureCli([
       'run', '--data-root', dataRoot, '--asset', dj.proposedAssetIds[0]!, '--backend', 'scripted',
-      '--frozen-dev', 'C:/voidia-system/bench/task-e2e-pilot-frozen.json',
-      '--frozen-holdout', 'C:/voidia-system/bench/task-e2e-batch2-frozen.json',
+      '--frozen-dev', 'C:/prts-system/bench/task-e2e-pilot-frozen.json',
+      '--frozen-holdout', 'C:/prts-system/bench/task-e2e-batch2-frozen.json',
       '--only-target', 'R01', '--only-holdout', 'R07', '--timeout-ms', '30000', '--json',
     ])
     assert.equal(run.code, 1, run.out)
@@ -277,6 +277,6 @@ test('RSI4 voidia evolve：diagnose / status / sweep / run（scripted 后端）�
     assert.ok(rj.freshEvals >= 2)
 
     // 受保护路径被拒
-    await assert.rejects(() => evolveCommand(['status', '--data-root', 'C:\\voidia-data\\x']), /protected path/)
+    await assert.rejects(() => evolveCommand(['status', '--data-root', 'C:\\prts-data\\x']), /protected path/)
   } finally { t.cleanup() }
 })

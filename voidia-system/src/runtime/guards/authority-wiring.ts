@@ -393,7 +393,7 @@ export function attachAuthorityGuard(
       // /sandbox view（read-only）下 fs 写/删一律拒。
       if (capabilities.some(isWriteOrDeleteCapability)
         && resolveSandboxMode(ctx, exec.agent?.session) === 'read-only') {
-        return 'voidia: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）'
+        return 'prts: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）'
       }
       return authority.guard({
         sessionId,

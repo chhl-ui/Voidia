@@ -2,7 +2,7 @@
  * Wave 5A · 真瞬态单行资源仪表盘与静默进度搭便车测试（RM1–RM4）。
  *
  * 借鉴 `microsoft/FreeHand`（commit 8606c8c9，MIT）每轮 Meter 与 `progress.py` 静默提醒，
- * 但走 VOIDIA 现有 `ephemeral-tail` 真瞬态通道，不污染 `session.v4.jsonl`、不破坏 KV Cache。
+ * 但走 Voidia 现有 `ephemeral-tail` 真瞬态通道，不污染 `session.v4.jsonl`、不破坏 KV Cache。
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'

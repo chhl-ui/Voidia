@@ -6,7 +6,7 @@
  * 「先注册 = 最外层」（`node_modules/@deepseek-ai/cordis/src/events.ts:234-243`），
  * 所以装配器必须**最先注册**，它的 `next()` 返回时能看到其余七条链的全部追加。
  *
- * 判据（来自 `.rivet/plans/voidia-后续建设方案-2026-11-04.md` Wave 1）：
+ * 判据（来自 `.rivet/plans/prts-后续建设方案-2026-11-04.md` Wave 1）：
  * - 七条链的消息都能被识别（按 id 前缀）；
  * - 总注入 token 超预算时按优先级整链裁剪，且 memory 最后被裁；
  * - 写一条装配清单（`chain: 'assembly'`），chains 数组含七个链标识；

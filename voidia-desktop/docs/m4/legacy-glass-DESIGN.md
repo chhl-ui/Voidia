@@ -1,5 +1,5 @@
 ---
-name: VOIDIA 工作台
+name: Voidia 工作台
 description: 双人格纸张工作台——状态先于对话的战术编排
 colors:
   primary: "#d92b2b"
@@ -96,7 +96,7 @@ components:
     padding: "7px 7px 7px 16px"
 ---
 
-# Design System: VOIDIA 工作台
+# Design System: Voidia 工作台
 
 ## Overview
 
@@ -104,7 +104,7 @@ components:
 
 当前 `glass` / `workbench` 是一套编辑式构成主义工作台：暖纸底、炭黑目录柱、信号红楔形与极重无衬线大字。它不是把九块仪表做成九张平均卡片，而是把任务阶段、证据与下一步动作排成一张非对称的战术海报。左侧 01–09 目录柱是阅读顺序，主舞台是“当前判断”，右侧伴随对话是持续可用的旁路，而不是产品的主角。
 
-系统自称 “VOIDIA 瑞士主义 × 构成主义先锋双人格工作台（Editorial Layout + Kinetic Motion）”。VOIDIA 态使用暖色纸面；`body[data-view="priestess"]` 切到近黑背景与暖白文字，同一套令牌换成夜间的陪伴态。两者的关系由令牌覆盖实现，不是两套 CSS。
+系统自称 “Voidia 瑞士主义 × 构成主义先锋双人格工作台（Editorial Layout + Kinetic Motion）”。Voidia 态使用暖色纸面；`body[data-view="priestess"]` 切到近黑背景与暖白文字，同一套令牌换成夜间的陪伴态。两者的关系由令牌覆盖实现，不是两套 CSS。
 
 **Key Characteristics:**
 
@@ -116,7 +116,7 @@ components:
 
 ## Colors
 
-暖纸中性色承载 90% 的界面；信号红只占少量面积，却始终标记“当前 / 待决 / 需要你”。VOIDIA 基础令牌位于 `renderer/workbench/workbench.css` 的 `:root`，普瑞赛斯态由 `body[data-view="priestess"]` 重新映射 `--bg-0` / `--surface` / `--ink-0` 等变量。
+暖纸中性色承载 90% 的界面；信号红只占少量面积，却始终标记“当前 / 待决 / 需要你”。Voidia 基础令牌位于 `renderer/workbench/workbench.css` 的 `:root`，普瑞赛斯态由 `body[data-view="priestess"]` 重新映射 `--bg-0` / `--surface` / `--ink-0` 等变量。
 
 ### Primary
 
@@ -197,7 +197,7 @@ components:
 
 ### Companion / Composer
 
-右侧对话舱是独立纸张面：头部含头像、`VOIDIA` 名字、会话号；消息有明确的 user（深底、右对齐、18px 圆角泡）与 assistant（纸底、左红线、18px 切角）身份。composer 是 26px 圆角、70% 以上宽度的大输入框；发送键为 36px 红圆，hover 旋转 −14°。
+右侧对话舱是独立纸张面：头部含头像、`Voidia` 名字、会话号；消息有明确的 user（深底、右对齐、18px 圆角泡）与 assistant（纸底、左红线、18px 切角）身份。composer 是 26px 圆角、70% 以上宽度的大输入框；发送键为 36px 红圆，hover 旋转 −14°。
 
 ### Navigation Rail
 
@@ -205,7 +205,7 @@ components:
 
 ### Boot / 开场
 
-一次性仪式：Canvas 几何环 + 粒子矩阵、`VOIDIA` 字符解码、四步自检、进度 00–100。它只出现一次、点击/Esc 可跳过；不能挡住恢复现场。
+一次性仪式：Canvas 几何环 + 粒子矩阵、`Voidia` 字符解码、四步自检、进度 00–100。它只出现一次、点击/Esc 可跳过；不能挡住恢复现场。
 
 ## Do's and Don'ts
 

@@ -44,8 +44,8 @@ test('persona-live: 库里的当前人格进 system prompt，且不抹掉同级�
 
   // 预置人格：一个带标记的核心设定
   const ps = PersonaStore.open(join(dataRoot, 'persona.sqlite'))
-  ps.define({ kind: 'owner' }, { preset: 'voidia', core: `你是测试人格。${MARK}`, style: '只说一句话。' })
-  ps.switchTo({ kind: 'owner' }, 'voidia')
+  ps.define({ kind: 'owner' }, { preset: 'prts', core: `你是测试人格。${MARK}`, style: '只说一句话。' })
+  ps.switchTo({ kind: 'owner' }, 'prts')
   const prefix = ps.renderPrefix()
   ps.close()
   assert.ok(prefix.includes(MARK), '前提：库里渲染出的前缀含标记')

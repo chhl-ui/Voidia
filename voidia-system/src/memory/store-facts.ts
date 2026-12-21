@@ -512,7 +512,7 @@ export async function consolidateFacts(ctx: StoreInternalContext, opts: {
    */
   emotionValence?: (atMs?: number) => number | undefined
   /**
-   * 将来源会话 id 映射到观察人格域（`shared | voidia | priestess`）。
+   * 将来源会话 id 映射到观察人格域（`shared | prts | priestess`）。
    * 未提供时默认落 `'shared'`。
    */
   resolveSessionPersonaScope?: (sessionId: string) => PersonaScope

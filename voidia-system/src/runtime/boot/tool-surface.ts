@@ -56,6 +56,7 @@ import type { RuntimeHostSeam, RuntimeToolRegistry } from './host-seam.ts'
 import type { McpRuntimeHandle } from './mcp-wiring.ts'
 import type { NativeProviderRegistry } from '../context/declarative-providers.ts'
 import { skillQueryText } from '../context/skill-inject.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface BaseToolSurfaceResult {
   computerToolNames: readonly string[]
@@ -108,7 +109,7 @@ export function wireBaseToolSurface(input: {
     disposables,
   } = input
 
-  const toolProfileMode = resolveToolProfileMode(process.env.VOIDIA_TOOL_PROFILE)
+  const toolProfileMode = resolveToolProfileMode(readVoidiaEnv(process.env, 'VOIDIA_TOOL_PROFILE'))
   const toolProfileStateFor = (sid: string): SessionToolProfileState => {
     const bound = ledger.taskForSession(sid)
     const hasBoundTask = bound !== undefined && bound.phase !== 'done' && bound.phase !== 'cancelled'
@@ -399,7 +400,7 @@ export async function wireExtendedToolSurface(input: {
     workspace,
     dataRoot,
     provider: 'deepseek-official',
-    model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+    model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
     resolveWorkerRoute: workerRouteResolver,
     onSessionRoute: onWorkerSessionRoute,
     gpuMutex,
@@ -414,7 +415,7 @@ export async function wireExtendedToolSurface(input: {
     workspace,
     dataRoot,
     provider: 'deepseek-official',
-    model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+    model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
     resolveWorkerRoute: workerRouteResolver,
     onSessionRoute: onWorkerSessionRoute,
     ...(input.teamBoard === undefined ? {} : { teamBoard: input.teamBoard }),
@@ -430,7 +431,7 @@ export async function wireExtendedToolSurface(input: {
   })
 
   if (attachMcp === undefined) {
-    throw new Error('voidia: attachMcp 缺失（Native MCP 宿主未注入）')
+    throw new Error('prts: attachMcp 缺失（Native MCP 宿主未注入）')
   }
   return {
     fanoutTools,
@@ -521,7 +522,7 @@ export function wireExplorationToolSet(input: {
       ctx: host.services,
       dataRoot,
       provider: 'deepseek-official',
-      model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+      model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
       resolveWorkerRoute: workerRouteResolver,
       onSessionRoute: onWorkerSessionRoute,
       ...(metaAssetInjection === undefined ? {} : { metaAssetInjection }),

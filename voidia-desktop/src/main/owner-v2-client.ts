@@ -1,5 +1,5 @@
 /**
- * voidia-desktop ↔ VOIDIA Owner Protocol v2.1 客户端（零依赖，CommonJS）。
+ * voidia-desktop ↔ Voidia Owner Protocol v2.1 客户端（零依赖，CommonJS）。
  *
  * 这是桌面主进程唯一的数据通道：
  *   owner-v2.endpoint → named pipe → hello → snapshot → subscribe(event_seq)

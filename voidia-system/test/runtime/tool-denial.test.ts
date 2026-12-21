@@ -2,7 +2,7 @@
  * `isSandboxDenial` 的判定规则：把「read-only 档拒绝写入」从普通工具错误里挑出来。
  *
  * 真机文案（2026-11-09，`/sandbox view` 后模型调 write）：
- * `voidia: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）`
+ * `prts: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）`
  *
  * 这条规则失效的代价是**审计漏记**，不是强制失效——写入照样被 DSH 拒。
  * 所以断言要钉「什么算拒绝」，不钉具体句式。
@@ -16,7 +16,7 @@ test('TD1 真机文案 → 识别为 sandbox 拒绝', () => {
     isError: true,
     content: [{
       type: 'text',
-      text: 'voidia: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）',
+      text: 'prts: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）',
     }],
   }
   assert.equal(isSandboxDenial(result), true)

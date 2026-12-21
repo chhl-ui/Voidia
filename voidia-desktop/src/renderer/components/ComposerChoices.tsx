@@ -201,7 +201,7 @@ export function ComposerChoices({ sessionId, model, catalog, refreshProjects, di
           {active && <small>{effortHint}</small>}
         </div>}
         {current?.__error && <p role="alert" className="danger">{current.__error.message}</p>}
-        {current && !current.providers && !current.__error && <p>重启 VOIDIA 服务后可添加服务商。</p>}
+        {current && !current.providers && !current.__error && <p>重启 Voidia 服务后可添加服务商。</p>}
         <button type="button" className="add-provider" aria-label="添加模型服务商" disabled={disabled || !current?.providers}
           onClick={()=>openDialog('new')}><Icon name="plus" size={16}/>添加模型服务商</button>
       </>}

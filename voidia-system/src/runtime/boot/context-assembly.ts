@@ -40,6 +40,7 @@ import {
 import { createVoiceBridge, type VoiceBridge } from '../owner/voice-bridge.ts'
 import type { DisposeRegistry } from './disposables.ts'
 import type { RuntimeHostSeam } from './host-seam.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface WireContextAssemblyInput {
   host: RuntimeHostSeam
@@ -60,7 +61,7 @@ export interface WireContextAssemblyInput {
   getIntentTrigger: () => ReturnType<typeof attachIntentTrigger> | undefined
   /** Native 引擎启用声明式编译管线（跳过 `agent/pre-step` 外层装配与 `ephemeral-tail` `llm/stream` 劫持）。 */
   declarativeRegistry?: NativeProviderRegistry
-  voidiaConfig?: VoidiaConfig
+  prtsConfig?: VoidiaConfig
   disposables: DisposeRegistry
 }
 
@@ -93,7 +94,7 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
     getRegisteredToolCount,
     getIntentTrigger,
     declarativeRegistry,
-    voidiaConfig,
+    prtsConfig,
     disposables,
   } = input
 
@@ -101,11 +102,11 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
   const envContextWindow = Number(process.env.DSH_CONTEXT_WINDOW ?? '')
   const contextWindowRaw = Number.isFinite(envContextWindow) && envContextWindow > 0
     ? envContextWindow
-    : (voidiaConfig?.model.contextWindow ?? 1_000_000)
+    : (prtsConfig?.model.contextWindow ?? 1_000_000)
   const resolvedContextWindow = Number.isFinite(contextWindowRaw) && contextWindowRaw > 0 ? contextWindowRaw : undefined
-  const configuredInjectMax = process.env.VOIDIA_MEMORY_INJECT_BUDGET === undefined
+  const configuredInjectMax = readVoidiaEnv(process.env, 'VOIDIA_MEMORY_INJECT_BUDGET') === undefined
     ? undefined
-    : Number(process.env.VOIDIA_MEMORY_INJECT_BUDGET)
+    : Number(readVoidiaEnv(process.env, 'VOIDIA_MEMORY_INJECT_BUDGET'))
   const injectBudgetTokens = resolveTokenBudget({
     contextWindow: resolvedContextWindow,
     ...(configuredInjectMax === undefined ? {} : { configMaxTokens: configuredInjectMax }),
@@ -170,12 +171,12 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
     // M2-1 Native 声明式编译管线：零 agent/pre-step 外层装配、零 ephemeral-tail llm/stream 劫持。
     compilerPipeline = new NativeCompilerPipeline({
       registry: declarativeRegistry,
-      ...(voidiaConfig === undefined
+      ...(prtsConfig === undefined
         ? {}
         : {
-            prefixStabilize: () => voidiaConfig.context.prefixStabilize,
-            coalesceEphemeral: () => voidiaConfig.context.ephemeralCoalesce,
-            ephemeralTailEnabled: () => voidiaConfig.context.ephemeralTail,
+            prefixStabilize: () => prtsConfig.context.prefixStabilize,
+            coalesceEphemeral: () => prtsConfig.context.ephemeralCoalesce,
+            ephemeralTailEnabled: () => prtsConfig.context.ephemeralTail,
           }),
       budget: (stepCtx) => ({
         maxTokens: resolveTokenBudget({
@@ -184,7 +185,7 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
           usedTokens: stepCtx.usedTokens,
         }),
       }),
-      advisoryMaxTokens: voidiaConfig?.context.advisoryMaxTokens ?? 800,
+      advisoryMaxTokens: prtsConfig?.context.advisoryMaxTokens ?? 800,
       estimateTier0Tokens: (_stepCtx, system, schemas) =>
         Math.ceil((system.length + JSON.stringify(schemas).length) / 2),
       ...(buildTier1 === undefined ? {} : { buildTier1 }),
@@ -214,8 +215,8 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
       ownerUiReg.handle.dispose()
     }, 'ownerUiSync')
   } else {
-    const ephemeralTailEnabled = (process.env.VOIDIA_EPHEMERAL_TAIL ?? '').toLowerCase() !== 'off'
-    const ephemeralCoalesceEnabled = (process.env.VOIDIA_EPHEMERAL_COALESCE ?? '').toLowerCase() !== 'off'
+    const ephemeralTailEnabled = (readVoidiaEnv(process.env, 'VOIDIA_EPHEMERAL_TAIL') ?? '').toLowerCase() !== 'off'
+    const ephemeralCoalesceEnabled = (readVoidiaEnv(process.env, 'VOIDIA_EPHEMERAL_COALESCE') ?? '').toLowerCase() !== 'off'
     const ephemeralTail = ephemeralTailEnabled
       ? attachEphemeralTail(host.rawCtx as EphemeralTailContext, {
           getLlm: () => host.services.get('llm') as EphemeralTailLlmLike | undefined,

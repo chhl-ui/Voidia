@@ -198,21 +198,21 @@ function normalizeFanoutTasks(
   mode: FanoutMode,
   resolveContextFiles: (paths: readonly string[]) => string[],
 ): FanoutPlan {
-  if (rawTasks.length === 0) throw new Error('voidia: tasks 必须是非空数组（1..4 项）')
+  if (rawTasks.length === 0) throw new Error('prts: tasks 必须是非空数组（1..4 项）')
   if (rawTasks.length > MAX_FANOUT_TASKS) {
-    throw new Error(`voidia: tasks 最多 ${MAX_FANOUT_TASKS} 项（收到 ${rawTasks.length} 项）`)
+    throw new Error(`prts: tasks 最多 ${MAX_FANOUT_TASKS} 项（收到 ${rawTasks.length} 项）`)
   }
   const parsed: ParsedFanoutTask[] = []
   const seenIds = new Set<string>()
   for (let i = 0; i < rawTasks.length; i += 1) {
     const raw = rawTasks[i] as Record<string, unknown> | undefined
-    if (!raw || typeof raw !== 'object') throw new Error(`voidia: tasks[${i}] 必须是对象`)
+    if (!raw || typeof raw !== 'object') throw new Error(`prts: tasks[${i}] 必须是对象`)
     const profileRaw = typeof raw.profile === 'string' ? raw.profile.trim() : ''
-    if (!VALID_PROFILES.has(profileRaw)) throw new Error(`voidia: 非法专才角色 '${profileRaw}'`)
+    if (!VALID_PROFILES.has(profileRaw)) throw new Error(`prts: 非法专才角色 '${profileRaw}'`)
     const objective = typeof raw.objective === 'string' ? raw.objective.trim() : ''
-    if (objective === '') throw new Error('voidia: fanout 子任务 objective 不能为空')
+    if (objective === '') throw new Error('prts: fanout 子任务 objective 不能为空')
     const id = sanitizeTaskId(raw.id, i)
-    if (seenIds.has(id)) throw new Error(`voidia: fanout 任务 id 重复：'${id}'（id 必须唯一且只含字母数字/_-）`)
+    if (seenIds.has(id)) throw new Error(`prts: fanout 任务 id 重复：'${id}'（id 必须唯一且只含字母数字/_-）`)
     seenIds.add(id)
     const contextFiles = Array.isArray(raw.contextFiles)
       ? raw.contextFiles.filter((f): f is string => typeof f === 'string' && f.trim() !== '')
@@ -222,15 +222,15 @@ function normalizeFanoutTasks(
       raw.route === 'local' || raw.route === 'cloud' || raw.route === 'auto' ? raw.route : undefined
     const dependsRaw = raw.dependsOn
     if (dependsRaw !== undefined && !Array.isArray(dependsRaw)) {
-      throw new Error(`voidia: tasks[${i}].dependsOn 必须是任务 id 字符串数组`)
+      throw new Error(`prts: tasks[${i}].dependsOn 必须是任务 id 字符串数组`)
     }
     const dependsOn: string[] = []
     for (const dep of Array.isArray(dependsRaw) ? dependsRaw : []) {
       if (typeof dep !== 'string' || dep.trim() === '') {
-        throw new Error(`voidia: tasks[${i}].dependsOn 必须是任务 id 字符串数组`)
+        throw new Error(`prts: tasks[${i}].dependsOn 必须是任务 id 字符串数组`)
       }
       const clean = sanitizeDepId(dep)
-      if (clean === '') throw new Error(`voidia: tasks[${i}].dependsOn 含非法任务 id`)
+      if (clean === '') throw new Error(`prts: tasks[${i}].dependsOn 含非法任务 id`)
       dependsOn.push(clean)
     }
     parsed.push({
@@ -259,7 +259,7 @@ function normalizeFanoutTasks(
     const sameDeps = previous.dependsOn.length === task.dependsOn.length
       && previous.dependsOn.every((d, i) => d === task.dependsOn[i])
     if (!sameDeps) {
-      throw new Error(`voidia: 重复任务 ${task.id} 与 ${previous.id} 的 dependsOn 不一致，无法安全去重`)
+      throw new Error(`prts: 重复任务 ${task.id} 与 ${previous.id} 的 dependsOn 不一致，无法安全去重`)
     }
     alias.set(task.id, previous.id)
     dedupedCount += 1
@@ -277,12 +277,12 @@ function normalizeFanoutTasks(
   const byId = new Map(kept.map((task) => [task.id, task]))
   for (const task of kept) {
     for (const dep of task.dependsOn) {
-      if (dep === task.id) throw new Error(`voidia: 任务 ${task.id} 不能依赖自身`)
-      if (!byId.has(dep)) throw new Error(`voidia: 任务 ${task.id} 的 dependsOn 引用了不存在的任务 '${dep}'`)
+      if (dep === task.id) throw new Error(`prts: 任务 ${task.id} 不能依赖自身`)
+      if (!byId.has(dep)) throw new Error(`prts: 任务 ${task.id} 的 dependsOn 引用了不存在的任务 '${dep}'`)
     }
   }
   if (mode === 'race' && kept.some((task) => task.dependsOn.length > 0)) {
-    throw new Error('voidia: mode="race" 不支持 dependsOn；竞速任务必须互相独立，分阶段编排请用 mode="parallel"')
+    throw new Error('prts: mode="race" 不支持 dependsOn；竞速任务必须互相独立，分阶段编排请用 mode="parallel"')
   }
 
   const indexOf = new Map(kept.map((task, i) => [task.id, i]))
@@ -307,7 +307,7 @@ function normalizeFanoutTasks(
     ready = next
   }
   if (waves.reduce((sum, wave) => sum + wave.length, 0) !== kept.length) {
-    throw new Error('voidia: fanout 任务 dependsOn 存在环（cycle），请检查依赖方向')
+    throw new Error('prts: fanout 任务 dependsOn 存在环（cycle），请检查依赖方向')
   }
   return { tasks: kept, waves, dedupedCount }
 }
@@ -463,7 +463,7 @@ export function createFanoutTools(
     execute: async (args: unknown, exec: unknown) => {
       const parentSid = String((exec as { agent?: { session?: { id?: unknown } } } | undefined)?.agent?.session?.id ?? '').trim()
       if (parentSid === '') {
-        throw new Error('voidia: voidia_fanout 无法确定当前会话')
+        throw new Error('prts: voidia_fanout 无法确定当前会话')
       }
       if (deps.authority.isSubagentSession(parentSid)) {
         throw new Error('FORBIDDEN: 子会话禁止调用 voidia_fanout（委托深度上限为 1）')
@@ -471,7 +471,7 @@ export function createFanoutTools(
 
       const a = (args ?? {}) as { mode?: unknown; timeoutMs?: unknown; tasks?: unknown }
       if (!Array.isArray(a.tasks) || a.tasks.length === 0) {
-        throw new Error('voidia: tasks 必须是非空数组（1..4 项）')
+        throw new Error('prts: tasks 必须是非空数组（1..4 项）')
       }
       const mode: FanoutMode = a.mode === 'race' ? 'race' : 'parallel'
       const protectedRoots = deps.authority.protectedRootPaths()

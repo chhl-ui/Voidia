@@ -1,10 +1,10 @@
 # 联网策略：白名单 + 服务端搜索的边界（2026-11-03）
 
-> 历史设计稿：下文保留了当时的 DSH 路径与 `config/voidia.yml` 等现场名称。现行 Native 联网工具、真实出站授权、下载边界和桌面状态以[联网与检索](guides/web-access.md)为准。
+> 历史设计稿：下文保留了当时的 DSH 路径与 `config/prts.yml` 等现场名称。现行 Native 联网工具、真实出站授权、下载边界和桌面状态以[联网与检索](guides/web-access.md)为准。
 
 ## 一、两半，松紧反了
 
-| 路径 | 请求从哪发出 | VOIDIA 守卫能否看到 | 现状 |
+| 路径 | 请求从哪发出 | Voidia 守卫能否看到 | 现状 |
 |---|---|---|---|
 | 本地 net 工具（fetch / web_search 之类） | 本进程 | ✅ `tools.guard` 逐次判定 | 每次 ask，过于打断 |
 | **server-side 搜索**（DeepSeek Anthropic 端点的 `web_search_20250305`） | DeepSeek 后端 | ❌ **完全看不到** | 挂上就等于无声放行 |
@@ -33,12 +33,12 @@ VOIDIA_NET_ALLOW=api.deepseek.com,*.githubusercontent.com
 
 ## 三、服务端那半：现在接不上，原因是适配器
 
-`config/voidia.yml` 里 `llm-deepseek` 用的是 `@deepseek-ai/dsh-llm-deepseek-api-key`
+`config/prts.yml` 里 `llm-deepseek` 用的是 `@deepseek-ai/dsh-llm-deepseek-api-key`
 （OpenAI 兼容的 `/chat/completions`），配置项只有 `apiKeyEnv` / `defaultContextWindow` /
 `streamIdleTimeoutMs`——**没有声明 server-side tools 的位置**。
 
 要用 server-side 搜索，需要换/加一个走 Anthropic 端点（`/anthropic/v1/messages`）的适配器。
-这是 DSH 侧的事，不在本仓。在拿到那个适配器之前，**不要**声称 VOIDIA 有联网搜索。
+这是 DSH 侧的事，不在本仓。在拿到那个适配器之前，**不要**声称 Voidia 有联网搜索。
 
 ## 四、将来接上时的硬要求
 
@@ -67,9 +67,9 @@ VOIDIA_NET_ALLOW=api.deepseek.com,*.githubusercontent.com
 原型仓库 `github.com/deepseek-ai/dsh-superagent-prototype`；
 媒体报道 ithome / donews / techweb 等（2026-11-01 前后）。
 
-**对 VOIDIA 的直接映照**：模块 2 的「Fast Path 确定性筛选 + Slow Path 模型研判」正是
+**对 Voidia 的直接映照**：模块 2 的「Fast Path 确定性筛选 + Slow Path 模型研判」正是
 `classify` + `Authority` 的分工；模块 5 的外部 Watchdog 对应 `supervisor` + `StopController`。
-VOIDIA 缺的是模块 1 的 Router 层与模块 4 的状态/计算分离。
+Voidia 缺的是模块 1 的 Router 层与模块 4 的状态/计算分离。
 
 ## 六、另一条断掉的线：shell 沙箱里根本没有网络（2026-11-07 实测）
 
@@ -106,9 +106,9 @@ VOIDIA 缺的是模块 1 的 Router 层与模块 4 的状态/计算分离。
 
 上段把根因归给 `dsh-sandbox-windows-acl` 的受限令牌。**那个后端不是生产在跑的那个**：
 `src/runtime/start.ts:236` 只在 `VOIDIA_SANDBOX_BACKEND=appcontainer` 时走 appcontainer，
-否则回落 `local`；桌面端 `C:\voidia-desktop\main.cjs` 把它默认设成 appcontainer。
-现场核对：注册表 `AppContainer\Storage` 下只有 `voidia.sandbox.test-*`（测试变体），
-生产的 `voidia.sandbox` 一条命令跑完就被 `dispose()` 删掉——这本身就说明 appcontainer
+否则回落 `local`；桌面端 `C:\prts-desktop\main.cjs` 把它默认设成 appcontainer。
+现场核对：注册表 `AppContainer\Storage` 下只有 `prts.sandbox.test-*`（测试变体），
+生产的 `prts.sandbox` 一条命令跑完就被 `dispose()` 删掉——这本身就说明 appcontainer
 路径是活的。
 
 **真正的根因**：`src/sandbox/appcontainer.ts` 建 profile 与启动进程时
@@ -144,7 +144,7 @@ profile，`-n=<name>` 找不到对象（用户看到的「错误: 参数无效�
 - **环境变量无效**。`NO_PROXY=*` 在进程内第一条就设置仍然失败——.NET 在 Windows 上只读
   WinINET 系统代理，不看环境变量。所以「沙箱注 env 一劳永逸」这条路不存在。
 
-**最终解法**：`config/voidia.yml` 的 `terminal-pwsh` 用 `shellArgs` 覆盖默认的
+**最终解法**：`config/prts.yml` 的 `terminal-pwsh` 用 `shellArgs` 覆盖默认的
 `["-NoLogo","-NoProfile"]`，追加
 
 ```
@@ -159,5 +159,5 @@ shell 启动时就把 .NET 的默认代理置空。实测（临时 dataRoot + �
 shell，PTY 语义不变（实测 pwsh 工具正常往返）。
 
 `curl.exe` / node / git / npm 不读 IE 代理，本来就不受影响。
-`config/voidia.yml` 的 pwsh 描述已同步：原句「You don't have access to the internet via
+`config/prts.yml` 的 pwsh 描述已同步：原句「You don't have access to the internet via
 this tool」会让模型直接放弃联网。

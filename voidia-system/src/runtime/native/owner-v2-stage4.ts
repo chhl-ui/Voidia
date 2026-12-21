@@ -112,7 +112,7 @@ export function buildDraftProposalPrompt(input: { goal: string; contextHint?: st
     ? `\n\n补充背景：\n${input.contextHint.trim().slice(0, DRAFT_CONTEXT_HINT_MAX_CHARS)}`
     : ''
   return [
-    '[VOIDIA 草案规划模式 · 严格只读]',
+    '[Voidia 草案规划模式 · 严格只读]',
     '你当前处于只读方案起草阶段。禁止调用任何写文件、删除、修改或 shell 命令工具，禁止产生磁盘副作用。',
     `请围绕以下目标提出 ${DRAFT_CARDS_MIN} 到 ${DRAFT_CARDS_MAX} 个彼此有实质差异的可选执行方案，并仅输出一个 \`\`\`${DRAFT_CARD_FENCE_TAG} JSON 代码块（不要在代码块外冗长解释）。`,
     '',

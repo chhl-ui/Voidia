@@ -48,7 +48,7 @@
 
 会话日志删除已实现，解除此前「在用判定无公开接口」的阻塞：
 
-- **在用判定**：按上游 `SessionWriteLease` 同一协议，在 Windows 上尝试获取命名内核信号量 `Local\dsh-session-lock-<sha256(小写 resolve(<dir>/session.lock))>`（计数 1、零超时 wait）。拿到 = 空闲且持有期间新写者被 `SessionAlreadyOwnedError` 挡住——拿锁-删除-放锁无竞态；拿不到 = 在用（当前 chat 会话天然被自持锁拒删，不需特判）。锁是内核对象不是 `session.lock` 文件内容，进程死亡自动释放，无过期抢占语义。上游未导出该类，VOIDIA 用 koffi 按公开协议重实现，一致性靠契约测试钉住：真实运行时的活动会话必须探测为 busy（SP5）。
+- **在用判定**：按上游 `SessionWriteLease` 同一协议，在 Windows 上尝试获取命名内核信号量 `Local\dsh-session-lock-<sha256(小写 resolve(<dir>/session.lock))>`（计数 1、零超时 wait）。拿到 = 空闲且持有期间新写者被 `SessionAlreadyOwnedError` 挡住——拿锁-删除-放锁无竞态；拿不到 = 在用（当前 chat 会话天然被自持锁拒删，不需特判）。锁是内核对象不是 `session.lock` 文件内容，进程死亡自动释放，无过期抢占语义。上游未导出该类，Voidia 用 koffi 按公开协议重实现，一致性靠契约测试钉住：真实运行时的活动会话必须探测为 busy（SP5）。
 - **删除粒度**：整个会话目录（`session.v4.jsonl` + 附属文件）。逐行改写 JSONL 会破坏 append-only 事件图（seq / sourceEventSeqs），续会话读到损坏历史——所以走独立命令与显式确认，不并入 `/forget` 的自动级联。
 - **入口**：`voidia memory forget-session --id <sessionId,...> [--yes]`；chat `/forget-session <id,...> [--yes]`。无 --yes 打印探测（free/busy/missing/字节数）退出码 2。
 - **K4 闭环**：purge 成功后为所有挂着的 `session-log` derivative（按 ref=sessionId 匹配）补 `deletion.derivative-done`；全部完成时 `AuditLog` 自动补 `deletion.completed`。忙/失败的会话保持未完成、可重试。

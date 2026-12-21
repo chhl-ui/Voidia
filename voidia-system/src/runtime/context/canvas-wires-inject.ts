@@ -20,6 +20,7 @@ import type { ContextManifestEntry } from '../../memory/types.ts'
 import type { NativeContextProvider, NativeProviderStepContext } from './declarative-providers.ts'
 import { defaultEstimateTokens } from './token-budget.ts'
 import type { SessionJournal } from '../native/journal.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export const DEFAULT_CANVAS_WIRES_BUDGET_TOKENS = 1500
 const CANVAS_PATH_KEYS = new Set(['path', 'filePath', 'relPath', 'sourcePath', 'anchorPath', 'artifactPath'])
@@ -36,7 +37,7 @@ export interface CanvasWiresProviderDeps {
   explorationStore?: Pick<ExplorationStore, 'getTombstone'>
 }
 
-export function resolveCanvasWiresBudget(raw: string | undefined = process.env.VOIDIA_CANVAS_WIRES_BUDGET): number {
+export function resolveCanvasWiresBudget(raw: string | undefined = readVoidiaEnv(process.env, 'VOIDIA_CANVAS_WIRES_BUDGET')): number {
   const n = Number(raw)
   if (Number.isFinite(n) && n >= 0) return Math.floor(n)
   return DEFAULT_CANVAS_WIRES_BUDGET_TOKENS

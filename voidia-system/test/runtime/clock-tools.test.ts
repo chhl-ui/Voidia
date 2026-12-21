@@ -28,7 +28,7 @@ test('CT2 危险工具一律不在白名单（逐一断言，不靠长度）', (
   const banned = [
     // DSH 内建：执行命令 / 读写文件 / 切目录——无人值守时副作用不可控
     'pwsh', 'write', 'edit', 'read', 'read_image', 'working_directory',
-    // VOIDIA 写账本或派生会话
+    // Voidia 写账本或派生会话
     'voidia_task_create', 'voidia_subtask',
     // 技能状态机与出站网络
     'voidia_skill_adopt', 'voidia_skill_evaluate', 'voidia_skill_propose',

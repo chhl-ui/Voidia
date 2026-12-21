@@ -8,7 +8,7 @@
  * 3. 双重独立验收：
  *    - 门禁 A（Node 原生 OOXML 结构校验 `verifyArtifact`）：零公式错误码、真实公式、标题连续不跳级、表格列一致、媒体非空；
  *    - 门禁 B（独立 Python `openpyxl` / `python-docx` 打开兼容性与内容锚点/公式数复核）：确认第三方 Office 库可无错打开且全部必含数据与公式数量达标。
- * 4. 达到 `>= 11/12` 才 exit 0，结果落盘 `C:/voidia-benchmark/daily-a05-2026-11-24/verify-result.json`。
+ * 4. 达到 `>= 11/12` 才 exit 0，结果落盘 `C:/prts-benchmark/daily-a05-2026-11-24/verify-result.json`。
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -16,8 +16,8 @@ import { join, resolve } from 'node:path'
 import { verifyArtifact } from '../src/artifacts/index.ts'
 import { OpenAIGenerator } from '../src/memory/generate.ts'
 
-const FROZEN_PATH = resolve(process.env.A05_FROZEN ?? 'C:/voidia-system/bench/daily-a05-frozen.json')
-const OUT_DIR = resolve(process.env.A05_OUT_DIR ?? 'C:/voidia-benchmark/daily-a05-2026-11-24')
+const FROZEN_PATH = resolve(process.env.A05_FROZEN ?? 'C:/prts-system/bench/daily-a05-frozen.json')
+const OUT_DIR = resolve(process.env.A05_OUT_DIR ?? 'C:/prts-benchmark/daily-a05-2026-11-24')
 const BASE_URL = (process.env.A05_BASE_URL ?? 'http://127.0.0.1:18080/v1').replace(/\/+$/, '')
 const MODEL = process.env.A05_MODEL ?? 'qwen4-35b-a3b'
 

@@ -190,12 +190,12 @@ test('NH5 only immutable, unchanged history can reuse a verified summary digest'
   t.after(() => tmp.cleanup(j))
   const through = j.commit(0, history('one'))
   const fingerprint = [[2, 'user', null, null, '提问-one'], [4, 'assistant', null, null, '回答-one']]
-  const source = sha256hex(canonicalJson(['main', 'voidia', fingerprint]))
-  j.commit(through, [{ kind: 'summary', turnId: '', branch: 'main', preset: 'voidia', source, through, model: 'test', text: 'summary' }])
+  const source = sha256hex(canonicalJson(['main', 'prts', fingerprint]))
+  j.commit(through, [{ kind: 'summary', turnId: '', branch: 'main', preset: 'prts', source, through, model: 'test', text: 'summary' }])
   const h = new NativeHistory()
   const read = () => h.read(j, 'main', 'new', { id: 'new', role: 'user', content: 'new' })
   const entries = read()
-  assert.equal(resolveActiveSummary(j, entries, 'main', 'voidia')?.cutIndex, 2)
+  assert.equal(resolveActiveSummary(j, entries, 'main', 'prts')?.cutIndex, 2)
   const stringify = JSON.stringify
   let fingerprints = 0
   t.mock.method(JSON, 'stringify', (value: unknown, ...args: []) => {
@@ -204,14 +204,14 @@ test('NH5 only immutable, unchanged history can reuse a verified summary digest'
   })
   j.commit(j.head(), history('two'))
   const next = read()
-  assert.equal(resolveActiveSummary(j, next, 'main', 'voidia')?.cutIndex, 2)
+  assert.equal(resolveActiveSummary(j, next, 'main', 'prts')?.cutIndex, 2)
   assert.equal(fingerprints, 0)
   assert.equal(resolveActiveSummary(j, next, 'main', 'other'), undefined)
   const altered = structuredClone(next)
   altered[0].message.content = 'edited'
-  assert.equal(resolveActiveSummary(j, altered, 'main', 'voidia'), undefined)
+  assert.equal(resolveActiveSummary(j, altered, 'main', 'prts'), undefined)
   j.commit(j.head(), [{ kind: 'forgotten', turnId: '', target: 2, refs: removals(j.events(), 2) }])
-  assert.equal(resolveActiveSummary(j, read(), 'main', 'voidia'), undefined)
+  assert.equal(resolveActiveSummary(j, read(), 'main', 'prts'), undefined)
 })
 
 test('NH6 native recent-turn budget visits each message at most once and rounds the combined cost', () => {

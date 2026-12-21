@@ -82,7 +82,7 @@ export function MemoryPanel({
   onSearch,
   tab: controlledTab,
   onTabChange,
-  view = 'voidia',
+  view = 'prts',
   mutate,
   busy = false,
   notify,

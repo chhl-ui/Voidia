@@ -19,7 +19,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { redactSecrets } from './b1-evidence.mjs'
 
-export const DEFAULT_B1_EVIDENCE_ROOT = 'C:/voidia-benchmark/b1-optical-20261215'
+export const DEFAULT_B1_EVIDENCE_ROOT = 'C:/prts-benchmark/b1-optical-20261215'
 export const SYSTEM_SID = 'S-1-5-18'
 export const ADMINISTRATORS_SID = 'S-1-5-32-544'
 const FULL_CONTROL = 2032127
@@ -384,7 +384,7 @@ export function createRedactedEvidenceExport({ sourceRoot, outRoot, aclReport, r
   const aclSafe = redactValueDeep(aclReport, tokens)
   const { generatedAt: replayGeneratedAt, ...replayRest } = replaySafe
   const summaryOut = {
-    schema: 'voidia.b1-redacted-summary.v1',
+    schema: 'prts.b1-redacted-summary.v1',
     generatedAt: now.toISOString(),
     replayGeneratedAt: replayGeneratedAt ?? null,
     sourceEvidence: 'b1-optical-20261215',
@@ -405,9 +405,9 @@ export function createRedactedEvidenceExport({ sourceRoot, outRoot, aclReport, r
     includedArtifacts.push(rel)
   }
   files.set('README.md', [
-    '# VOIDIA B1 历史证据 · 对外脱敏副本（2026-12-16）',
+    '# Voidia B1 历史证据 · 对外脱敏副本（2026-12-16）',
     '',
-    '本目录是 `C:/voidia-benchmark/b1-optical-20261215/` 的对外可分发脱敏摘要副本，',
+    '本目录是 `C:/prts-benchmark/b1-optical-20261215/` 的对外可分发脱敏摘要副本，',
     '由 `scripts/export-b1-evidence-redacted.mjs` 生成。原始目录含临时 Zemax daemon',
     'bearer token，已通过 OS ACL 限制为仅 SYSTEM / Administrators / 本机 Administrator 可读；',
     '**不要分发原始目录**。',
@@ -446,7 +446,7 @@ export function createRedactedEvidenceExport({ sourceRoot, outRoot, aclReport, r
       throw new Error(`redaction self-check failed: knownTokenHits=${knownTokenHits} patternHits=${patternHits}`)
     }
     const scanReport = {
-      schema: 'voidia.b1-secret-scan.v1',
+      schema: 'prts.b1-secret-scan.v1',
       scannedAt: now.toISOString(),
       filesScanned: files.size + 1,
       knownTokenValuesChecked: tokens.length,
@@ -469,7 +469,7 @@ export function createRedactedEvidenceExport({ sourceRoot, outRoot, aclReport, r
     if (sourceAfter.digest !== sourceBefore.digest) throw new Error('source evidence tree changed during export')
     const outFiles = digestSourceTree(dst).files.filter((f) => f.path !== 'manifest.json')
     const manifest = {
-      schema: 'voidia.b1-redacted-manifest.v1',
+      schema: 'prts.b1-redacted-manifest.v1',
       exportedAt: now.toISOString(),
       generator: 'scripts/export-b1-evidence-redacted.mjs',
       source: {

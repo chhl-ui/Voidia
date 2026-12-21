@@ -16,7 +16,7 @@ import { useComms } from './lib/useComms'
 import { pages, resolvePageRoute, useWorkspace, type MemorySubTab, type Page, type SentinelSubTab } from './lib/workspace'
 import type { ProactiveFeatureFlags } from './components/ProactivePanel'
 
-const STAGE4_FLAGS_KEY = 'voidia.stage4.flags.v1'
+const STAGE4_FLAGS_KEY = 'prts.stage4.flags.v1'
 function loadStage4Flags(): ProactiveFeatureFlags {
   try {
     const raw = localStorage.getItem(STAGE4_FLAGS_KEY)
@@ -47,14 +47,14 @@ function useRail() {
   },[query])
   // Expanding the icon rail on a small display shouldn't collapse it on a large display.
   const [preferences,setPreferences] = useState(()=>({
-    narrow:localStorage.getItem('voidia.rail.narrow')!=='expanded',
-    desktop:localStorage.getItem('voidia.rail.desktop')==='compact',
+    narrow:localStorage.getItem('prts.rail.narrow')!=='expanded',
+    desktop:localStorage.getItem('prts.rail.desktop')==='compact',
   }))
   const key = narrow?'narrow':'desktop'
   const compact = preferences[key]
   return {compact,toggle:()=>{
     setPreferences(prev=>({...prev,[key]:!compact}))
-    localStorage.setItem('voidia.rail.'+key,compact?'expanded':'compact')
+    localStorage.setItem('prts.rail.'+key,compact?'expanded':'compact')
   }}
 }
 
@@ -231,7 +231,7 @@ export function App() {
       }
       if (e.shiftKey && e.key.toLowerCase()==='p' && !locked) {
         e.preventDefault()
-        ws.mutate('persona.switch',{preset:view==='voidia'?'priestess':'voidia'})
+        ws.mutate('persona.switch',{preset:view==='prts'?'priestess':'prts'})
       }
       const target = e.key.toLowerCase()==='b' ? 'whiteboard' : e.key==='0' ? 'sentinel' : numbered[Number(e.key)-1]
       if (target && !e.shiftKey) {
@@ -301,7 +301,7 @@ export function App() {
   const findSession = () => { navigate('projects'); setSearchSessions(true) }
   const goFiles = (name:string) => { navigate('files'); openDirectory(name) }
   const offline = <div className="empty offline">
-    <Icon name="offline" size={28}/><h2>{link === 'retry' ? '正在连接 VOIDIA' : '连接已断开'}</h2>
+    <Icon name="offline" size={28}/><h2>{link === 'retry' ? '正在连接 Voidia' : '连接已断开'}</h2>
     <p>服务恢复后会自动连接。文件和白板可以离线使用。</p>
     <div className="line">
       <button className="btn" onClick={()=>goFiles('')}><Icon name="files" size={16}/>浏览文件</button>
@@ -311,7 +311,7 @@ export function App() {
   </div>
   return <div className={'desktop' + (compact ? ' compact' : '')}>
     <div className="rail">
-      <div className="brand drag"><Mark size={30}/><strong>空想 · Voidia</strong></div>
+      <div className="brand drag"><Mark size={30}/><strong>Voidia</strong></div>
       <div className="rail-search">
         <button className="jump-trigger" title="快速查找 · Ctrl+K" aria-label="快速查找"
           disabled={phase==='awaiting-approval'} onClick={()=>setJumpOpen(true)}>
@@ -465,7 +465,7 @@ export function App() {
           canCreate={canCreate} session={current} sessions={active?.sessions} focusRequest={focusRequest} onNew={startChat}
           comms={comms} drafts={drafts} setDrafts={setDrafts} canvasLayoutSupported={canvasLayoutSupported} onOpenSynapse={openSynapse}
           microFromCanvas={microFromCanvas} onReturnToCanvas={openSynapse}
-          onSwitch={()=>ws.mutate('persona.switch',{preset:view==='voidia'?'priestess':'voidia'})}/>
+          onSwitch={()=>ws.mutate('persona.switch',{preset:view==='prts'?'priestess':'prts'})}/>
       </div>
     </div>
     {history && <SessionHistory key={historyId} session={history} close={()=>previewSession('')}

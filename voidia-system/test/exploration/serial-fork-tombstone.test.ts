@@ -38,8 +38,8 @@ function setupExplorationEnv(t: ReturnType<typeof makeTmp>, opts?: { initGit?: b
   mkdirSync(dataRoot, { recursive: true })
   if (opts?.initGit) {
     execFileSync('git', ['init', '-b', 'main'], { cwd: workspace, stdio: 'pipe' })
-    execFileSync('git', ['config', 'user.email', 'test@voidia.local'], { cwd: workspace, stdio: 'pipe' })
-    execFileSync('git', ['config', 'user.name', 'VOIDIA Test'], { cwd: workspace, stdio: 'pipe' })
+    execFileSync('git', ['config', 'user.email', 'test@prts.local'], { cwd: workspace, stdio: 'pipe' })
+    execFileSync('git', ['config', 'user.name', 'Voidia Test'], { cwd: workspace, stdio: 'pipe' })
     writeFileSync(join(workspace, 'README.md'), '# test repo\n', 'utf8')
     execFileSync('git', ['add', '.'], { cwd: workspace, stdio: 'pipe' })
     execFileSync('git', ['commit', '-m', 'init'], { cwd: workspace, stdio: 'pipe' })

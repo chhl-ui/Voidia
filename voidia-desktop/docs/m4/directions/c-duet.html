@@ -49,13 +49,13 @@
   .top .state .live::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--sage); margin-right: 5px; }
   .stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 56px 472px; gap: 0; padding: 24px 28px 26px; min-height: 0; }
 
-  .voidia { position: relative; min-width: 0; padding: 28px 38px 28px 30px; background: linear-gradient(145deg, var(--plum-2), var(--plum)); border-radius: 30px 6px 30px 6px; overflow: hidden; display: flex; flex-direction: column; }
-  .voidia::before { content: "VOIDIA"; position: absolute; right: -12px; top: -22px; font: 700 260px/1 var(--human); letter-spacing: -.1em; color: var(--cream); opacity: .025; pointer-events: none; }
-  .voidia .eyebrow { display: flex; align-items: center; gap: 10px; font: 700 10px var(--mono); letter-spacing: .15em; color: var(--gold); }
-  .voidia .eyebrow i { width: 22px; height: 1px; background: var(--gold); display: inline-block; }
-  .voidia h1 { position: relative; margin: 24px 0 8px; max-width: 700px; font-size: 57px; line-height: 1.15; font-weight: 700; letter-spacing: -.035em; color: var(--cream); text-wrap: balance; }
-  .voidia .sub { margin: 0; max-width: 660px; font-size: 16px; line-height: 1.68; color: var(--muted); }
-  .voidia .sub b { color: var(--cream); font-weight: 700; }
+  .prts { position: relative; min-width: 0; padding: 28px 38px 28px 30px; background: linear-gradient(145deg, var(--plum-2), var(--plum)); border-radius: 30px 6px 30px 6px; overflow: hidden; display: flex; flex-direction: column; }
+  .prts::before { content: "Voidia"; position: absolute; right: -12px; top: -22px; font: 700 260px/1 var(--human); letter-spacing: -.1em; color: var(--cream); opacity: .025; pointer-events: none; }
+  .prts .eyebrow { display: flex; align-items: center; gap: 10px; font: 700 10px var(--mono); letter-spacing: .15em; color: var(--gold); }
+  .prts .eyebrow i { width: 22px; height: 1px; background: var(--gold); display: inline-block; }
+  .prts h1 { position: relative; margin: 24px 0 8px; max-width: 700px; font-size: 57px; line-height: 1.15; font-weight: 700; letter-spacing: -.035em; color: var(--cream); text-wrap: balance; }
+  .prts .sub { margin: 0; max-width: 660px; font-size: 16px; line-height: 1.68; color: var(--muted); }
+  .prts .sub b { color: var(--cream); font-weight: 700; }
   .statusline { display: flex; align-items: center; gap: 10px; margin-top: 26px; }
   .badge { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 99px; background: var(--gold); color: #1b121e; font: 700 12px var(--human); }
   .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1b121e; }
@@ -114,7 +114,7 @@
 <body>
 <div class="duet">
   <header class="top">
-    <div class="brand"><span class="pair"><i></i><i></i></span><b>VOIDIA</b><small>DUET</small></div>
+    <div class="brand"><span class="pair"><i></i><i></i></span><b>Voidia</b><small>DUET</small></div>
     <nav class="mods" aria-label="状态面板">
       <span><i>01</i>总览</span><span class="on"><i>02</i>任务</span><span><i>03</i>记忆</span><span><i>04</i>主动</span><span><i>05</i>演进</span><span><i>06</i>设备</span><span><i>07</i>哨兵</span><span><i>08</i>运行</span><span><i>09</i>探索</span>
     </nav>
@@ -122,8 +122,8 @@
   </header>
 
   <main class="stage">
-    <section class="voidia" aria-label="VOIDIA 任务视角">
-      <div class="eyebrow"><i></i>VOIDIA / 任务视角 · 02</div>
+    <section class="prts" aria-label="Voidia 任务视角">
+      <div class="eyebrow"><i></i>Voidia / 任务视角 · 02</div>
       <h1>整理本周光学仿真<br>数据并出摘要</h1>
       <p class="sub">三组 <b>paraxial.py</b> 扫描已汇总。证据齐了，<b>只差博士的最后一道判断</b>。</p>
       <div class="statusline"><span class="badge">待验收</span><span class="pill">4 / 5 checks</span><span class="pill">$4.94 / $5.00</span><span class="pill">T-041</span></div>
@@ -150,7 +150,7 @@
       <div class="phead"><span class="porb"></span><div><b>普瑞赛斯</b><small>独立频道 · 长期记忆共享</small></div><span class="time">22:44</span></div>
       <div class="line"></div>
       <p class="pquote">博士，数据已经理好了。<br>要先看摘要，<em>还是先歇一会儿？</em></p>
-      <p class="psub">她记得那三组扫描，也知道你在等最后的验收。这里的对话属于你们，不会混进 VOIDIA 的任务记录。</p>
+      <p class="psub">她记得那三组扫描，也知道你在等最后的验收。这里的对话属于你们，不会混进 Voidia 的任务记录。</p>
       <div class="memory"><i></i><span><b>她记得：</b>本周光学仿真 · 3 条引用 · 你昨晚熬到 00:44</span></div>
       <div class="pbottom">
         <div class="hint"><span>想和她说些什么…</span><b>频道独立</b></div>

@@ -1,5 +1,5 @@
 /**
- * Zero-DSH OpenAI-compatible SSE streaming transport for VOIDIA Native Engine v2.
+ * Zero-DSH OpenAI-compatible SSE streaming transport for Voidia Native Engine v2.
  *
  * Resilience & self-healing invariants (M1-2):
  * - Bounded exponential backoff with Retry-After only before model output.
@@ -257,13 +257,13 @@ function messagesContainImageRef(messages: readonly unknown[]): boolean {
     if (!raw || typeof raw !== 'object') continue
     const content = (raw as { content?: unknown }).content
     if (typeof content === 'string') {
-      if (content.includes('[voidia:image ')) return true
+      if (content.includes('[prts:image ')) return true
     } else if (Array.isArray(content)) {
       for (const part of content) {
         if (part && typeof part === 'object') {
           const p = part as { type?: unknown; text?: unknown }
           if (p.type === 'image') return true
-          if (typeof p.text === 'string' && p.text.includes('[voidia:image ')) return true
+          if (typeof p.text === 'string' && p.text.includes('[prts:image ')) return true
         }
       }
     }
@@ -325,7 +325,7 @@ export function toOpenAiMessages(
     const hasImageBlock = content.some((part) =>
       part !== null && typeof part === 'object' && (
         (part as { type?: unknown }).type === 'image'
-        || (typeof (part as { text?: unknown }).text === 'string' && ((part as { text: string }).text.includes('[voidia:image ')))
+        || (typeof (part as { text?: unknown }).text === 'string' && ((part as { text: string }).text.includes('[prts:image ')))
       ),
     )
     if (!hasImageBlock) return extractText(content)
@@ -630,7 +630,7 @@ export async function* streamOpenAiCompatible(
             : Math.max(0, promptTokens - cachedTokens)
           usage = {
             // OpenAI/DeepSeek usage.prompt_tokens is the WHOLE prompt
-            // (cache hit + miss). VOIDIA's Usage.inputTokens is the
+            // (cache hit + miss). Voidia's Usage.inputTokens is the
             // cache-miss remainder everywhere else (priceOf, meter, DSH).
             inputTokens,
             outputTokens: Number(u.completion_tokens ?? 0),

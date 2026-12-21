@@ -2,9 +2,9 @@
  * 斜杠命令的匹配边界：`/reject` 只该匹配 `/reject` 与 `/reject <理由>`，
  * 不该把 `/rejectxxx` 当成 `/reject` 执行。
  *
- * ## 为什么需要这组测试（2026-11-14 VOIDIA 自己的文档审计发现）
+ * ## 为什么需要这组测试（2026-11-14 Voidia 自己的文档审计发现）
  *
- * 让 VOIDIA 核对 README 命令表与 `chat.ts` 实现时，它在组三第 3 条指出：
+ * 让 Voidia 核对 README 命令表与 `chat.ts` 实现时，它在组三第 3 条指出：
  * `/task-approve`、`/reject`、`/budget` 三条用的是**不带空格的裸前缀**
  * （`chat.ts:1518` / `:1562` / `:1570`），其余 23 条都是
  * `line === 'cmd' || line.startsWith('cmd ')`。按代码判读，`/rejectxxx` 会被判成

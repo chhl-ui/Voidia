@@ -62,7 +62,7 @@ export function planSubtask(workspace: string, rawTaskId: string): SubtaskPlan {
 /** 建派生目录（幂等）。只应在 `planSubtask` 通过后调用。 */
 export function ensureSubtaskDir(plan: SubtaskPlan): void {
   mkdirSync(plan.dir, { recursive: true })
-  if (process.platform === 'win32' && process.env.VOIDIA_SANDBOX_BACKEND !== 'appcontainer') {
+  if (process.platform === 'win32' && readVoidiaEnv(process.env, 'VOIDIA_SANDBOX_BACKEND') !== 'appcontainer') {
     try {
       prematerializeLocalWriteGrant(plan.dir)
     } catch { /* 缺少 WO 或测试受限目录时不阻断建目录 */ }
@@ -74,6 +74,7 @@ import {
   applySubtaskToolPolicy,
   resolveSubtaskReasoningEffort,
 } from './worker-policy.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 export {
   DEFAULT_SUBTASK_ALLOWED_TOOLS,
   applySubtaskToolPolicy,
@@ -98,7 +99,7 @@ export function resolveSubtaskTimeoutMs(opts: SubtaskTimeoutOptions = {}): numbe
   const parsedTurn = rawTurn === undefined ? Number.NaN : Number(rawTurn)
   const parentBudget = opts.parentTurnTimeoutMs
     ?? (Number.isFinite(parsedTurn) && parsedTurn > 0 ? Math.floor(parsedTurn) : resolveTurnTimeoutMs())
-  const rawOverride = env.VOIDIA_SUBTASK_TIMEOUT_MS
+  const rawOverride = readVoidiaEnv(env, 'VOIDIA_SUBTASK_TIMEOUT_MS')
   const override = rawOverride === undefined ? Number.NaN : Number(rawOverride)
   const baseCap = Number.isFinite(override) && override > 0
     ? Math.floor(override)
@@ -443,15 +444,15 @@ export function createSubtaskTool(
         denyReadPaths?: unknown
       }
       if (typeof a.task !== 'string' || a.task.trim() === '') {
-        throw new Error('voidia: task 必须是非空字符串')
+        throw new Error('prts: task 必须是非空字符串')
       }
       if (a.taskId !== undefined && typeof a.taskId !== 'string') {
-        throw new Error('voidia: taskId 必须是字符串')
+        throw new Error('prts: taskId 必须是字符串')
       }
       const parseStringArray = (raw: unknown, field: string): string[] | undefined => {
         if (raw === undefined) return undefined
         if (!Array.isArray(raw) || raw.some((item) => typeof item !== 'string' || item.trim() === '')) {
-          throw new Error(`voidia: ${field} 必须是非空字符串数组`)
+          throw new Error(`prts: ${field} 必须是非空字符串数组`)
         }
         return raw as string[]
       }
@@ -460,14 +461,14 @@ export function createSubtaskTool(
       let mode: SubtaskMode | undefined
       if (a.mode !== undefined) {
         if (a.mode !== 'general' && a.mode !== 'verify') {
-          throw new Error("voidia: mode 必须是 'general' 或 'verify'")
+          throw new Error("prts: mode 必须是 'general' 或 'verify'")
         }
         mode = a.mode
       }
       const sessionId = (exec as { agent?: { session?: { id?: string } } })?.agent?.session?.id ?? ''
-      if (sessionId === '') throw new Error('voidia: 无法确定当前会话，拒绝派生')
+      if (sessionId === '') throw new Error('prts: 无法确定当前会话，拒绝派生')
       if (deps.authority.isSubagentSession(sessionId)) {
-        throw new Error('voidia: 子会话不能再开子会话（深度上限 1）')
+        throw new Error('prts: 子会话不能再开子会话（深度上限 1）')
       }
       return spawnSubtask(
         { ...deps, parentSessionId: sessionId },

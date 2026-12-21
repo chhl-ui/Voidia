@@ -51,7 +51,7 @@ test('G06 both personas isolate history, forks and recall without changing K1 or
   await h.actor.submit({ ...ask, branch: 'fork' })
   assert.match(driver.plans[1].zones[0], /普瑞赛斯.*mandatory/)
   assert.doesNotMatch(JSON.stringify(driver.plans[1]), /orbital|星图/)
-  h.switchPersona('voidia')
+  h.switchPersona('prts')
   await h.actor.submit({ ...ask, branch: 'fork', requestId: 'again' })
   assert.equal(driver.plans[2].reused, 0)
   assert.match(driver.plans[2].zones[3], /aurora orbital/)
@@ -138,7 +138,7 @@ test('G06 128K, 256K, 512K, 1M use routed limits, count UTF-8 framing and drop o
   for (const window of [131072, 262144, 524288, 1048576]) {
     const model = { id: 'local', local: true, tools: true, available: true, price: 0, window }
     const margin = headroomForWindow(window, budget)
-    const base = { scope: 's', persona: 'voidia', policy: 'v', profile: 'thin' as const, authority: 'a',
+    const base = { scope: 's', persona: 'prts', policy: 'v', profile: 'thin' as const, authority: 'a',
       erasure: 0, toolSchemas: [], history: [], facts: ['汉'], tail: [], reserve: budget.maxTokens, margin, tailLimit: 64 }
     const overhead = compile(base, model, s => String(s.length)).estimatedTokens
     const limit = window - budget.maxTokens - Math.floor(window / 16)

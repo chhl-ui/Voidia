@@ -1,5 +1,5 @@
 /**
- * Opt-in Windows integration probe. No model, VOIDIA data stores, owner approvals or user windows.
+ * Opt-in Windows integration probe. No model, Voidia data stores, owner approvals or user windows.
  * Only the HWND written by the fresh test program is eligible for capture/input.
  */
 import assert from 'node:assert/strict'
@@ -72,7 +72,7 @@ class Probe : Form {
   const state = await observe()
   const elementId = state.tree.match(/\[([^\]]+)\] Edit .*"ProbeInput"/)?.[1]
   assert.ok(elementId)
-  const value = 'voidia-' + randomBytes(4).toString('hex')
+  const value = 'prts-' + randomBytes(4).toString('hex')
   await run('setValue', { ...target, snapshotId: state.snapshotId, elementId, text: value })
   const updated = await observe()
   assert.ok(updated.tree.includes(value))
@@ -80,7 +80,7 @@ class Probe : Form {
   assert.ok(bounds)
   const [, left, top, width, height] = bounds.map(Number)
   const shot = await run('screenshot', target)
-  assert.match(shot, /^\[voidia:image id=att-/)
+  assert.match(shot, /^\[prts:image id=att-/)
   await run('click', { ...target, x: Math.floor(left + width / 2 - win.bounds.x), y: Math.floor(top + height / 2 - win.bounds.y) })
   await delay(300)
   assert.ok((await observe()).tree.includes('Confirmed ' + value), 'Button did not confirm the typed value')

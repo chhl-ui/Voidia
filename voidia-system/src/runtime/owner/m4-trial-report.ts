@@ -293,16 +293,16 @@ function buildToolFrequency(ep: EpisodeWindow): M4TrialReport['toolFrequency'] {
     target.errors += info.errors
     if (!catalog.has(name)) other.set(name, target)
   }
-  const voidiaTools = [...catalog.values()].sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name))
+  const prtsTools = [...catalog.values()].sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name))
   const otherTools = [...other.values()].sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name))
-  const voidiaCalls = voidiaTools.reduce((n, t) => n + t.calls, 0)
+  const prtsCalls = prtsTools.reduce((n, t) => n + t.calls, 0)
   return {
     source: 'episodes.sqlite episodes.tool_traces_json (created_at_ms in trial window)',
     episodesInWindow: ep.count,
     episodesWithTraces: ep.withTraces,
     totalCalls: ep.totalCalls,
-    voidiaCalls,
-    voidiaTools,
+    prtsCalls,
+    prtsTools,
     otherTools,
     note: ep.count === 0 ? '无样本（窗口内无 episodes 工具轨迹）' : '未记录的会话不会出现在 episodes 工具轨迹中',
   }
@@ -524,7 +524,7 @@ export function buildM4TrialReport(dataRoot: string, opts: M4TrialReportOptions 
   const relayAndFork = start === undefined
     ? buildRelayAndFork(dataRoot, 0, -1)
     : buildRelayAndFork(dataRoot, start.atMs, nowMs)
-  const scorecardPath = opts.scorecardPath ?? 'C:/voidia-benchmark/charter-scorecard-2026-11-24.json'
+  const scorecardPath = opts.scorecardPath ?? 'C:/prts-benchmark/charter-scorecard-2026-11-24.json'
   const charterBase = readCharterReceipts(scorecardPath)
   const activity = start === undefined ? [] : activityDates(dataRoot, start.atMs, nowMs)
   const a12Status: 'not-started' | 'in-progress' | 'window-complete' = start === undefined
@@ -579,7 +579,7 @@ export function buildM4TrialReport(dataRoot: string, opts: M4TrialReportOptions 
         meetsTaskCount: taskCount >= M4_TRIAL_TARGET_REAL_TASKS,
         manualReviewRequired: true,
         note: start === undefined
-          ? '尚未落起算标记；先运行 voidia trial start'
+          ? '尚未落起算标记；先运行 prts trial start'
           : '自然日与任务数自动统计；操作降幅等 A12 质量判断需人工复核，不自动宣称 PASS',
       },
     },
@@ -588,11 +588,11 @@ export function buildM4TrialReport(dataRoot: string, opts: M4TrialReportOptions 
 
 export function formatM4TrialReport(r: M4TrialReport): string {
   const lines: string[] = [
-    `VOIDIA M4 14 天试用只读报表（${r.generatedAt}）`,
+    `Voidia M4 14 天试用只读报表（${r.generatedAt}）`,
     `数据根: ${r.dataRoot} | 只读: ${r.readOnly ? '是' : '否'} | 起算标记: ${r.trial.eventsValid ? '有效' : `损坏（${r.trial.eventsError ?? 'unknown'}）`}`,
   ]
   if (!r.trial.started) {
-    lines.push('[试用起算] 尚未落起算标记（先运行 voidia trial start 记录起算日与基线快照）')
+    lines.push('[试用起算] 尚未落起算标记（先运行 prts trial start 记录起算日与基线快照）')
   } else {
     lines.push(
       `[试用起算] ${r.trial.trialId} @ ${r.trial.startedAtIso} | 已过自然日 ${r.trial.elapsedCalendarDays}/${r.trial.targetDays}`
@@ -614,10 +614,10 @@ export function formatM4TrialReport(r: M4TrialReport): string {
   }
   if (r.taskQuality.tasks.length > 20) lines.push(`  … 共 ${r.taskQuality.tasks.length} 条，完整见 --json`)
   if (r.taskQuality.tasks.length === 0) lines.push(`  ${r.taskQuality.note}`)
-  const invoked = r.toolFrequency.voidiaTools.filter((t) => t.calls > 0)
+  const invoked = r.toolFrequency.prtsTools.filter((t) => t.calls > 0)
   lines.push(
-    `[${r.toolFrequency.voidiaTools.length} 个 voidia_* 工具频次] 总调用 ${r.toolFrequency.totalCalls}（voidia ${r.toolFrequency.voidiaCalls} / 其他 ${r.toolFrequency.totalCalls - r.toolFrequency.voidiaCalls}）`
-    + ` | 已调用 ${invoked.length}/${r.toolFrequency.voidiaTools.length} | episodes ${r.toolFrequency.episodesInWindow}`)
+    `[${r.toolFrequency.prtsTools.length} 个 voidia_* 工具频次] 总调用 ${r.toolFrequency.totalCalls}（prts ${r.toolFrequency.prtsCalls} / 其他 ${r.toolFrequency.totalCalls - r.toolFrequency.prtsCalls}）`
+    + ` | 已调用 ${invoked.length}/${r.toolFrequency.prtsTools.length} | episodes ${r.toolFrequency.episodesInWindow}`)
   if (invoked.length > 0) lines.push(`  ${invoked.map((t) => `${t.name}=${t.calls}`).join(' ')}`)
   lines.push(`  ${r.toolFrequency.note}`)
   lines.push(

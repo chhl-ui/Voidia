@@ -49,7 +49,7 @@ const {
 } = require('./workspace-fs.cjs')
 const { createDesktopShell, DEFAULT_HOTKEY } = require('./desktop-shell.cjs')
 
-const DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
+const DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\prts-data'
 /** 界面主题：themes/<名>.css；未知名字由 renderer/theme.js 回落到默认主题。 */
 /**
  * chat:serve 的启动参数，与 `voidia-desktop.cmd` 的四个 `set` 逐项对齐。
@@ -57,15 +57,15 @@ const DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
  * 为什么要在这里再写一份：`.cmd` 里的 `set` 只作用于它自己的进程，用 `start` 开的新窗口
  * 继承的是 **Electron** 的环境——重启 IPC 自己拉 serve 时，那四行传不过来。
  */
-const VOIDIA_SYSTEM_DIR = process.env.VOIDIA_SYSTEM_DIR || 'C:\\voidia-system'
-const VOIDIA_DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\voidia-data'
-const VOIDIA_WORKSPACE = process.env.VOIDIA_WORKSPACE || 'C:\\voidia-workspace'
+const VOIDIA_SYSTEM_DIR = process.env.VOIDIA_SYSTEM_DIR || 'C:\\prts-system'
+const VOIDIA_DATA_ROOT = process.env.VOIDIA_DATA_ROOT || 'C:\\prts-data'
+const VOIDIA_WORKSPACE = process.env.VOIDIA_WORKSPACE || 'C:\\prts-workspace'
 /**
- * 强类型配置是可选 JSON：优先用调用方给出的存在文件，其次 <dataRoot>\voidia.config.json。
- * 旧的 C:\voidia-system\config\voidia.yml 已不存在；若继续把它交给 supervisor，会被转成
+ * 强类型配置是可选 JSON：优先用调用方给出的存在文件，其次 <dataRoot>\prts.config.json。
+ * 旧的 C:\prts-system\config\prts.yml 已不存在；若继续把它交给 supervisor，会被转成
  * VOIDIA_CONFIG_PATH，chat:serve 在启动早期因找不到配置退出，Owner v2 UI 永远接不上。
  */
-const VOIDIA_CONFIG = [process.env.VOIDIA_CONFIG, process.env.VOIDIA_CONFIG_PATH, path.join(VOIDIA_DATA_ROOT, 'voidia.config.json')]
+const VOIDIA_CONFIG = [process.env.VOIDIA_CONFIG, process.env.VOIDIA_CONFIG_PATH, path.join(VOIDIA_DATA_ROOT, 'prts.config.json')]
   .map((p) => (typeof p === 'string' ? p.trim() : ''))
   .find((p) => p !== '' && fs.existsSync(p)) || ''
 const VOIDIA_SANDBOX_BACKEND = process.env.VOIDIA_SANDBOX_BACKEND || 'appcontainer'
@@ -247,7 +247,7 @@ async function connectLoop() {
 if (SHOT !== undefined) app.setPath('userData', path.join(require('node:os').tmpdir(), `voidia-desktop-shot-${process.pid}`))
 // 单实例：服务端只接受一个客户端，第二个窗口只会被 busy 拒绝；改为把已有窗口提到前台
 if (!app.requestSingleInstanceLock()) {
-  log('已有 VOIDIA 窗口在运行，切换到该窗口')
+  log('已有 Voidia 窗口在运行，切换到该窗口')
   app.exit(0)
 }
 app.on('second-instance', () => {
@@ -331,7 +331,7 @@ app.whenReady().then(() => {
     minWidth: DEFAULT_WIN.minWidth,
     minHeight: DEFAULT_WIN.minHeight,
     backgroundColor: IS_PIXEL ? '#eef0f0' : IS_WORKBENCH ? '#F4F2EC' : '#07080A',
-    title: '空想 (Voidia)',
+    title: 'Voidia',
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...chromeFor(THEME), height: overlayHeight },
     webPreferences: {
@@ -437,7 +437,7 @@ app.whenReady().then(() => {
     log('⇒ abort')
     channel?.abort()
   })
-  /** 标题栏系统按钮底色随人格视图切换（VOIDIA 战术台 / 普瑞赛斯沉浸）。 */
+  /** 标题栏系统按钮底色随人格视图切换（Voidia 战术台 / 普瑞赛斯沉浸）。 */
   ipcMain.on('voidia:chrome', (_e, c) => {
     if (c === null || typeof c !== 'object' || typeof c.color !== 'string' || typeof c.symbolColor !== 'string') return
     try { win?.setTitleBarOverlay({ color: c.color, symbolColor: c.symbolColor, height: IS_PIXEL ? 64 : IS_WORKBENCH ? 44 : 38 }) } catch { /* 平台不支持 */ }

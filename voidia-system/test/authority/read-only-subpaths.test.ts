@@ -12,7 +12,7 @@ import type { Decision } from '../../src/authority/types.ts'
  * workspace 内的只读子路径。
  *
  * 动机（参照 codex 的 `WritableRoot.read_only_subpaths`）：即使整个 workspace 可写，
- * 也不能让模型改自己的元数据——`.git` 被改可以伪造提交历史，`.voidia` 之类可以藏状态。
+ * 也不能让模型改自己的元数据——`.git` 被改可以伪造提交历史，`.prts` 之类可以藏状态。
  * 范围限定在 workspace 内部，不影响 workspace 之外既有的 ask/grant 语义。
  */
 
@@ -76,9 +76,9 @@ test('名字相近但不是只读子路径的目录不受影响（.github 不等
 })
 
 test('可配置：传入自定义子路径时生效，默认可被替换', () => {
-  const f = fixture(['.voidia', 'vendor'])
+  const f = fixture(['.prts', 'vendor'])
   try {
-    assert.equal(decide(f.authority, cap.fsWrite(join(f.workspace, '.voidia', 'state.db'))).kind, 'deny')
+    assert.equal(decide(f.authority, cap.fsWrite(join(f.workspace, '.prts', 'state.db'))).kind, 'deny')
     assert.equal(decide(f.authority, cap.fsWrite(join(f.workspace, 'vendor', 'lib.js'))).kind, 'deny')
   } finally { f.cleanup() }
 })

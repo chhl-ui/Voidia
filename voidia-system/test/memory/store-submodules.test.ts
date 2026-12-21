@@ -125,11 +125,11 @@ describe('store.ts 内部子域模块拆解', () => {
       const db = openMemoryDb(dbPath)
       try {
         const nowMs = Date.now() + 20 * 86_400_000
-        const lonely = queryLonelyFacts(db, 'voidia', { nowMs })
+        const lonely = queryLonelyFacts(db, 'prts', { nowMs })
         assert.equal(lonely.length, 1)
         assert.equal(lonely[0]?.factId, fHigh)
 
-        const stats = queryFactImportanceStats(db, 'voidia', { nowMs })
+        const stats = queryFactImportanceStats(db, 'prts', { nowMs })
         assert.equal(stats.active, 1)
         assert.equal(stats.eligible, 1)
         assert.equal(stats.maxImportance, 0.78)

@@ -25,7 +25,7 @@ function makeTmp(prefix: string): { dir: string; cleanup(): void } {
 }
 
 test('unwrapPwshCommand 完整还原 UTF-16LE Base64 包装命令，非包装命令原样返回', () => {
-  const original = 'python -c "print(\'光学仿真测试\')"\nGet-ChildItem C:\\voidia-workspace'
+  const original = 'python -c "print(\'光学仿真测试\')"\nGet-ChildItem C:\\prts-workspace'
   const wrapped = wrapPwshCommand(original)
   assert.notEqual(wrapped, original)
   assert.equal(unwrapPwshCommand(wrapped), original)
@@ -113,7 +113,7 @@ test('attachToolFeed 解码 pwsh 真实命令、识别非零退出码、按主�
     const execEdit = {
       callId: 'c-edit',
       name: 'edit',
-      arguments: { path: 'C:\\voidia-workspace\\demo.ts' },
+      arguments: { path: 'C:\\prts-workspace\\demo.ts' },
       agent: { session: { id: 'main-session-1' } },
     }
     execFn!(execEdit, () => {})
@@ -121,8 +121,8 @@ test('attachToolFeed 解码 pwsh 真实命令、识别非零退出码、按主�
       isError: false,
       content: [{ type: 'text', text: 'edited' }],
       meta: {
-        path: 'C:\\voidia-workspace\\demo.ts',
-        diffs: [{ path: 'C:\\voidia-workspace\\demo.ts', oldText: 'const a = 1\nconst b = 2', newText: 'const a = 1\nconst b = 3\nconst c = 4' }],
+        path: 'C:\\prts-workspace\\demo.ts',
+        diffs: [{ path: 'C:\\prts-workspace\\demo.ts', oldText: 'const a = 1\nconst b = 2', newText: 'const a = 1\nconst b = 3\nconst c = 4' }],
       },
     })
 
@@ -130,19 +130,19 @@ test('attachToolFeed 解码 pwsh 真实命令、识别非零退出码、按主�
     const execRead = {
       callId: 'c-read',
       name: 'read',
-      arguments: { path: 'C:\\voidia-workspace\\README.md', offset: 1, limit: 20 },
+      arguments: { path: 'C:\\prts-workspace\\README.md', offset: 1, limit: 20 },
       agent: { session: { id: 'main-session-1' } },
     }
     execFn!(execRead, () => {})
     resFn!(execRead, {
       isError: false,
-      content: [{ type: 'text', text: '1: # VOIDIA' }],
+      content: [{ type: 'text', text: '1: # Voidia' }],
       meta: {
-        path: 'C:\\voidia-workspace\\README.md',
+        path: 'C:\\prts-workspace\\README.md',
         lang: 'markdown',
         offset: 1,
         totalLines: 50,
-        lines: [{ number: 1, text: '# VOIDIA' }, { number: 2, text: 'hello' }],
+        lines: [{ number: 1, text: '# Voidia' }, { number: 2, text: 'hello' }],
       },
     })
 

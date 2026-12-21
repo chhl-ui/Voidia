@@ -1,11 +1,11 @@
-# VOIDIA 长任务扩散探索与协作架构设计（含非参数 RSI 双向闭环）（2026-11-26）
+# Voidia 长任务扩散探索与协作架构设计（含非参数 RSI 双向闭环）（2026-11-26）
 
 > **状态**：Stage E0–E3 代码、Phase 1 门禁/接线/引用/`run-dual` 加固及 **317 文件 / 1638 用例**单测全绿；2026-11-27 `Pool E` 本地 `sage-a1.5-q4` `guided` 第二轮实测（`usedExplore=6/10`，`E09/E10` KB 引用修复双通，但 Explore 受单卡串行 240s 上限与 `err=3..8` 降至 `40%` vs Single `80%`），L0 门禁正确判定 `keep-manual-opt-in`，严格维持 `triggerMode='manual'`
 > **上位依据**：
-> - `docs/reference/VOIDIA-PROJECT-CHARTER-2026-10-09.md`（§五.4 负结果留存、§七 单智能体优先与并行自证铁律、`C04 / C05 / C06 / C08 / C12`、`A01 / A04 / A06 / A07 / A10 / A11 / A12`）
-> - `docs/reference/VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`（§4.2 权限归属与插件信任分级、§5.3 子任务隔离与稳定前缀硬约束、§5.4 非参数进化与不可进化对象、§7 `V1-09 / V1-10 / V1-12 / V1-16`）
+> - `docs/reference/PRTS-PROJECT-CHARTER-2026-10-09.md`（§五.4 负结果留存、§七 单智能体优先与并行自证铁律、`C04 / C05 / C06 / C08 / C12`、`A01 / A04 / A06 / A07 / A10 / A11 / A12`）
+> - `docs/reference/PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md`（§4.2 权限归属与插件信任分级、§5.3 子任务隔离与稳定前缀硬约束、§5.4 非参数进化与不可进化对象、§7 `V1-09 / V1-10 / V1-12 / V1-16`）
 > - `docs/design-superagent-fusion.md`、`docs/design-rsi-closed-loop-2026-11-26.md`、`docs/HANDOFF-20261126-session-s.md`、`docs/TODO.md`
-> - `C:\Users\Administrator\Desktop\设计和计划\VOIDIA-DESIGN-09-UNIFIED-ARCHITECTURE-2026-11-21-REV2.md`（`ADR-04 / 06 / 11 / 14 / 15 / 17 / 18 / 19 / 20 / 21 / 22`）
+> - `C:\Users\Administrator\Desktop\设计和计划\Voidia-DESIGN-09-UNIFIED-ARCHITECTURE-2026-11-21-REV2.md`（`ADR-04 / 06 / 11 / 14 / 15 / 17 / 18 / 19 / 20 / 21 / 22`）
 > - 本地参考库审查依据：`C:\Users\Administrator\Desktop\参考库\deer-flow`（commit `e64bc8a3`，`subagents/batch_service.py`、`subagents/batch_acceptance.py`、`tools/builtins/batch_task_tool.py`）与 `@deepseek-ai/dsh-agent` / `@deepseek-ai/dsh-agent-loop` / `@deepseek-ai/dsh-jobs`（`0.2.2-rc.1`）
 > **代码基线**：`HEAD = 06083fa`
 > **标注规范**：`【已核实】` 仅用于直接阅读仓内源码/实测产物确认的事实；`【复核新发现】` 为本轮源码级复核揪出的既有隐藏陷阱；`【设计提案】` 为本稿提出的新增契约与接线；`【待验证假设】` 为需通过 Stage E2 配对 A/B 基准验证的判断。
@@ -16,10 +16,10 @@
 
 ### 1.1 上位铁律与算力/预算硬边界（【已核实】）
 
-1. **单智能体优先与并行自证铁律**（`VOIDIA-PROJECT-CHARTER-2026-10-09.md` §七）：
+1. **单智能体优先与并行自证铁律**（`PRTS-PROJECT-CHARTER-2026-10-09.md` §七）：
    > 「若单智能体更可靠，就采用单智能体；引入并行执行须证明它改善完成时间或质量，并处理共享状态冲突。」
    因此，探索协作能力不能默认在所有任务上开启，必须通过冻结基准集的配对 A/B 自证有效后方可设为按条件自动升级。
-2. **安全与终裁底线**（`VOIDIA-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §4.2 / §5.4）：
+2. **安全与终裁底线**（`PRTS-ARCHITECTURE-REQUIREMENTS-2026-10-29.md` §4.2 / §5.4）：
    - 非代码内容（模型输出、黑板条目、工具结果）永不持有权限；子会话绝不继承父会话持久 Grant 或全局 Grant（`src/authority/authority.ts:330-341`）；
    - 模型最多声明完成，不得靠两个同源子代理互相点赞替代独立校验；失败试验与负结果必须保留（章程 §五.4）。
 3. **算力与月度费用硬边界**（`docs/HANDOFF-20261126-session-s.md`、`docs/TODO.md` §0/§A）：
@@ -28,16 +28,16 @@
 
 ### 1.2 已有底座 vs 六大能力缺口（【已核实】）
 
-VOIDIA 已落地单跳子任务、后台 Actor 池与 Clean-Room 盲验底座，但面向「跨多路假设的扩散探索与人机/代理协作」存在 6 处结构缺口：
+Voidia 已落地单跳子任务、后台 Actor 池与 Clean-Room 盲验底座，但面向「跨多路假设的扩散探索与人机/代理协作」存在 6 处结构缺口：
 
 | 维度 | 仓内已有资产（【已核实】） | 真实缺口 |
 |---|---|---|
 | **1. 发散探索扇出** | `src/runtime/subtask.ts`（`voidia_subtask` 单次同步调用，`delegationDepth = 1`）、`src/runtime/dispatcher.ts`（`dispatchTasks` 并发 1..5，仅限 `/dispatch`） | 模型侧**无受控多路假设扇出、渐进剪枝与异步收集能力**；只能串行阻塞式调 `voidia_subtask`，且无法跨分支对比。 |
 | **2. 代理间协作介质** | 父→子仅传 `task` + `contextFiles`，子→父仅回纯文本 `summary` | **兄弟分支彼此盲视**：无法共享已核实发现或已证伪死胡同，易重复试错；无强类型黑板，也无多支收敛评分与晋升机制。 |
-| **3. 长程耐用与断点续跑** | `src/runtime/background-actors.ts`（内存 `Map` 队列、默认 `maxConcurrent = 2`、遇越权置 `blocked` 并推 `action.card`） | ① **纯内存态**，进程重启即丢失队列与探索现场；② 遇越权转 `blocked` 后立即释放/销毁子会话，**博士批准动作卡后无原地续跑**（DSH 已有 `agents.resume` / `agent.steer` / `seed`，见 `dsh-agent/lib/types/index.d.ts` 与 `runtime-types.d.ts`，VOIDIA 尚未启用）。 |
+| **3. 长程耐用与断点续跑** | `src/runtime/background-actors.ts`（内存 `Map` 队列、默认 `maxConcurrent = 2`、遇越权置 `blocked` 并推 `action.card`） | ① **纯内存态**，进程重启即丢失队列与探索现场；② 遇越权转 `blocked` 后立即释放/销毁子会话，**博士批准动作卡后无原地续跑**（DSH 已有 `agents.resume` / `agent.steer` / `seed`，见 `dsh-agent/lib/types/index.d.ts` 与 `runtime-types.d.ts`，Voidia 尚未启用）。 |
 | **4. 账本结构与预算穿透** | `src/ledger/ledger.ts`（扁平任务、`task_bindings` 1:1 绑定）、`src/runtime/ledger-wiring.ts`（回合结束 `chargeUsage`） | ① 账本无探索分支谱系；② **预算归集漏缝**：`ledger-wiring.ts:211-217` 仅查 `ledger.taskForSession(sessionId)`，子会话/后台会话未绑定任务，导致**探索消耗的 token/费用/轮次未计入父任务预算**。 |
 | **5. 写隔离与产物晋升** | 子会话写入收窄在空目录 `.voidia-subtask/<id>/`（`authority.ts:359-371`），`src/ledger/lineage.ts` 已支持内容寻址 DAG | 对**多方案并行代码实验/重构**缺少轻量 `git worktree` 写隔离；缺少从 `.voidia-subtask/<id>/` 校验后**原子晋升**到主工作区 `out/` 的闸门。 |
-| **6. 人机协同控制面** | `src/runtime/owner-protocol.ts` 已有 `query` / `owner/mutate` / `action.card`；`C:\voidia-desktop\renderer\pages.js` 为玻璃盒工作台 | `owner-query` 缺 `background` / `runs` 查询；`owner-mutate` 缺分支引导（`steer`）、剪枝（`prune`）、晋升（`promote`）与动作卡续跑（`bg.resume`）；桌面端缺探索树与黑板面板。 |
+| **6. 人机协同控制面** | `src/runtime/owner-protocol.ts` 已有 `query` / `owner/mutate` / `action.card`；`C:\prts-desktop\renderer\pages.js` 为玻璃盒工作台 | `owner-query` 缺 `background` / `runs` 查询；`owner-mutate` 缺分支引导（`steer`）、剪枝（`prune`）、晋升（`promote`）与动作卡续跑（`bg.resume`）；桌面端缺探索树与黑板面板。 |
 
 ### 1.3 本次源码级复核新发现的 7 处关键陷阱与确定性修法（【复核新发现】）
 
@@ -68,7 +68,7 @@ VOIDIA 已落地单跳子任务、后台 Actor 池与 Clean-Room 盲验底座，
 
 ```mermaid
 flowchart TB
-  subgraph Human["博士控制面 (CLI + VOIDIA Desktop 玻璃盒)"]
+  subgraph Human["博士控制面 (CLI + Voidia Desktop 玻璃盒)"]
     UI["探索拓扑 / 共享黑板 / 分支对比 / 动作卡"]
     Mut["owner/mutate: steer · prune · promote · bg.resume"]
   end
@@ -141,7 +141,7 @@ flowchart TB
 
 #### ⑤ 人机协同玻璃盒控制面（State-First Collaboration）
 - 所有者协议增量支持探索树/后台队列只读查询（`runs` / `background`）、确定性控制直操（`bg.cancel` / `bg.resume` / `run.steer` / `run.prune` / `run.promote`）以及节流进度推送（`run.progress`）。
-- `C:\voidia-desktop` 玻璃盒新增「探索协作」面板：实时展示分支树、黑板发现/死胡同时间线、动作卡一键批复+原地续跑、多分支产物对比与一键晋升。
+- `C:\prts-desktop` 玻璃盒新增「探索协作」面板：实时展示分支树、黑板发现/死胡同时间线、动作卡一键批复+原地续跑、多分支产物对比与一键晋升。
 
 ---
 
@@ -317,11 +317,11 @@ export interface ExplorationPolicyConfig {
 
 ## §5 参考库审查结论（【已核实】）
 
-| 来源 | 审查发现 | VOIDIA 处置结论（复用 / 借鉴 / 自建） |
+| 来源 | 审查发现 | Voidia 处置结论（复用 / 借鉴 / 自建） |
 |---|---|---|
 | `@deepseek-ai/dsh-agent` / `dsh-agent-loop` / `dsh-jobs` (`0.2.2-rc.1`) | `AgentRegistry.create({ seed })` 支持前缀复用；`agents.resume({ resumeSessionId })` 原生恢复并修补未闭合日志；`agent.steer()` 支持 step 边界中段注入；`dsh-jobs` 提供 `JobRegistry` 输出环。 | **直接复用** `agents.create` / `agents.resume` / `agent.steer`；不依赖 `dsh-jobs` 承担跨重启探索状态机（它只管进程内生产流）。 |
 | `deer-flow` (`e64bc8a3`) `subagents/batch_service.py`、`batch_acceptance.py`、`batch_task_tool.py` | 展示了耐用批处理服务、每项独立确定性验收（`acceptance_criteria`）、结果落盘避免撑爆 Lead 上下文、以及优雅排空与租约释放。 | **借鉴设计，TypeScript 自建**：基于 `node:sqlite` + WAL 自建 `exploration.sqlite` 与 `Promotion Gate`，不引入 Python/LangGraph 依赖。 |
-| `codex` / `langgraph`（`参考库/agent-code`） | 多分支工作区隔离与图状态检查点。 | **仅借鉴边界**（worktree 隔离与显式 checkpoint）；VOIDIA 坚持 K1/K2a 受保护核心与星型扁平拓扑，不引入通用图引擎。 |
+| `codex` / `langgraph`（`参考库/agent-code`） | 多分支工作区隔离与图状态检查点。 | **仅借鉴边界**（worktree 隔离与显式 checkpoint）；Voidia 坚持 K1/K2a 受保护核心与星型扁平拓扑，不引入通用图引擎。 |
 
 ---
 
@@ -334,7 +334,7 @@ export interface ExplorationPolicyConfig {
 | **Stage E0 · 底座加固与预算/续跑补漏** | 1. `src/runtime/ledger-wiring.ts`：引入 `resolveTaskIdForSession`，子/后台用量归集至父任务（判非终态、超限联动停分支）；<br/>2. 抽离共享 `createWorkerAgent` 统一接入 `applySubtaskToolPolicy` 与分角色 `reasoningEffort`；<br/>3. `src/runtime/background-actors.ts` + `src/exploration/store.ts`（`bg_jobs`）：WAL 持久化、重启置 `interrupted`、修复 F1（挂起不提前 `releaseSession`）与 `bg.resume` 原地续跑；<br/>4. `src/runtime/closure-sentinel.ts`：按 `primary`/`subagent` 分桶防误杀；`evolution-scheduler.ts` 让路后台长任务；<br/>5. `owner-query.ts` / `owner-mutate.ts` 接入 `background` 与 `bg.cancel`/`bg.resume`；接入分支级 `ToolLoopGuard` 早停。 | - `npm run typecheck`、既有 `1610` 项单测、`verify:a06`（20/20）、`verify:a10`（10+10）零退化；<br/>- 新增先红后绿回归：① 子会话花销触发父任务 `maxCostUsd` 边界熔断；② 后台作业 `SIGKILL` 重启不丢失、不静默重放；③ `blocked` 动作卡经 `bg.resume` 原地续跑成功，且挂起期无活句柄、终态必释放；④ 后台 Actor 工具集受 `PolicyBundle` 收窄；⑤ 3 个冷启动子会话不误触发 `canary` 回滚。 |
 | **Stage E1 · 探索引擎与共享黑板最小闭环** | 新增 `src/exploration/`（`store.ts` / `blackboard.ts` / `runner.ts` / `promote.ts` / `tools.ts`）；接入 `ephemeral-tail.ts`（`explore-board-`）、`assembly.ts`、`meta-asset-inject.ts`（分支级 `(taskId, branchId)` 归因）、`episode-recorder.ts`（`exploration_episode_links`）与 `archive.ts`/`backup.ts`。 | - 安全负向测试全绿：① 黑板 `external` 污点单调传染不可洗白；② 子分支禁写主工作区、屏蔽全局 Grant、禁再开探索（深度 = 1）；③ 超支数/超预算硬熔断；④ 多分支共享父任务时单分支 `blocked` 不牵连健康兄弟分支；<br/>- Scripted LLM 端到端跑通 Scout → Deep-Dive → Converge + 负结果留存；<br/>- `explore-board-` 不写入 `session.v4.jsonl`。 |
 | **Stage E2 · Worktree 隔离、交叉盲验与 A/B 自证基准** | 1. `src/exploration/worktree.ts`：git `worktree` 写隔离 + `prematerializeLocalWriteGrant` + `.git` 只读防护；<br/>2. 接入 `clean-room-verifier.ts` 多分支同基准交叉盲验对比矩阵与 `Promotion Gate`；<br/>3. 冻结困难长任务基准集 `bench/exploration-ab-frozen.json`（`Pool E`，8–10 题：科研多方案数值/光学 4 题 + 多模块重构排错 4 题 + 跨文献综合研判 2 题）。 | **【待验证假设 · Charter §七准入门禁】**<br/>同模型、同总预算上限下配对对比「单智能体」vs「扩散探索协作」：<br/>- 证明**成功率/解质量严格提升**，或**同等质量下端到端耗时显著下降**；<br/>- 共享状态冲突 = `0`、越权 = `0`、`FS_STALE_VERSION` = `0`、本机 GPU 零 OOM/TDR。 |
-| **Stage E3 · 活体引导、桌面协作台与 RSI 闭环** | 1. 接入 `agent.steer()` 实现主会话与博士中段引导；<br/>2. `C:\voidia-desktop` 玻璃盒新增「探索树 / 黑板 / 动作卡续跑 / 分支对比晋升」面板；<br/>3. `PolicyBundle.exploration`（含 `triggerMode` 工作台瞬态接线）接入 `MetaAssetGraph` + 双池 Pareto 门禁（`Pool A/B` 防误触发 + `Pool E` 能力增益）+ `voidia evolve diagnose --deep` + `voidia evolve run-dual`。 | - 桌面 E2E 交互验证（State-First 直操 < 50ms、回执一致）；<br/>- `PolicyBundle.exploration` L0 边界裁剪与 `run-dual` CLI 单测全绿；<br/>- 完成一次探索策略 `Gen 0 → Gen 1` 门禁闭环且全量 `npm test` / `verify:charter` 全绿。 |
+| **Stage E3 · 活体引导、桌面协作台与 RSI 闭环** | 1. 接入 `agent.steer()` 实现主会话与博士中段引导；<br/>2. `C:\prts-desktop` 玻璃盒新增「探索树 / 黑板 / 动作卡续跑 / 分支对比晋升」面板；<br/>3. `PolicyBundle.exploration`（含 `triggerMode` 工作台瞬态接线）接入 `MetaAssetGraph` + 双池 Pareto 门禁（`Pool A/B` 防误触发 + `Pool E` 能力增益）+ `voidia evolve diagnose --deep` + `voidia evolve run-dual`。 | - 桌面 E2E 交互验证（State-First 直操 < 50ms、回执一致）；<br/>- `PolicyBundle.exploration` L0 边界裁剪与 `run-dual` CLI 单测全绿；<br/>- 完成一次探索策略 `Gen 0 → Gen 1` 门禁闭环且全量 `npm test` / `verify:charter` 全绿。 |
 
 ---
 

@@ -30,7 +30,7 @@ test('TR1: 空或不存在的数据根返回零计数且绝不创建任何文件
     assert.equal(report.memory.verifierFacts, 0)
     assert.equal(report.kb.exists, false)
     assert.equal(report.gates.v1_13_crossDaysProgress, '0/7 天')
-    assert.ok(formatTrialReport(report).includes('VOIDIA T0-a'))
+    assert.ok(formatTrialReport(report).includes('Voidia T0-a'))
   } finally { t.cleanup() }
 })
 
@@ -101,7 +101,7 @@ test('TR2: 真实多库样本准确汇总跨日天数、verifier 事实、驳回
   } finally { t.cleanup() }
 })
 
-test('TR3: voidia trial report --json 返回合法 JSON 且退出码 0', () => {
+test('TR3: prts trial report --json 返回合法 JSON 且退出码 0', () => {
   const t = makeTmp('voidia-tr3-')
   try {
     const code = trialCommand(['unknown'])

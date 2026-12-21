@@ -428,16 +428,16 @@ test('R1-7 startRuntime.toolNames 只在 owner 配置有效时加入 zemax_reado
       sourceLens: lens, lensSha256: sha('LENS'), idleTimeoutSec: 300,
     }]
     let app = await startRuntime({ dataRoot: data, workspace: ws, mode: 'normal', patches: [{ id: 'llm-deepseek', disabled: true }] })
-    let voidiaBefore = 0
+    let prtsBefore = 0
     try {
       assert.equal(app.toolNames.includes('zemax_readonly'), false, '默认关闭')
-      voidiaBefore = app.toolNames.filter((n) => n.startsWith('voidia_')).length
+      prtsBefore = app.toolNames.filter((n) => n.startsWith('voidia_')).length
     } finally { await app.dispose() }
     writeFileSync(join(data, 'zemax-readonly.config.json'), JSON.stringify(config[0]), 'utf8')
     app = await startRuntime({ dataRoot: data, workspace: ws, mode: 'normal', patches: [{ id: 'llm-deepseek', disabled: true }] })
     try {
       assert.equal(app.toolNames.includes('zemax_readonly'), true, 'owner 启用后必须进入权威 manifest')
-      assert.equal(app.toolNames.filter((n) => n.startsWith('voidia_')).length, voidiaBefore, '不得污染 voidia_* 契约')
+      assert.equal(app.toolNames.filter((n) => n.startsWith('voidia_')).length, prtsBefore, '不得污染 voidia_* 契约')
     } finally { await app.dispose() }
   } finally { t.cleanup() }
 })
@@ -447,17 +447,17 @@ test('R1-8 默认 AppContainer 下脚本化模型能真实调用 zemax_readonly 
   try {
     const data = join(t.dir, 'data'), ws = join(t.dir, 'ws')
     mkdirSync(data, { recursive: true }); mkdirSync(ws, { recursive: true })
-    const lens = 'C:/voidia-data/zemax-adapter/lens/2-Singlet.zmx'
+    const lens = 'C:/prts-data/zemax-adapter/lens/2-Singlet.zmx'
     writeFileSync(join(data, 'zemax-readonly.config.json'), JSON.stringify({
       version: 1, enabled: true,
       pythonExe: 'C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe',
-      cliPath: 'C:/voidia-data/zemax-adapter/v1/zemax_control/cli.py',
-      probeScript: 'C:/voidia-system/scripts/zemax/read_first_order.py',
-      cliSha256: createHash('sha256').update(readFileSync('C:/voidia-data/zemax-adapter/v1/zemax_control/cli.py')).digest('hex'),
-      probeSha256: createHash('sha256').update(readFileSync('C:/voidia-system/scripts/zemax/read_first_order.py')).digest('hex'),
+      cliPath: 'C:/prts-data/zemax-adapter/v1/zemax_control/cli.py',
+      probeScript: 'C:/prts-system/scripts/zemax/read_first_order.py',
+      cliSha256: createHash('sha256').update(readFileSync('C:/prts-data/zemax-adapter/v1/zemax_control/cli.py')).digest('hex'),
+      probeSha256: createHash('sha256').update(readFileSync('C:/prts-system/scripts/zemax/read_first_order.py')).digest('hex'),
       sourceLens: lens, lensSha256: createHash('sha256').update(readFileSync(lens)).digest('hex'), idleTimeoutSec: 600,
     }), 'utf8')
-    writeFileSync(join(data, 'voidia.config.json'), JSON.stringify({ sandbox: { backend: 'appcontainer' } }), 'utf8')
+    writeFileSync(join(data, 'prts.config.json'), JSON.stringify({ sandbox: { backend: 'appcontainer' } }), 'utf8')
     const app = await startRuntime({ dataRoot: data, workspace: ws, mode: 'normal', patches: [{ id: 'llm-deepseek', disabled: true }] })
     try {
       assert.equal(app.sandboxBackend, 'appcontainer')

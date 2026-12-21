@@ -41,7 +41,7 @@ function mkPrivate(over: Partial<EpisodeRecordInput> = {}): EpisodeRecordInput {
       { seq: 3, toolName: 'write', ok: true, durationMs: 25 },
       { seq: 4, toolName: 'pwsh', ok: false, errorCode: 'not an error code secret', durationMs: 120 },
     ],
-    transcriptRef: 'C:/voidia-data/sessions/secret-doctor/session.v4.jsonl',
+    transcriptRef: 'C:/prts-data/sessions/secret-doctor/session.v4.jsonl',
     ...over,
   }
 }

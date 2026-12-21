@@ -397,7 +397,7 @@ export function renderInitialRelayPrompt(input: {
   initialNextAction?: string
 }): string {
   const lines: string[] = [
-    '[VOIDIA 注意力接力 · 第 1 棒（洁净上下文）]',
+    '[Voidia 注意力接力 · 第 1 棒（洁净上下文）]',
     `任务目标：${input.objective}`,
   ]
   if (input.hardConstraints.length > 0) {
@@ -418,7 +418,7 @@ export function renderRelayHandoffPrompt(
   extraDirective?: string,
 ): string {
   const lines: string[] = [
-    `[VOIDIA 注意力接力 · 第 ${checkpoint.epoch + 1} 棒（洁净新窗，承接 ${checkpoint.checkpointId} · trigger=${checkpoint.trigger}）]`,
+    `[Voidia 注意力接力 · 第 ${checkpoint.epoch + 1} 棒（洁净新窗，承接 ${checkpoint.checkpointId} · trigger=${checkpoint.trigger}）]`,
     `任务目标：${baseObjective}`,
   ]
   if (checkpoint.hardConstraints.length > 0) {
@@ -460,15 +460,19 @@ export function renderRelayHandoffPrompt(
 }
 
 const RELAY_MARKER = 'VOIDIA_RELAY_JSON:'
+const LEGACY_RELAY_MARKER = 'PRTS_RELAY_JSON:'
 
 /**
  * 字符串与转义感知的平衡大括号 JSON 抽取器，并做严格字段白名单校验（修复嵌套对象/字符串含 `{}` 与脏类型崩溃）。
  */
 export function parseRelayOutputDirectives(summary: string): RelayEpochAssessment | undefined {
   if (typeof summary !== 'string' || summary === '') return undefined
-  const idx = summary.lastIndexOf(RELAY_MARKER)
+  const vIdx = summary.lastIndexOf(RELAY_MARKER)
+  const lIdx = summary.lastIndexOf(LEGACY_RELAY_MARKER)
+  const idx = vIdx >= lIdx ? vIdx : lIdx
+  const markerLen = vIdx >= lIdx ? RELAY_MARKER.length : LEGACY_RELAY_MARKER.length
   if (idx < 0) return undefined
-  const braceStart = summary.indexOf('{', idx + RELAY_MARKER.length)
+  const braceStart = summary.indexOf('{', idx + markerLen)
   if (braceStart < 0) return undefined
 
   let depth = 0

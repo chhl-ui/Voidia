@@ -5,10 +5,10 @@
 #
 # 用法：npm run secret:set
 # 存好后可以删掉明文密钥文件（<dataRoot>\secrets\deepseek.key），
-# VOIDIA 启动时会优先从凭据管理器取。
+# Voidia 启动时会优先从凭据管理器取。
 param(
-    [string]$Target = 'VOIDIA/DeepSeek',
-    [string]$User = 'voidia'
+    [string]$Target = 'Voidia/DeepSeek',
+    [string]$User = 'prts'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -84,7 +84,7 @@ try {
     }
     Write-Host "已写入凭据管理器：$Target"
     Write-Host '现在可以删除明文密钥文件（<dataRoot>\secrets\deepseek.key）——'
-    Write-Host 'VOIDIA 启动时会优先从凭据管理器取，文件只在取不到时才作为回退。'
+    Write-Host 'Voidia 启动时会优先从凭据管理器取，文件只在取不到时才作为回退。'
 }
 finally {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)

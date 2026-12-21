@@ -1,4 +1,4 @@
-# VOIDIA 记忆第一版设计决定
+# Voidia 记忆第一版设计决定
 
 状态：v2.2，经议事会四席评审后修订，2026-11-01 二次收束并定下四条待决（删除路线 D、DeepSeek 判分、基准落位、T04/T05 不适用）。对应架构需求 §5.2 / §5.3，验收 V1-06 / V1-15 / V1-17。
 
@@ -26,7 +26,7 @@ v1 有两处硬伤，四席一致指出，已改：①删除路线漏了最贴�
 **实测定位（2026-11-01）**：
 
 ```
-C:\Users\Administrator\Desktop\error\VOIDIA-弃案文档-2026-10-31\DESIGN.md
+C:\Users\Administrator\Desktop\error\Voidia-弃案文档-2026-10-31\DESIGN.md
 33,743 字节，版本 0.1 / 2026-10-19，16 章
 ```
 
@@ -81,7 +81,7 @@ C:\Users\Administrator\Desktop\error\VOIDIA-弃案文档-2026-10-31\DESIGN.md
 - **零覆盖四格**：关系记忆、技能与经验、意图库、provenance。前两格可补拉 Letta / Generative Agents，后两格只能自建。
 - **可借四条（hindsight）**：写时结构化的两段式；observation 的 `proof_count`/`source_memory_ids` 溯源；图作为行上的边；检索四路融合。
 - **可借三条（mempalace）**：分层作用域；协议层强制「回答前先查」；删除连带清派生索引。
-- **不可复用的硬理由**：hindsight 强绑 PostgreSQL+pgvector，mempalace 强绑 chromadb。VOIDIA 是 TypeScript + `node:sqlite`（§4.4 第 4 条）。
+- **不可复用的硬理由**：hindsight 强绑 PostgreSQL+pgvector，mempalace 强绑 chromadb。Voidia 是 TypeScript + `node:sqlite`（§4.4 第 4 条）。
 
 ## 四、输入二：基准的形状约束（实测）
 
@@ -229,7 +229,7 @@ CREATE TABLE memory_events (
   occurred_raw   TEXT,            -- 原始时间串，解析失败时唯一可用的证据
   recorded_at_ms INTEGER NOT NULL,-- 记录时间
   actor_kind     TEXT NOT NULL,   -- 'owner'|'model'|'system'
-  scope          TEXT NOT NULL,   -- 第一版固定 'voidia'
+  scope          TEXT NOT NULL,   -- 第一版固定 'prts'
   payload_json   TEXT NOT NULL,   -- 只含 body_ref + body_sha256 + 元数据
   prev_hash      TEXT NOT NULL,
   hash           TEXT NOT NULL
@@ -247,7 +247,7 @@ CREATE TABLE mem_bodies (
 -- 投影：turn 级原文（基准的输入形状）
 CREATE TABLE mem_turns (
   turn_id        TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',    -- 作用域；第一版恒为 'voidia'（见 §八 第 13 条守卫）
+  scope          TEXT NOT NULL DEFAULT 'prts',    -- 作用域；第一版恒为 'prts'（见 §八 第 13 条守卫）
   session_id     TEXT NOT NULL,
   turn_index     INTEGER NOT NULL,
   external_id    TEXT,            -- LoCoMo 的 dia_id
@@ -265,7 +265,7 @@ CREATE INDEX idx_turns_origin  ON mem_turns(origin, deleted_at_ms);
 -- 投影：语义事实
 CREATE TABLE mem_facts (
   fact_id        TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   subject        TEXT NOT NULL,
   predicate      TEXT NOT NULL,
   body_ref       TEXT,            -- object 也外置
@@ -288,7 +288,7 @@ CREATE TABLE mem_facts (
 -- 投影：最小摘要层（V1-06「摘要中也不再出现」的验收载体）
 CREATE TABLE mem_summaries (
   summary_id     TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   subject_kind   TEXT NOT NULL,   -- 'session' | 'topic'
   subject_id     TEXT NOT NULL,
   body_ref       TEXT,            -- 大意也外置
@@ -308,7 +308,7 @@ CREATE TABLE mem_topics (
 -- 投影：删除记录（照抄 audit_deletions 的形态，不用 v1 的 cascade_json 数组）
 CREATE TABLE mem_deletions (
   deletion_id    TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL DEFAULT 'voidia',
+  scope          TEXT NOT NULL DEFAULT 'prts',
   target_json    TEXT NOT NULL,   -- {kind, id}
   derivatives_json TEXT NOT NULL, -- 待清派生项清单
   state          TEXT NOT NULL,          -- requested | purged-in-tx | external-pending | completed
@@ -361,7 +361,7 @@ export interface MemoryQuery {
   limit?: number
   nowMs?: number
   includeOrigin?: ('live' | 'benchmark')[]   // 默认 ['live']
-  scope?: string                             // 第一版恒为 'voidia'；缺省即 'voidia'（见 §八 第 13 条守卫）
+  scope?: string                             // 第一版恒为 'prts'；缺省即 'prts'（见 §八 第 13 条守卫）
 }
 export interface MemoryHit {
   kind: 'turn' | 'fact' | 'summary'
@@ -486,7 +486,7 @@ V1-06 要求「删除 3 条，经核实全部生效，索引与摘要中也不�
 | `importLoCoMo(file)` | `conversation.session_N` → `mem_turns`（`dia_id` → `external_id`），`session_N_date_time` → `occurred_raw`，`origin='benchmark'` |
 | `exportHypotheses(qa)` | 产出 `{question_id, hypothesis}` jsonl |
 
-**判分不属于 VOIDIA**：LongMemEval 的 `evaluate_qa.py` 要 `OPENAI_API_KEY` 用 gpt-4o 判分。**这条要在 V1-17 启动前定**：申请 OpenAI key，还是用 DeepSeek 改写判分脚本——后者引入「自己判自己」偏差，必须显式记录。
+**判分不属于 Voidia**：LongMemEval 的 `evaluate_qa.py` 要 `OPENAI_API_KEY` 用 gpt-4o 判分。**这条要在 V1-17 启动前定**：申请 OpenAI key，还是用 DeepSeek 改写判分脚本——后者引入「自己判自己」偏差，必须显式记录。
 
 ## 七、删除与「事件不可变」的张力
 
@@ -536,7 +536,7 @@ V1-06 要求「删除 3 条，经核实全部生效，索引与摘要中也不�
 10. **时间解析失败不得导致导入失败**。
 11. **readOnly 模式下所有写方法抛 `READ_ONLY`**。
 12. **live 数据的删除范围必须声明为 `local-only`**：模型 API 是外部副本（`src\cli\chat.ts:394`），`EXTERNAL_PENDING` 不可省略，`completed_scope` 必须写明。
-13. **`scope` 守卫**：实现时加测试扫描 `SELECT DISTINCT scope`，断言全库恒为 1 个值（`'voidia'`）。断言失败即说明多 scope 已入表——**那时 T04/T05 必须同时补上**。「第一版无越权面」靠这条测试守住，不靠文档里的前提。
+13. **`scope` 守卫**：实现时加测试扫描 `SELECT DISTINCT scope`，断言全库恒为 1 个值（`'prts'`）。断言失败即说明多 scope 已入表——**那时 T04/T05 必须同时补上**。「第一版无越权面」靠这条测试守住，不靠文档里的前提。
 14. **`provenance` 与 `confirmation_basis` 的组合必须在 CHECK 白名单内**：`(inferred, verifier)` 合法，`(stated, model-inferred)` 非法。**两列不合并**——合并会丢掉「推断但经校验器确认」这一格，而它正是元记忆最需要的。
 
 ## 九、验证
@@ -743,7 +743,7 @@ single-session-user 45.3%（227）、single-session-preference 3.3%（590，仍�
   100 题新会话首轮）：修复前 p50 1138 / p95 **1610ms**，**76/100 题超 1s → 不达标**。
 
 端到端不达标的根因是 `store.turnEntities` 的**查询计划**：`e.scope = ?` 写在 JOIN 条件上，
-SQLite 选「先扫 scope='voidia' 的全部实体、再逐个回查 mentions」——基准库 71.7 万条
+SQLite 选「先扫 scope='prts' 的全部实体、再逐个回查 mentions」——基准库 71.7 万条
 mentions 上单次 **646ms**，而装配每轮调它一次。改成 `CROSS JOIN` 强制先按 `turn_id`
 索引筛后单次 **1.0ms**（计划断言见 `test/memory/turn-entities-plan.test.ts`；耗时差异
 无法用行为断言捕捉，钉的是 `EXPLAIN QUERY PLAN`）。
@@ -1009,7 +1009,7 @@ Premiere Pro…”。那是**已经推理好的偏好画像**，不是能从对�
 | 准确率 | **0.3760** |
 | judged_by | `deepseek-reasoner`（被测 `deepseek-chat`） |
 | 样本 | 全量 500 题，`n=500 valid` / **0 invalid** |
-| 基准文件 | `C:\voidia-benchmark\longmemeval\longmemeval_oracle.json`，**15,388,478 字节** |
+| 基准文件 | `C:\prts-benchmark\longmemeval\longmemeval_oracle.json`，**15,388,478 字节** |
 | 代码版本 | commit `a2f264e`（`src/` 部分来自其父 `6be91e7`；本提交补上评测脚本，二者合计才是跑出该数字的完整代码状态） |
 | 检索形态 | LIKE + 分词 + 停用词；SQL 按 `hit_count DESC` 取候选（`LIMIT limit*4`，**带 ORDER BY**）；JS 层按 `相关度 × 时近 × 重要性` 取 top-8；prompt 带 `question_date` 与每条 excerpt 的原始时间串 |
 | 口径 | **全库池**——500 题的 haystack 全部导入一个库（10960 turn）后全局检索，**不是**每题隔离 |
@@ -1037,7 +1037,7 @@ Premiere Pro…”。那是**已经推理好的偏好画像**，不是能从对�
 
 判分脚本 `scripts\eval-longmemeval.py`，零第三方依赖（标准库直调 OpenAI 兼容端点；本机没装 `openai`/`backoff`，也不打算装）。与原脚本的差异只有三处：
 
-| 项 | 原实现 | VOIDIA |
+| 项 | 原实现 | Voidia |
 |---|---|---|
 | 端点 | OpenAI / 本地 vLLM | `https://api.deepseek.com/v1` |
 | 判分模型 | gpt-4o | **`deepseek-reasoner`**（默认） |
@@ -1062,7 +1062,7 @@ Accuracy 0.75（4 题 3 对），与构造时的预期一致。
 
 **但这组对照的区分力是零**（2026-11-01 议事会指出，核实成立）：一个**恒答 YES 的退化判分器**在这个测试上同样得 0.75。它证明的只是「判分器能对明显正确的答案说 yes、对明显错误的答案说 no」，**不证明判分器与人工判断一致**。
 
-模型评测领域的标准做法是三步（MT-Bench / Chatbot-Arena 一脉、JudgeBench 这类元评测）：先测与人工标注的**一致率**，再分别度量 position / verbosity / self-enhancement 三类**偏差**，最后对 judge 本身跑**变异反证**。VOIDIA 现在只做了第一步的最弱形式。
+模型评测领域的标准做法是三步（MT-Bench / Chatbot-Arena 一脉、JudgeBench 这类元评测）：先测与人工标注的**一致率**，再分别度量 position / verbosity / self-enhancement 三类**偏差**，最后对 judge 本身跑**变异反证**。Voidia 现在只做了第一步的最弱形式。
 
 **顺序也要改**：v2.2 把「人工抽样复核」放在基线之后，等于先测量后校准——届时唯一结果是基线必须重测。**校准必须前置于基线。**
 
@@ -1141,12 +1141,12 @@ Accuracy 0.75（4 题 3 对），与构造时的预期一致。
 - 能说明：判分器在「同义改写」「同题近似错误」「部分正确」「完全离题」「正确拒答」「错误硬编」六种形态上都没有误判。**这是首轮那个「只能分开离题」的版本给不出的结论。**
 - **不能说明**：
   1. **校准集是 DeepSeek 生成的**。生成器（`deepseek-chat`）与判分器（`deepseek-reasoner`）同供应商，可能系统性地造出「同族模型都容易判对」的样本。
-  2. 生成样本的分布 ≠ 真实模型输出的分布。VOIDIA 自己的错误形态还没被观察过。
+  2. 生成样本的分布 ≠ 真实模型输出的分布。Voidia 自己的错误形态还没被观察过。
   3. 88 条仍是小样本。
 
 **过程教训（已记在脚本头注释里）**：`nearmiss` 生成器有可能把正确答案也包进去——抽查发现一条 `"…before the 'Data Analysis with Python' webinar"` 直接包含了 gold。**生成后必须人工扫一遍，不能直接信任生成器给的标签。**
 
-**数据落位（已定）**：`C:\voidia-benchmark\<dataset>\`——**独立的根，不在 `protectedRoots` 也不在 `workspaceRoots` 内**，理由与 spill 根相同：基准数据含标准答案，模型 shell 不能读到。
+**数据落位（已定）**：`C:\prts-benchmark\<dataset>\`——**独立的根，不在 `protectedRoots` 也不在 `workspaceRoots` 内**，理由与 spill 根相同：基准数据含标准答案，模型 shell 不能读到。
 
 **版本锁定**：`longmemeval_oracle.json` 实测 **15,388,478 字节**，500 题，6 种 `question_type`（temporal-reasoning 133 / multi-session 133 / knowledge-update 78 / single-session-user 70 / single-session-assistant 56 / single-session-preference 30），abstention 30 题。**基线数字必须与这个字节数一起记录**——架构需求 §11 第 13 条自陈基准属「未经审读的资料级引用」，不锁版本就不可复现。
 
@@ -1159,7 +1159,7 @@ Accuracy 0.75（4 题 3 对），与构造时的预期一致。
 - **不做向量检索**。第一版文本召回足够跑 V1-17；引入 embedding 要先证明改善分数。
 - **不做后台巩固**。§5.3 的巩固是独立预算、可取消的后台作业，与第一版范围正交。
 - **不做主动回忆**。服务 V1-07，另一条线。
-- **不做多作用域隔离**。`scope` 列留好（第一版固定 `'voidia'`），两人格分区属 §5.1。
+- **不做多作用域隔离**。`scope` 列留好（第一版固定 `'prts'`），两人格分区属 §5.1。
 - **不做时间自然语言解析**。
 - **不做关联图**。§11 第 9 条明说第一版先做共现。代价：V1-06 的「关联图中也不再出现」这句在第一版不可测，**列为退化条款**。
 - **不做「与当前任务的相关度」**（v2.5 补登记）。§5.3 五因子之一，`MemoryQuery` 没有任务上下文入参。此前属于**沉默缺席**（既不在做也不在此清单），现在明说：第一版检索不知道当前任务，只按文本线索排。代价——同一句话在不同任务下检索结果完全相同，无法偏向当前目标。解冻条件：上下文装配器落地并能把当前目标传进 `MemoryQuery`。
@@ -1170,10 +1170,10 @@ Accuracy 0.75（4 题 3 对），与构造时的预期一致。
 
 | # | 项 | 性质 |
 |---|---|---|
-| 1 | ~~`DESIGN.md` 缺席~~ **已解决（2026-11-01）** | 文件在 `C:\Users\Administrator\Desktop\error\VOIDIA-弃案文档-2026-10-31\DESIGN.md`（33,743 字节，16 章）。`§5`/`§9`/`§10` 与架构需求 L26/L235/L267 引用逐一吻合。状态是「归档但有效」。**已移回 `设计和计划\`（2026-11-01），逐条处置见同目录 `VOIDIA-DESIGN-03-CONTRACTS-2026-11-01.md`** |
+| 1 | ~~`DESIGN.md` 缺席~~ **已解决（2026-11-01）** | 文件在 `C:\Users\Administrator\Desktop\error\Voidia-弃案文档-2026-10-31\DESIGN.md`（33,743 字节，16 章）。`§5`/`§9`/`§10` 与架构需求 L26/L235/L267 引用逐一吻合。状态是「归档但有效」。**已移回 `设计和计划\`（2026-11-01），逐条处置见同目录 `Voidia-DESIGN-03-CONTRACTS-2026-11-01.md`** |
 | 2 | ~~删除路线选 D 还是 D'~~ **已定（2026-11-01）：走 D** | `mem_bodies` 表外置正文，删除置 NULL。理由：V1-06 的 10 条规模用 D 足够；D' 会把事务边界从单库扩到「库 + 文件系统」，代价超过收益。**D 的边界已写在 §7.2**：自由页残留需 VACUUM，不等于物理不可恢复。要真正不可恢复时升级 D' |
 | 3 | ~~判分用 OpenAI 还是 DeepSeek 改写~~ **已定（2026-11-01）：DeepSeek** | 脚本 `scripts\eval-longmemeval.py` 已落盘并实测（4 题对照全判对）。判分用 `deepseek-reasoner` 与被测 `deepseek-chat` 区分；`judged_by` 写进每条记录。已知偏差见 §9.3 |
-| 4 | ~~基准版本锁定与数据入库位置~~ **已定（2026-11-01）** | 数据落 `C:\voidia-benchmark\<dataset>\`（独立根，不入 protectedRoots / workspaceRoots）。`longmemeval_oracle.json` 已下载并锁定 **15,388,478 字节 / 500 题**；基线数字必须与字节数一起记录 |
+| 4 | ~~基准版本锁定与数据入库位置~~ **已定（2026-11-01）** | 数据落 `C:\prts-benchmark\<dataset>\`（独立根，不入 protectedRoots / workspaceRoots）。`longmemeval_oracle.json` 已下载并锁定 **15,388,478 字节 / 500 题**；基线数字必须与字节数一起记录 |
 | 5 | `LIKE` 全表扫描的规模上限 | **已实测（2026-11-01）**：246,750 turn 上平均 **3,125 ms/题**（2,085–5,400），超 V1-16「装配含检索 P95 ≤ 1s」3 倍以上；导入 246,750 turn 耗时 553s。结论：**不是将来问题，是当前就超预算**，换后端是 V1-16 的硬前置。基线见 §9.3 线二 |
 | 6 | `retired` / `deleted` 的保留期与清理策略 | 未定；参考 spill 的单会话上界思路 |
 | 7 | 关系记忆 / 技能经验 / 意图库 / 关联图 | 各自立项 |
@@ -1214,7 +1214,7 @@ v2 提交后，博士要求「找回 DESIGN.md」。过程与结果：
 
 | 步骤 | 事实 |
 |---|---|
-| 全盘搜 `DESIGN*.md` | 命中 20 个，目标是 `C:\Users\Administrator\Desktop\error\VOIDIA-弃案文档-2026-10-31\DESIGN.md` |
+| 全盘搜 `DESIGN*.md` | 命中 20 个，目标是 `C:\Users\Administrator\Desktop\error\Voidia-弃案文档-2026-10-31\DESIGN.md` |
 | 章节核对 | `§5 分层记忆与索引化经验`、`§9 主动遗忘、撤销与备份契约`、`§10 自进化与评估契约`——与架构需求 L26/L235/L267 三处引用逐一吻合 |
 | 归档依据核对 | 弃案目录 `README.md` 里 `DESIGN.md` 一行的判弃依据原文是「作为参考设计保留，按本文的模块划分重新取用」——**引用的是「保留」** |
 | 现行清单核对 | `设计和计划\README.md` 的「在办主线」不含它；「已归档」确认 7 份于 2026-10-31 移出；**未指定继任文档** |

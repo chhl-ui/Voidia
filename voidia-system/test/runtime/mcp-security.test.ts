@@ -172,8 +172,8 @@ test('MS2-MS5 受管 stdio MCP 连接、K2a 强制拦截、EgressFirewall、外�
   })
   try {
     // MS2：demo 已连接并注册两个 mcp__demo__* 工具；broken 故障隔离不影响启动；voidia_* 仍为 45 个
-    const voidiaOnly = app.toolNames.filter((n) => n.startsWith('voidia_'))
-    assert.equal(voidiaOnly.length, 45, `MCP 工具不得污染 voidia_* 45 工具上限，实得 ${voidiaOnly.length}`)
+    const prtsOnly = app.toolNames.filter((n) => n.startsWith('voidia_'))
+    assert.equal(prtsOnly.length, 45, `MCP 工具不得污染 voidia_* 45 工具上限，实得 ${prtsOnly.length}`)
     assert.deepEqual(app.mcpToolNames, ['mcp__demo__read_info', 'mcp__demo__write_note'])
 
     const snap = app.mcp.snapshot()

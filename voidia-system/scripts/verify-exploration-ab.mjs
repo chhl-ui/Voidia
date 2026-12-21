@@ -3,7 +3,7 @@
  *
  * 用法示例：
  * - `node --disable-warning=ExperimentalWarning scripts/verify-exploration-ab.mjs --backend scripted --limit 2`
- * - `node --disable-warning=ExperimentalWarning scripts/verify-exploration-ab.mjs --backend local --out C:/voidia-benchmark/pool-e-ab.json`
+ * - `node --disable-warning=ExperimentalWarning scripts/verify-exploration-ab.mjs --backend local --out C:/prts-benchmark/pool-e-ab.json`
  * - 可加 `--seed-policy <policy.json>` 在每个隔离 dataRoot 预置 PolicyBundle（例如 localMaxConcurrent=2 对照实验）
  * - 可加 `--prompt-suffix-file <suffix.txt>` 覆盖 Arm B 探索提示（用于受控预算/并发实验）
  */

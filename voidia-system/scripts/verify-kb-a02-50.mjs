@@ -21,12 +21,12 @@ import { extractPdfText } from '../src/kb/pdf.ts'
 
 const argv = process.argv
 const argOf = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback)
-const FROZEN = resolve(argOf('--frozen', 'C:/voidia-system/bench/kb-a02-50-frozen.json'))
-const PAPERS_DIR = resolve(argOf('--papers', 'C:/voidia-benchmark/kb-a02-2026-11-24/papers'))
-const OUT = resolve(argOf('--out', 'C:/voidia-benchmark/kb-a02-50-2026-11-24/verify-result.json'))
+const FROZEN = resolve(argOf('--frozen', 'C:/prts-system/bench/kb-a02-50-frozen.json'))
+const PAPERS_DIR = resolve(argOf('--papers', 'C:/prts-benchmark/kb-a02-2026-11-24/papers'))
+const OUT = resolve(argOf('--out', 'C:/prts-benchmark/kb-a02-50-2026-11-24/verify-result.json'))
 const USE_MODEL = !argv.includes('--no-model')
 const BACKEND = argOf('--backend', 'deepseek') // 'deepseek' | 'local'
-const KEY_FILE = 'C:/voidia-data/secrets/deepseek.key'
+const KEY_FILE = 'C:/prts-data/secrets/deepseek.key'
 const LOCAL_BASE = process.env.KB_A02_LOCAL_BASE ?? 'http://127.0.0.1:18080/v1'
 const LOCAL_MODEL = process.env.KB_A02_LOCAL_MODEL ?? 'qwen4-35b-a3b'
 const DEEPSEEK_MODEL = process.env.KB_A02_MODEL ?? 'deepseek-flash'

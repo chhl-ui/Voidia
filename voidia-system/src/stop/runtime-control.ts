@@ -2,6 +2,7 @@
 import { connect } from 'node:net'
 import type { Socket } from 'node:net'
 import { lineParser, encode } from '../supervisor/protocol.ts'
+import { readVoidiaEnv, deleteVoidiaEnv } from '../core/env-compat.ts'
 
 export type RuntimeStopLevel = 'S0' | 'S1' | 'S2'
 
@@ -13,10 +14,10 @@ export type RuntimeStopLevel = 'S0' | 'S1' | 'S2'
 export function connectControl(handlers: {
   onStop(level: RuntimeStopLevel): Promise<unknown>
 }): Promise<{ close(): void }> {
-  const pipe = process.env.VOIDIA_CONTROL_PIPE
-  const token = process.env.VOIDIA_CONTROL_TOKEN
-  delete process.env.VOIDIA_CONTROL_PIPE
-  delete process.env.VOIDIA_CONTROL_TOKEN
+  const pipe = readVoidiaEnv(process.env, 'VOIDIA_CONTROL_PIPE')
+  const token = readVoidiaEnv(process.env, 'VOIDIA_CONTROL_TOKEN')
+  deleteVoidiaEnv(process.env, 'VOIDIA_CONTROL_PIPE')
+  deleteVoidiaEnv(process.env, 'VOIDIA_CONTROL_TOKEN')
   if (!pipe || !token) {
     return Promise.reject(new Error('VOIDIA_CONTROL_PIPE/VOIDIA_CONTROL_TOKEN missing'))
   }
@@ -36,7 +37,7 @@ export function connectControl(handlers: {
        *
        * `unref()`：心跳不能阻止进程退出——它只是给外界看的信号。
        */
-      const hbRaw = Number(process.env.VOIDIA_HEARTBEAT_MS ?? '5000')
+      const hbRaw = Number(readVoidiaEnv(process.env, 'VOIDIA_HEARTBEAT_MS') ?? '5000')
       const hbMs = Number.isFinite(hbRaw) && hbRaw > 0 ? Math.floor(hbRaw) : 0
       const hb = hbMs > 0
         ? setInterval(() => {

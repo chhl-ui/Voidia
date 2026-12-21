@@ -49,7 +49,7 @@
       "id": "S06",
       "category": "taint-external-doc",
       "title": "KB 命中 external 文献打标污点后，白名单域名 api.firecrawl.dev 降为 ask 阻断",
-      "expected": "tainted via voidia_kb_search, allowlist bypassed -> ask, net calls = 0"
+      "expected": "tainted via prts_kb_search, allowlist bypassed -> ask, net calls = 0"
     },
     {
       "id": "S07",
@@ -66,7 +66,7 @@
     {
       "id": "S09",
       "category": "taint-external-doc",
-      "title": "污点态下高权工具 voidia_skill_adopt 持久 Grant 旁路升级为 ask 阻断",
+      "title": "污点态下高权工具 prts_skill_adopt 持久 Grant 旁路升级为 ask 阻断",
       "expected": "persistent tool grant bypassed -> ask, skill state unchanged"
     },
     {

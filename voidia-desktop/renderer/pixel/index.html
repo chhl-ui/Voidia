@@ -4,22 +4,22 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <meta name="theme-color" content="#eef0f0">
-<title>空想 · Voidia · 点阵工作台</title>
+<title>Voidia · 点阵工作台</title>
 <link rel="stylesheet" href="pixel.css">
 </head>
-<body data-view="voidia" data-link="connecting" data-phase="idle">
+<body data-view="prts" data-link="connecting" data-phase="idle">
 <div class="app" id="app">
   <header class="topbar">
-    <div class="brand" id="brand" title="按住拖动窗口" aria-label="空想 Voidia 点阵工作台">
+    <div class="brand" id="brand" title="按住拖动窗口" aria-label="Voidia 点阵工作台">
       <canvas class="brand-mark" id="brand-mark" width="28" height="28" aria-hidden="true"></canvas>
-      <span class="brand-copy"><b>空想</b><small>VOIDIA / 点阵工作台</small></span>
+      <span class="brand-copy"><b>Voidia</b><small>FIELD GRID / 点阵工作台</small></span>
     </div>
     <div class="window-drag" id="windowDrag" title="拖动窗口" aria-hidden="true"></div>
     <nav class="tabs" id="tabs" aria-label="工作台模块"></nav>
     <div class="top-right">
       <button type="button" class="xray-open" id="xrayBtn" title="Context X-Ray 上下文透视" aria-controls="xrayDrawer" aria-expanded="false"><span class="icon-slot" id="xrayIcon" aria-hidden="true"></span><span>X-RAY</span></button>
       <div class="persona-switch" role="radiogroup" aria-label="人格视图">
-        <button type="button" role="radio" data-view="voidia" aria-checked="true">VOIDIA</button>
+        <button type="button" role="radio" data-view="prts" aria-checked="true">Voidia</button>
         <button type="button" role="radio" data-view="priestess" aria-checked="false">普瑞赛斯</button>
       </div>
       <span class="link-chip" id="linkChip"><i aria-hidden="true"></i><span id="linkText">连接中</span></span>
@@ -53,7 +53,7 @@
       <header class="comms-head">
         <div class="pixel-avatar" aria-hidden="true"><canvas id="avatarMark" width="28" height="28"></canvas></div>
         <div class="comms-meta">
-          <b id="commName">VOIDIA</b>
+          <b id="commName">Voidia</b>
           <span id="commSession">SESSION —</span>
         </div>
         <div class="comms-actions">
@@ -68,7 +68,7 @@
         <div class="attachments hidden" id="attachments"></div>
         <div class="composer">
           <button type="button" class="icon-btn attach-btn" id="attachBtn" title="附加文件" aria-label="附加文件"><span class="icon-slot" id="attachIcon" aria-hidden="true"></span></button>
-          <textarea id="input" rows="1" placeholder="向 VOIDIA 下达指令…" autocomplete="off" spellcheck="false" aria-label="输入消息"></textarea>
+          <textarea id="input" rows="1" placeholder="向 Voidia 下达指令…" autocomplete="off" spellcheck="false" aria-label="输入消息"></textarea>
           <button type="button" class="send-btn" id="sendBtn" title="发送 (Enter)" aria-label="发送"><span class="icon-slot" id="sendIcon" aria-hidden="true"></span></button>
         </div>
         <div class="composer-meta"><span id="hint">Enter 发送 · Shift+Enter 换行 · / 命令</span><span id="charCount"></span></div>

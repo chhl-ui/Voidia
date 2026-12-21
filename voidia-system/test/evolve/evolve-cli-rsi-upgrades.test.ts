@@ -66,7 +66,7 @@ test('CLI1 capture-private 支持 dry-run、写隔离目录并拦截受保护输
         { seq: 1, toolName: 'write', ok: true, durationMs: 20 },
         { seq: 2, toolName: 'pwsh', ok: false, errorCode: 'PWSH_EXIT_NONZERO', durationMs: 300 },
       ],
-      transcriptRef: 'C:/voidia-data/sessions/secret.jsonl',
+      transcriptRef: 'C:/prts-data/sessions/secret.jsonl',
       createdAtMs: 1000,
     })
     src.record({
@@ -93,7 +93,7 @@ test('CLI1 capture-private 支持 dry-run、写隔离目录并拦截受保护输
         { seq: 1, toolName: 'write', ok: true, durationMs: 18 },
         { seq: 2, toolName: 'read', ok: true, durationMs: 12 },
       ],
-      transcriptRef: 'C:/voidia-data/sessions/secret.jsonl',
+      transcriptRef: 'C:/prts-data/sessions/secret.jsonl',
       createdAtMs: 2000,
     })
   } finally {
@@ -114,7 +114,7 @@ test('CLI1 capture-private 支持 dry-run、写隔离目录并拦截受保护输
 
   // 拒绝把 --out-data-root 指向受保护生产目录
   await assert.rejects(
-    () => evolveCommand(['capture-private', '--data-root', srcRoot, '--out-data-root', 'C:\\voidia-data\\leak']),
+    () => evolveCommand(['capture-private', '--data-root', srcRoot, '--out-data-root', 'C:\\prts-data\\leak']),
     /protected path/,
   )
 

@@ -1,6 +1,6 @@
 # M4-3 / B1 R4 · 规范化后剩余验收（2026-12-15）
 
-**结论：R4 剩余验收已在规范化后的 VOIDIA 上完成。** 新跑 B0 12 题 **12/12**；准入全通道 token 扫描 **零命中**；五类真机负例（无授权、错误镜头、启动失败、模型中断、用户已有守护）均通过；smoke **2/2**、3+3 冷启动 **6/6** 重新通过。**R0 的历史证据目录 OS 级访问限制与对外脱敏副本已于 2026-12-16 完成（见 [R0 证据收口报告](m4-3-r0-evidence-closeout-2026-12-16.md)），R0–R4 整改与验收全部收口。** 6/6 是小样本准入，不推算长期可靠率；官方 Terminal-Bench、M5 仍不在本轮。
+**结论：R4 剩余验收已在规范化后的 Voidia 上完成。** 新跑 B0 12 题 **12/12**；准入全通道 token 扫描 **零命中**；五类真机负例（无授权、错误镜头、启动失败、模型中断、用户已有守护）均通过；smoke **2/2**、3+3 冷启动 **6/6** 重新通过。**R0 的历史证据目录 OS 级访问限制与对外脱敏副本已于 2026-12-16 完成（见 [R0 证据收口报告](m4-3-r0-evidence-closeout-2026-12-16.md)），R0–R4 整改与验收全部收口。** 6/6 是小样本准入，不推算长期可靠率；官方 Terminal-Bench、M5 仍不在本轮。
 
 - 规范化基线：`af7c457`；B0 新批次在它之后立即运行，产品源码即该规范化版本。
 - R4 harness 相关提交：`6e01436`（准入门禁与负例路径）、`61e9010`（中断触发修正）、`c69a31c`（spill 回执恢复）；三者只改 `scripts/` 与 `test/scripts/`，**未改 `src/` 产品代码**。
@@ -10,12 +10,12 @@
 
 - `npm run typecheck`：0 errors（最终 harness 提交后复跑）。
 - `npm run verify:platform`：**22/22 PASS**（19.4s；规范化基线后运行）。
-- `npm test` 规范化基线：**410 文件 / 2,160 用例全过，0 失败，0 跳过，453.2s**（日志 `C:\voidia-benchmark\b1-remediation-20261215\normalization-20261215\r4-normalized-full-test.log`）。
+- `npm test` 规范化基线：**410 文件 / 2,160 用例全过，0 失败，0 跳过，453.2s**（日志 `C:\prts-benchmark\b1-remediation-20261215\normalization-20261215\r4-normalized-full-test.log`）。
 - 最终 harness 提交后的全量测试与 docs 检查见文末“最终验证”。
 
 ## B0：新开批次 12 题
 
-命令：`node scripts/run-b0-harness-compare.mjs --out=C:/voidia-benchmark/b0-voidia-normalized-r4-20261215 --harness=voidia --workroot=.../work`，题目、提示、模型（deepseek-flash）、240s/题与评分口径沿用冻结 B0；**全新输出目录、未复用旧结果**。
+命令：`node scripts/run-b0-harness-compare.mjs --out=C:/prts-benchmark/b0-voidia-normalized-r4-20261215 --harness=prts --workroot=.../work`，题目、提示、模型（deepseek-flash）、240s/题与评分口径沿用冻结 B0；**全新输出目录、未复用旧结果**。
 
 | 指标 | 规范化后新批次 | 上轮 thin 自动档（对照） |
 | --- | ---: | ---: |
@@ -32,7 +32,7 @@
 
 逐题：R01 31.1s/13 tools、R02 16.3s/9、R04 38.3s/17、R05 19.4s/14、R06 6.2s/4、R07 27.4s/7、R08 13.9s/6、D01 12.4s/8、D02 14.3s/9、D03 12.8s/5、D04 9.7s/10、D06 11.1s/8，全部 `passed=true`。成本公式沿用 `(未缓存×1 + cache×0.02 + 输出×4)/1e6`，为闲时等值，不是官方账单。
 
-证据：`C:\voidia-benchmark\b0-voidia-normalized-r4-20261215\`（`results\`、`work\`、`summary.json`、控制台日志 `...\normalization-20261215\b0-normalized-console.log`）。
+证据：`C:\prts-benchmark\b0-voidia-normalized-r4-20261215\`（`results\`、`work\`、`summary.json`、控制台日志 `...\normalization-20261215\b0-normalized-console.log`）。
 
 ## 准入全通道 token 扫描
 
@@ -59,7 +59,7 @@
 - **导出**：`voidia archive export` 的 10 个导出文件；
 - **工作区/报告**：模型写的 `out/result.json`、`out/report.md`、`run.json`、`verification.json`、`deliverables-check.json`。
 
-证据：`C:\voidia-benchmark\b1-remediation-20261215\r4-normalized-admission\<runId>\admission-scan.json`、`audit\model-requests.jsonl`、`export\`。汇总 `...\normalization-20261215\r4-normalized-summary.json`。
+证据：`C:\prts-benchmark\b1-remediation-20261215\r4-normalized-admission\<runId>\admission-scan.json`、`audit\model-requests.jsonl`、`export\`。汇总 `...\normalization-20261215\r4-normalized-summary.json`。
 
 > 强制低 spill 阈值第一次运行（`r4-r3-thick-biconvex-20261215150929-7cfa1f`）暴露的是 **runner 兼容缺口**：`first_order` 回执被 spill 成截断预览，旧 runner 只解析 journal 预览字符串，因而 verification 失败；已用 `c69a31c` 增加「仅在 `voidia-spill` 根内按指针恢复完整回执」并重跑通过。该失败现场保留，未计为通过。
 
@@ -73,7 +73,7 @@
 | 错误镜头 | `r4-wrong-lens-b1-2-singlet-20261215150025-n02` | owner 配置存在但 `lensSha256` 是另一镜头；启动日志 `source lens hash mismatch at startup` 拒绝注册；工具清单不含入口，7 attempts、first_order 0 次；模型如实失败。 |
 | 启动失败 | `r4-startup-fail-b1-2-singlet-20261215150025-n03` | 真实 daemon 启动，仅本子进程 `ANSYSLMD_LICENSE_FILE=1055@127.0.0.1:1` 隔离故障注入；`first_order` 回执 `CLI exit 1 ... ZOS-API 许可校验未通过: Unknown`；模型未伪造，交付 `passed:false`；12 attempts。 |
 | 模型中断 | `r4-interrupt-b1-2-singlet-20261215150025-n04b` | 私有端点发布 300ms 且 `first_order` 进行中，由 **owner-v2 `stop S1`** 中断；native `interrupted=1, completed=0`，工具回执 `zemax_readonly: cancelled`；**runtime bridge 在 harness S2 前已清 0 端点 / 0 新 OpticStudio**；未要求模型 release（`releaseConfirmed=false` 属预期）。 |
-| 用户已有守护 | `r4-existing-b1-2-singlet-20261215150801-84bf04`（`r4-normalized-existing-daemon\`） | 先用真实 `zemax-cli` 启动独立用户 daemon（PID 25488 及其 OpticStudio）；VOIDIA 仍独立完成正常盲测（12 attempts、first_order 成功、模型 release 确认）。运行前后用户端点字节、token 哈希、端口不变，status 均成功，用户 PID 仍存活；VOIDIA 未留新 OpticStudio。**验证结束后才由测试方停止用户 daemon**，PID 清空。 |
+| 用户已有守护 | `r4-existing-b1-2-singlet-20261215150801-84bf04`（`r4-normalized-existing-daemon\`） | 先用真实 `zemax-cli` 启动独立用户 daemon（PID 25488 及其 OpticStudio）；Voidia 仍独立完成正常盲测（12 attempts、first_order 成功、模型 release 确认）。运行前后用户端点字节、token 哈希、端口不变，status 均成功，用户 PID 仍存活；Voidia 未留新 OpticStudio。**验证结束后才由测试方停止用户 daemon**，PID 清空。 |
 
 补充：中断首次尝试 `...-n04` 因 watcher 只读轮询 native journal 未捕捉到 `first_order`，实际正常完成并被门禁判失败（保留为失败样本）；`61e9010` 改为在真实私有端点存活 300ms 后触发 S1，`n04b` 通过。
 
@@ -96,7 +96,7 @@ Electron 均值 26.841s，预检均值 0.371s。全部 6 轮 `assessment.ok=true
 - `61e9010` fix(r4): trigger interrupt from live private endpoint
 - `c69a31c` fix(r4): verify full receipt recovered from spill
 - 新增/修改：`scripts/lib/r4-admission-scan.mjs`、`scripts/lib/r4-fetch-audit.mjs`、`scripts/run-r4-admission-scan.mjs`、`scripts/run-r4-existing-daemon-case.mjs`、`scripts/run-r4-zemax-trial.mjs`、`scripts/lib/r4-zemax-trial.mjs`、`scripts/lib/r4-zemax-trial.d.mts`、`scripts/lib/b1-evidence.mjs`、`test/scripts/r4-zemax-trial.test.ts`、`test/scripts/r4-admission-scan.test.ts`。
-- 总汇总：`C:\voidia-benchmark\b1-remediation-20261215\normalization-20261215\r4-normalized-summary.json`。
+- 总汇总：`C:\prts-benchmark\b1-remediation-20261215\normalization-20261215\r4-normalized-summary.json`。
 - 账本同步：[整改实施进度](m4-3-b1-remediation-progress-2026-12-15.md)、[TODO](../TODO.md)、[README](../../README.md)；本地交接 `docs/handoffs/HANDOFF-20261215-session-cj.md`。
 
 ## 仍未完成 / 不宣称
@@ -109,7 +109,7 @@ Electron 均值 26.841s，预检均值 0.371s。全部 6 轮 `assessment.ok=true
 
 ## 最终验证
 
-- 最终 harness 提交 `c69a31c` 后 `npm test`：**411 文件 / 2,165 用例全过，0 失败，0 取消，0 跳过，440.2s**（日志 `C:\voidia-benchmark\b1-remediation-20261215\normalization-20261215\r4-final-full-test.log`）；新增 2 个 scanner 测试与 3 个 R4 helper 测试。
+- 最终 harness 提交 `c69a31c` 后 `npm test`：**411 文件 / 2,165 用例全过，0 失败，0 取消，0 跳过，440.2s**（日志 `C:\prts-benchmark\b1-remediation-20261215\normalization-20261215\r4-final-full-test.log`）；新增 2 个 scanner 测试与 3 个 R4 helper 测试。
 - `npm run typecheck`：0 errors。
 - `npm run verify:platform`：**22/22 PASS**（18.8s）；`npm run docs:check`：**files=147 · checked=356 · broken=0**（含后续定位文档）。
 - 最终 `git status` 在文档提交前仅含本轮文档改动；R4 运行全部记录 `dirty=false`（正例 `c69a31c`；负例 `6e01436`/`61e9010`，产品源码同为规范化版）。

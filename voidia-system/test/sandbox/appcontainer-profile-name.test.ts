@@ -13,10 +13,10 @@ import {
 } from '../../src/sandbox/provider.ts'
 
 type Env = Record<string, string | undefined>
-const TEST_NAME = 'VOIDIA.Sandbox.Test-'
+const TEST_NAME = 'Voidia.Sandbox.Test-'
 
 test('B1 覆盖值两端的制表符/换行也被裁掉（不只是空格）', () => {
-  assert.equal(appContainerProfileName({ VOIDIA_APPCONTAINER_PROFILE_NAME: '\t VOIDIA.X \r\n' } as Env), 'VOIDIA.X')
+  assert.equal(appContainerProfileName({ VOIDIA_APPCONTAINER_PROFILE_NAME: '\t Voidia.X \r\n' } as Env), 'Voidia.X')
 })
 
 test('B2 覆盖值只有制表符/换行也算没给，回落默认', () => {
@@ -54,14 +54,14 @@ test('B6 无原型对象与原型链键名都不影响解析', () => {
   assert.ok(appContainerProfileName(bare).startsWith(TEST_NAME))
 
   // constructor / __proto__ 作为键名不能被当成「已知的 profile 名」而误命中。
-  const tricky = { constructor: 'VOIDIA.Bogus', __proto__: 'VOIDIA.Bogus' } as unknown as Env
+  const tricky = { constructor: 'Voidia.Bogus', __proto__: 'Voidia.Bogus' } as unknown as Env
   assert.equal(appContainerProfileName(tricky), VOIDIA_APPCONTAINER_PROFILE)
 })
 
 test('B7 覆盖值只裁空白、不做二次加工（自带 .Test- 也原样返回）', () => {
   assert.equal(
-    appContainerProfileName({ VOIDIA_APPCONTAINER_PROFILE_NAME: ' VOIDIA.Sandbox.Test-1 ' } as Env),
-    'VOIDIA.Sandbox.Test-1',
+    appContainerProfileName({ VOIDIA_APPCONTAINER_PROFILE_NAME: ' Voidia.Sandbox.Test-1 ' } as Env),
+    'Voidia.Sandbox.Test-1',
   )
 })
 

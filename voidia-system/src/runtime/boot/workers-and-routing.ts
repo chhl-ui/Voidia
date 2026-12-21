@@ -52,6 +52,7 @@ import {
 import { createWorkerRouteResolver, type WorkerRouteResolver } from '../workers/worker-routing.ts'
 import type { DisposeRegistry } from './disposables.ts'
 import type { RuntimeHostSeam } from './host-seam.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface WireWorkersAndRoutingInput {
   host: RuntimeHostSeam
@@ -158,7 +159,7 @@ export function wireWorkersAndRouting(input: WireWorkersAndRoutingInput): Worker
         workspace,
         dataRoot,
         provider: 'deepseek-official',
-        model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+        model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
         resolveWorkerRoute: workerRouteResolver,
         onSessionRoute: onWorkerSessionRoute,
         arbiter,
@@ -182,7 +183,7 @@ export function wireWorkersAndRouting(input: WireWorkersAndRoutingInput): Worker
     workspace,
     dataRoot,
     provider: 'deepseek-official',
-    model: process.env.VOIDIA_LLM_MODEL ?? 'deepseek-flash',
+    model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
     resolveWorkerRoute: workerRouteResolver,
     onSessionRoute: onWorkerSessionRoute,
     arbiter,

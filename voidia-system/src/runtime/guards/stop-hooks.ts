@@ -29,7 +29,7 @@ export function createStopHooks(ctx: StopHooksCtx): {
       if (!jobs) throw new Error('stop-hooks: ctx.jobs service not mounted')
       const errors: unknown[] = []
       for (const j of jobs.list()) {
-        try { jobs.kill(j.id, undefined, 'voidia stop') } catch (e) { errors.push(e) }
+        try { jobs.kill(j.id, undefined, 'prts stop') } catch (e) { errors.push(e) }
       }
       if (errors.length) throw new AggregateError(errors, `killAllJobs: ${errors.length} job kill(s) failed`)
     },

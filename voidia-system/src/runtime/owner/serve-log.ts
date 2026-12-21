@@ -9,6 +9,7 @@
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { format } from 'node:util'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 
@@ -30,7 +31,7 @@ export interface ServeFileLogger {
 
 export function installServeFileLogger(opts: ServeFileLoggerOptions): ServeFileLogger {
   const env = opts.env ?? process.env
-  const enabled = env.VOIDIA_SERVE_LOG !== 'off'
+  const enabled = readVoidiaEnv(env, 'VOIDIA_SERVE_LOG') !== 'off'
   const maxBytes = Math.max(128, opts.maxBytes ?? DEFAULT_MAX_BYTES)
   const logPath = join(opts.dataRoot, 'serve.log')
   const backupPath = join(opts.dataRoot, 'serve.log.1')

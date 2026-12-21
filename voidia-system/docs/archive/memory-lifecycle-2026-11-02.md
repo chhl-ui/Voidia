@@ -85,7 +85,7 @@
 | `RETIRE_IMPORTANCE_FLOOR` | 0.05 | 默认 0.5 落到 0.05 需 ≈598 天 |
 | `RETIRE_MIN_AGE_DAYS` | 90 | 与阈值独立：显式传低 importance 的新事实不得被立刻误杀 |
 
-退役的筛选条件（`retireFacts`）：`scope='voidia'`、`origin='live'`、
+退役的筛选条件（`retireFacts`）：`scope='prts'`、`origin='live'`、
 `deleted_at_ms IS NULL`、`retired_at_ms IS NULL`、`retention_class <> 'permanent'`、
 `recorded_at_ms <= now - 90d`。满足后再按折算值 `< 0.05` 精判。
 
@@ -111,13 +111,13 @@
 ## 复现命令
 
 ```sh
-cd /c/voidia-system
+cd /c/prts-system
 
 node --disable-warning=ExperimentalWarning --test test/memory/lifecycle.test.ts   # 10 passed
 npm test                                                                          # 301 passed
 npx tsc -p .
 ```
 
-真机库现状（`C:\voidia-benchmark\memory-s.sqlite`）：`mem_facts = 0`、`mem_turns = 246,607`、
+真机库现状（`C:\prts-benchmark\memory-s.sqlite`）：`mem_facts = 0`、`mem_turns = 246,607`、
 `mem_vectors` 267 条全为 profile。fact 为空意味着退役作业在真机上**无对象可动**，
 `retireFacts()` 会返回 `scanned: 0`。

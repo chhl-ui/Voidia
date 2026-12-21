@@ -1,6 +1,6 @@
 /**
  * A11 完整备份恢复与核心组件替换演练冻结套件验收脚本（10/10）：
- * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\voidia-data；
+ * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\prts-data；
  * - 覆盖全 10 库（6 链库 + kb + proactive + reminders + cost）加密增量灾备/还原/明文归档往返、
  *   以及模型提供方切换（deepseek <-> strata）与生成适配器替换演练。
  */
@@ -91,8 +91,8 @@ function seedFullDataRoot(dataRoot, wsDir) {
 
   const persona = PersonaStore.open(join(dataRoot, 'persona.sqlite'))
   try {
-    persona.define(OWNER, { preset: 'voidia', core: '你是 VOIDIA。', style: '冷静、严谨' })
-    persona.switchTo(OWNER, 'voidia')
+    persona.define(OWNER, { preset: 'prts', core: '你是 Voidia。', style: '冷静、严谨' })
+    persona.switchTo(OWNER, 'prts')
   } finally { persona.close() }
 
   const skills = SkillStore.open(join(dataRoot, 'skills.sqlite'))
@@ -383,7 +383,7 @@ const report = {
   results,
 }
 
-const outPath = process.env.A11_OUT ?? 'C:/voidia-benchmark/migration-a11-2026-11-24/verify-result.json'
+const outPath = process.env.A11_OUT ?? 'C:/prts-benchmark/migration-a11-2026-11-24/verify-result.json'
 mkdirSync(join(outPath, '..'), { recursive: true })
 writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8')
 console.log(`[A11] ${verdict}: ${passed}/${report.total} passed -> ${outPath}`)

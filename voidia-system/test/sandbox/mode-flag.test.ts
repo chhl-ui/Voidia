@@ -15,8 +15,8 @@ function confine(mode: 'read-only' | 'workspace-write') {
   return confineArgv(['pwsh', '-NoProfile', '-Command', 'echo hi'], {
     mode,
     workspaceRoot: 'C:\\ws',
-    profile: 'VOIDIA.Test',
-    runnerPath: 'C:\\voidia-system\\src\\sandbox\\runner.ts',
+    profile: 'Voidia.Test',
+    runnerPath: 'C:\\prts-system\\src\\sandbox\\runner.ts',
   })
 }
 
@@ -50,5 +50,5 @@ test('parseRunnerArgv 拒绝未知 --mode（fail-closed，不静默当 workspace
 test('confine 与 runner 两端 --mode 对得上（往返一致）', () => {
   const parsed = parseRunnerArgv(confine('read-only').argv)
   assert.equal(parsed.mode, 'read-only')
-  assert.equal(parsed.profile, 'VOIDIA.Test')
+  assert.equal(parsed.profile, 'Voidia.Test')
 })

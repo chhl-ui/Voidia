@@ -12,6 +12,7 @@
  */
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { resolveVoidiaDir } from '../core/env-compat.ts'
 import {
   loadFrozenDataset,
   runSingleE2ETask,
@@ -312,7 +313,7 @@ export function evaluateCharterParallelGate(
 export async function runPairedExplorationAB(
   opts: RunPairedExplorationABOptions,
 ): Promise<PairedExplorationABReport> {
-  const frozenPath = resolve(opts.frozenPath ?? 'C:/voidia-system/bench/exploration-ab-frozen.json')
+  const frozenPath = resolve(opts.frozenPath ?? `${resolveVoidiaDir('system').replace(/\\/g, '/')}/bench/exploration-ab-frozen.json`)
   const ds = loadFrozenDataset(frozenPath)
   const sandbox: E2ESandbox = opts.sandbox ?? 'local'
   const exploreMode: ExplorePromptMode = opts.exploreMode ?? 'optional'

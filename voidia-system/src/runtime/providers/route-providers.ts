@@ -15,6 +15,7 @@ import { resolveActiveModelPrice, type PriceTable } from '../../cost/index.ts'
 import { isLocalLoopbackBaseUrl } from './anthropic-sse-compat.ts'
 import { resolveProfile } from './model-profile.ts'
 import { isPlaceholderApiKey } from './placeholder-key.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export { isPlaceholderApiKey }
 
@@ -50,7 +51,7 @@ export interface ResolveCloudApiKeyOptions {
  */
 export function resolveCloudApiKey(opts: ResolveCloudApiKeyOptions = {}): string | undefined {
   const env = opts.env ?? process.env
-  const explicit = opts.credentials?.VOIDIA_CLOUD_API_KEY ?? env.VOIDIA_CLOUD_API_KEY
+  const explicit = opts.credentials?.VOIDIA_CLOUD_API_KEY ?? readVoidiaEnv(env, 'VOIDIA_CLOUD_API_KEY')
   if (!isPlaceholderApiKey(explicit)) return explicit!.trim()
 
   if (typeof opts.dataRoot === 'string' && opts.dataRoot.trim() !== '') {
@@ -93,12 +94,13 @@ export function resolveRouteEndpoints(opts: {
   const localProfile = resolveProfile('strata')
   const cloudProfile = resolveProfile('deepseek')
   const localBaseUrl = (
-    env.VOIDIA_LOCAL_BASE_URL?.trim()
+    readVoidiaEnv(env, 'VOIDIA_LOCAL_BASE_URL')?.trim()
     || (primaryIsLocal ? env.DEEPSEEK_BASE_URL?.trim() : undefined)
     || localProfile.baseUrl
   )
-  const localModel = opts.localModel?.trim() || env.VOIDIA_LOCAL_MODEL?.trim() || (primaryIsLocal && env.VOIDIA_LLM_MODEL?.trim() ? env.VOIDIA_LLM_MODEL.trim() : localProfile.model)
-  const cloudModel = opts.cloudModel?.trim() || env.VOIDIA_CLOUD_MODEL?.trim() || (!primaryIsLocal && env.VOIDIA_LLM_MODEL?.trim() ? env.VOIDIA_LLM_MODEL.trim() : 'deepseek-flash')
+  const llmModelEnv = readVoidiaEnv(env, 'VOIDIA_LLM_MODEL')?.trim()
+  const localModel = opts.localModel?.trim() || readVoidiaEnv(env, 'VOIDIA_LOCAL_MODEL')?.trim() || (primaryIsLocal && llmModelEnv ? llmModelEnv : localProfile.model)
+  const cloudModel = opts.cloudModel?.trim() || readVoidiaEnv(env, 'VOIDIA_CLOUD_MODEL')?.trim() || (!primaryIsLocal && llmModelEnv ? llmModelEnv : 'deepseek-flash')
 
   return {
     primaryIsLocal,
@@ -167,7 +169,7 @@ export function registerComplementaryRouteProviders(
 
   registerOne({
     provider: VOIDIA_CLOUD_PROVIDER,
-    providerName: 'DeepSeek Cloud (VOIDIA)',
+    providerName: 'DeepSeek Cloud (Voidia)',
     baseURL: deps.endpoints.cloudBaseUrl,
     defaultContextWindow: deps.endpoints.cloudContextWindow,
     defaultModelId: deps.endpoints.cloudModel,
@@ -178,7 +180,7 @@ export function registerComplementaryRouteProviders(
 
   registerOne({
     provider: VOIDIA_LOCAL_PROVIDER,
-    providerName: 'Local Strata · Qwen4 (VOIDIA)',
+    providerName: 'Local Strata · Qwen4 (Voidia)',
     baseURL: deps.endpoints.localBaseUrl,
     defaultContextWindow: deps.endpoints.localContextWindow,
     defaultModelId: deps.endpoints.localModel,

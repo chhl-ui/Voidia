@@ -1,8 +1,8 @@
 /**
- * VOIDIA 零依赖富文本 Markdown / 代码高亮 / 原生 MathML 渲染器。
+ * Voidia 零依赖富文本 Markdown / 代码高亮 / 原生 MathML 渲染器。
  *
  * 兼容：
- * - Electron 渲染进程（挂载 `window.VOIDIAMarkdown`）
+ * - Electron 渲染进程（挂载 `window.VoidiaMarkdown`）
  * - Node CommonJS 单元测试（`module.exports`）
  *
  * 安全纪律：
@@ -853,5 +853,5 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api
-  if (root) root.VOIDIAMarkdown = api
+  if (root) root.VoidiaMarkdown = api
 })(typeof window !== 'undefined' ? window : globalThis)

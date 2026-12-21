@@ -79,7 +79,7 @@ export function createSpillPolicy(deps: SpillPolicyDeps): SpillPolicy {
         if (input.isError) return undefined
         // read 自身不卸载：否则「读 spill 文件」的结果又被 spill，无限套娃。
         if (input.toolName === 'read') return undefined
-        // 会话 id 缺失：不 invent 一个共享目录去落盘（VOIDIA 有 sessionId 空串历史）。
+        // 会话 id 缺失：不 invent 一个共享目录去落盘（Voidia 有 sessionId 空串历史）。
         if (input.sessionId === '') {
           if (!warnedEmptySession) {
             warnedEmptySession = true

@@ -16,6 +16,7 @@
  * - 未开启（`enabled: false`，例如纯 DeepSeek 云端）时所有操作零阻塞退化为直通。
  */
 import { readLocalFallback, readProfileIfPresent } from '../providers/model-profile.ts'
+import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export interface LocalGpuMutexOptions {
   /** 是否开启后台容量锁，默认 true。 */
@@ -80,7 +81,7 @@ function normalizeBackgroundSlots(raw: unknown): number {
 export function resolveLocalGpuBackgroundSlots(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const raw = env.VOIDIA_GPU_BACKGROUND_SLOTS?.trim()
+  const raw = readVoidiaEnv(env, 'VOIDIA_GPU_BACKGROUND_SLOTS')?.trim()
   if (raw === undefined || raw === '') return DEFAULT_LOCAL_GPU_BACKGROUND_SLOTS
   return normalizeBackgroundSlots(Number(raw))
 }
@@ -230,7 +231,7 @@ export function shouldEnableLocalGpuMutex(
   dataRoot: string,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  const raw = env.VOIDIA_GPU_MUTEX?.trim().toLowerCase()
+  const raw = readVoidiaEnv(env, 'VOIDIA_GPU_MUTEX')?.trim().toLowerCase()
   if (raw === 'off' || raw === '0' || raw === 'false') return false
   if (raw === 'on' || raw === '1' || raw === 'true') return true
 

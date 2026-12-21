@@ -1,7 +1,7 @@
 [
   {
     "file": "a-mission-deck.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\a-mission-deck.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\a-mission-deck.html",
     "name": "A · 任务甲板",
     "state": null,
     "size": "1440x900",
@@ -13,7 +13,7 @@
   },
   {
     "file": "b-evidence-dossier.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\b-evidence-dossier.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\b-evidence-dossier.html",
     "name": "B · 证据卷宗",
     "state": null,
     "size": "1440x900",
@@ -25,7 +25,7 @@
   },
   {
     "file": "c-duet.png",
-    "target": "C:\\voidia-desktop\\docs\\m4\\directions\\c-duet.html",
+    "target": "C:\\prts-desktop\\docs\\m4\\directions\\c-duet.html",
     "name": "C · 双仪同席",
     "state": null,
     "size": "1440x900",

@@ -1,4 +1,4 @@
-# VOIDIA 桌面端 · M4 重构实现
+# Voidia 桌面端 · M4 重构实现
 
 > **历史记录（2026-12-14）**：本页记录暗色 PIXEL//OPS 的首版 M4 重构，仍保留用于追溯。当前默认桌面已于 2026-12-16 重构为冷灰白 FIELD GRID；当前设计、六项帧动效与最新验证以 [DESIGN.md](../../DESIGN.md) 和 [field-grid-implementation.md](./field-grid-implementation.md) 为准。本页及 `pixel-implementation.md` 中的 605px 对话栏、青柠/玫瑰色与 56px 顶栏均为当时数据。
 
@@ -23,7 +23,7 @@
 - **默认入口切换**：`main.cjs` 默认 `THEME='pixel'`，`IS_PIXEL` 分支加载 `renderer/pixel/index.html`、标题栏 overlay 高度 56、默认窗口 1440×900（min 960×600）。`theme-chrome.cjs` 登记 `pixel` 配色。旧主题只有显式 `--theme=glass|arknights|endfield` 时才走冻结分支。
 - **真实 owner 通道**：新 UI 仍只经 preload 暴露的 `window.voidia`：`onPush` / `ready` / `query` / `mutate` / `send` / `answer` / `abort` / `chrome` / 附件与工作区 IPC。没有扩权，也没有绕开 owner/mutate。
 - **10 个功能面**：总览、任务、记忆/知识/意图/MCP、主动与留言、演进资产、设备孪生、哨兵、运行/会话、探索/后台、文件。核心直操见 `pixel-implementation.md` 的覆盖表。
-- **双人格**：同一结构，`body[data-view="priestess"]` 只覆盖令牌；VOIDIA 为石墨+青柠，普瑞赛斯为偏紫近黑+玫瑰粉。`persona.switch` 走 owner 直操，两个人格各留 stream。
+- **双人格**：同一结构，`body[data-view="priestess"]` 只覆盖令牌；Voidia 为石墨+青柠，普瑞赛斯为偏紫近黑+玫瑰粉。`persona.switch` 走 owner 直操，两个人格各留 stream。
 - **对话栏加大且可调**：默认 `clamp(440px, 42vw, 720px)`（1440 下约 605px，原实现是固定 384px 的右侧小栏）；新增 7px 可拖拽分隔线、双击复位、键盘左右调宽、`Ctrl+\` 与 COMMS 头部 ⤢ 的整窗对话模式；主舞台用容器查询在变窄时自动折叠双列。
 - **对话与控制**：流式 delta / host / turn-end / 工具 call→result 配对 / 审批 `Y/N` 与按钮 / 命令面板 / 附件选择与拖拽 / 自动增高 composer / 超时和错误提示 / 状态栏连接态。
 
@@ -31,7 +31,7 @@
 
 ### 自动化测试
 
-在 `C:\voidia-desktop`：
+在 `C:\prts-desktop`：
 
 ```powershell
 npm test
@@ -47,7 +47,7 @@ npm test
 
 ```powershell
 Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
-cd C:\voidia-desktop
+cd C:\prts-desktop
 node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --shot=.shots\pixel-final
 node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-actions --shot=.shots\pixel-actions-final
 node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-approval --shot=.shots\pixel-approval-final
@@ -98,14 +98,14 @@ node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-
   slash 命令映射、epoch 变更回退、main 不再依赖 v1）。另做了一次真实 `chat-serve` 子进程 smoke：
   连接 + `query tasks` + `/task` → `state.patch task.create` + host 回执 + 新任务 active 绑定当前会话。
 - **真实 Electron 全链路复跑（2026-12-15 00:48–00:51）**：
-  - 用 `chat-supervisor.ts` 起真实生产数据根（`VOIDIA_DATA_ROOT=C:\voidia-data`、
+  - 用 `chat-supervisor.ts` 起真实生产数据根（`VOIDIA_DATA_ROOT=C:\prts-data`、
     `VOIDIA_SANDBOX_BACKEND=appcontainer`），等待 `owner-v2.endpoint`/`supervisor.endpoint` 发布。
-  - `electron . --shot=.shots\real-v2-overview-20261215.png`：exit 0，日志 `已接入 Owner v2（C:\voidia-data）`；
+  - `electron . --shot=.shots\real-v2-overview-20261215.png`：exit 0，日志 `已接入 Owner v2（C:\prts-data）`；
     截图 1440×900 显示 `已接入 / 待命`、model `DeepSeek 官方（1M 上下文）· deepseek-chat`、
     ROUTE `CLOUD`、sandbox `workspace-write`、cost cap、`continue/session` 等真实数据面板渲染正常。
-  - `electron . "--autoprompt=请只回复：VOIDIA-V2-OK。不要调用任何工具，不要创建任务。"`：
-    exit 0；日志收到 ephemeral delta `VOIDIA-V2-OK`、`turn-end`、`status idle`，随后自动退出。
-    之后用桌面 `owner-v2-client` 查询真实 `transcript`：2 turns = user 该提示 + assistant `VOIDIA-V2-OK`；
+  - `electron . "--autoprompt=请只回复：Voidia-V2-OK。不要调用任何工具，不要创建任务。"`：
+    exit 0；日志收到 ephemeral delta `Voidia-V2-OK`、`turn-end`、`status idle`，随后自动退出。
+    之后用桌面 `owner-v2-client` 查询真实 `transcript`：2 turns = user 该提示 + assistant `Voidia-V2-OK`；
     `query cost`：model usd 由 0.083116124 → 0.085769404（+$0.00265328，真实云调用记账）。
   - 用 supervisor owner pipe 发 S2 停机：`{"type":"stopped","id":"…","level":"S2","durationMs":20}`，
     `chat-serve`/`chat-supervisor` 进程退出，owner-v2/supervisor/terminal endpoint 均已清理。
@@ -115,7 +115,7 @@ node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-
     `disableThinking:false`；真实 serve 启动日志已不再报本地事实抽取不可达（详见 voidia-system §7）。
 - **仍待做**：四项透明交互（Context X-Ray 抽屉、30 秒拍板卡、来源硬标签、一键 Undo）、
   v2 下 `tool call` / `action.card` / `run.progress` 的一等事件、`/dispatch --bg/--relay` 旁路、14 天试用。
-  默认模型后端运行数据根 `C:\voidia-data\model-profile.json` 已由 `strata` 改为 `deepseek`
+  默认模型后端运行数据根 `C:\prts-data\model-profile.json` 已由 `strata` 改为 `deepseek`
   （云 DeepSeek 官方 1M），本追加未改代码内默认 profile（本来就是 deepseek）。
 
 ## 追加：A0 模型适配 / A1 透明交互 / A2 过程推送（2026-12-15）
@@ -126,7 +126,7 @@ node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-
   `low/high/max/off` 现在真送到官方云请求体（`thinking` + `reasoning_effort`，off 真关闭思考）；
   `deepseek-flash` 云图像输入打开（`supportsVision:true`，官方端点 + flash 模型才默认判定）。
 - 桌面端可见结果：真实 Electron 首屏 MODEL 显示 `DeepSeek 官方（1M 上下文）· deepseek-flash`；
-  `C:\voidia-desktop\.shots\real-a0a1-overview-20261215.png`（ignored）。
+  `C:\prts-desktop\.shots\real-a0a1-overview-20261215.png`（ignored）。
 
 ### A1 · 四项透明交互（pixel）
 

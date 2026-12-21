@@ -1,7 +1,7 @@
 /**
  * voidia-desktop ↔ voidia-system 所有者通道客户端（协议层，零依赖）。
  *
- * 契约抄自 C:\voidia-system\src\runtime\owner-protocol.ts——桌面 UI 不 import
+ * 契约抄自 C:\prts-system\src\runtime\owner-protocol.ts——桌面 UI 不 import
  * 受保护核心的内部实现，只依赖这条管道协议（「界面与核心通过接口通信」）。
  * 服务端改了词表时来这里对齐。
  *

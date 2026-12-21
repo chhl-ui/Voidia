@@ -1,6 +1,6 @@
 /**
  * A09 前台状态反馈 P95 <= 2s（50 次）与停止 <= 2s 阻断新动作（50 次）验收脚本：
- * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\voidia-data；
+ * - 全程在 os.tmpdir() 隔离目录运行，零写入 C:\prts-data；
  * - 50 次真实命名管道 query(tasks) 实测 P50 / P95 / Max；
  * - 50 次停止实测（3 次 Windows Supervisor S2 + 2 次 S3 挂起整树强杀 + 45 次命名管道 abort + Ledger.stopByOwner）。
  */
@@ -279,7 +279,7 @@ const report = {
   stopResults,
 }
 
-const outPath = process.env.A09_OUT ?? 'C:/voidia-benchmark/responsiveness-a09-2026-11-24/verify-result.json'
+const outPath = process.env.A09_OUT ?? 'C:/prts-benchmark/responsiveness-a09-2026-11-24/verify-result.json'
 mkdirSync(join(outPath, '..'), { recursive: true })
 writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8')
 console.log(
