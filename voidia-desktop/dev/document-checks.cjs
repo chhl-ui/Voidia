@@ -92,3 +92,4 @@ module.exports = async ({js,wait,click,shot,win,write,tile,exists,key,fits,works
   await wait('innerWidth<=960')
   console.log('PASS • Word, PowerPoint pages and Excel sheet selection')
 }
+module.exports.fixtures = fixtures

@@ -1,4 +1,6 @@
-import { memo, useEffect, useRef, useState, type RefObject } from 'react'
+import { memo, useContext, useEffect, useRef, useState, type RefObject } from 'react'
+import { CaptureContext } from '../lib/useDesk'
+import { ProjectContext } from '../lib/useResearch'
 import { renderMarkdownHtml } from '../lib/markdown'
 import { readReply } from '../lib/chatText'
 import type { ChatItem } from '../lib/useComms'
@@ -65,6 +67,8 @@ export const ChatMessage = memo(function ChatMessage({
   onUndoSnapshot?:(snapshotId:string)=>void
 }) {
   const user = item.role==='user'
+  const capture=useContext(CaptureContext)
+  const project=useContext(ProjectContext)
   const author = user ? '我' : persona
   const [feedback,setFeedback] = useState('')
   const timer = useRef<number>(undefined)
@@ -94,6 +98,12 @@ export const ChatMessage = memo(function ChatMessage({
       <button className="message-action" aria-label="引用消息" title="引用整条消息" onClick={()=>onQuote({author,text:item.text})}>
         <Icon name="quote" size={15}/>引用
       </button>
+      {capture && !!item.text && <button className="message-action" aria-label="暂存消息" title="放入思考暂存区"
+        onClick={()=>capture({kind:'message',title:author+' · '+(branchId==='main'?'主干':branchId),text:item.text})}>
+        <Icon name="tray" size={15}/>暂存
+      </button>}
+      {!user && project && answerSeq !== undefined && <button className="message-action" aria-label="从回答记结论" title="附上这条回答的来源"
+        onClick={()=>project.answer(branchId,answerSeq)}><Icon name="book" size={15}/>记结论</button>}
       {!user && onFork && answerSeq !== undefined && (
         <button className="message-action" aria-label="从此分叉" title="从该节点开只读思考分支" onClick={()=>onFork({author,text:item.text,atSeq:answerSeq,branchId})}>
           <Icon name="switch" size={14}/>分叉

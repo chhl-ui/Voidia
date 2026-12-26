@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { QueryWhat, OwnerMutateOp } from '../../shared/protocol.types'
+import { dismissNotice as removeNotice, noticeDurationMs, pruneExpiredNotices, pushNotice, type NoticeAction, type NoticeItem, type NoticeTone } from './notices'
 
 export const pages = {
   overview: ['总览', '工作区', ['cost', 'health', 'continuity', 'proactive']],
   projects: ['项目与会话', '工作区', []],
+  tasks: ['任务账本', '工作区', ['tasks']],
   files: ['文件', '工作区', []],
   whiteboard: ['认知画布', '工作区', []],
+  life: ['生活', '工作区', []],
   memory: ['记忆与提醒', '智能', ['kb', 'intents', 'proactive']],
   explore: ['探索与后台', '智能', ['runs', 'teams', 'background']],
-  sentinel: ['系统与扩展', '系统', ['health', 'assets', 'plugins', 'mcp', 'devices']],
+  sentinel: ['系统与扩展', '系统', ['health', 'assets', 'plugins', 'mcp', 'devices', 'grants', 'tools.catalog']],
 } as const
 export type Page = keyof typeof pages
 export type MemorySubTab = 'memory' | 'kb' | 'intents' | 'proactive'
@@ -26,7 +29,7 @@ export type Link = 'up' | 'retry' | 'down'
 export type Preset = 'priestess' | 'prts'
 type OnResult = (error?: string) => void
 export type Mutate = (op: OwnerMutateOp, args: Record<string,unknown>, done?: OnResult) => void
-export type Submit = (text:string, attachments?:unknown[], opts?:{ branch?: string }) => Promise<unknown>
+export type Submit = (text:string, attachments?:unknown[], opts?:{ branch?: string;expectedSession?:string }) => Promise<unknown>
 export const healthLabels = { healthy: '正常', degraded: '需关注', critical: '异常' }
 export const sessionName = (s: any) => s.title || s.preview || (s.turnCount ? s.sessionId : '新会话')
 export function when(ms?: number) {
@@ -45,8 +48,27 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
   const [data, setData] = useState<Partial<Record<QueryWhat,any>>>({})
   const [loading, setLoading] = useState(false)
   const [changing, setChanging] = useState(false)
-  const [notice, notify] = useState('')
+  const [notices, setNotices] = useState<NoticeItem[]>([])
+  const [updatedAt, setUpdatedAt] = useState(0)
+  const notify = useCallback((text: string, tone?: NoticeTone, action?: NoticeAction) => {
+    const trimmed = String(text ?? '').trim()
+    if (!trimmed) {
+      setUpdatedAt(0)
+      setNotices([])
+      return
+    }
+    if (trimmed === '已更新') {
+      setUpdatedAt(Date.now())
+      return
+    }
+    setNotices((prev) => pushNotice(prev, trimmed, tone, Date.now(), action))
+  }, [])
+  const dismissNotice = useCallback((id: string) => {
+    setNotices((prev) => removeNotice(prev, id))
+  }, [])
   const [revision, refresh] = useState(0)
+  const [confirmedAt,confirmSignals]=useState(0)
+  const signalRequest=useRef(0)
   const [sessionId, setSession] = useState('')
   const [view, setView] = useState<Preset>('prts')
   const pending = useRef(new Map<QueryWhat,string>())
@@ -58,9 +80,9 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
     if (!id) return false
     let changed = false
     if (activeSession.current && activeSession.current!==id) {
-      for (const what of ['persona','sessions','model'] as const) pending.current.delete(what)
+      for (const what of ['persona','sessions','model','policy.effective','tasks','proactive'] as const) pending.current.delete(what)
       setLoading(!!pending.current.size)
-      setData(d=>({...d,model:undefined}))
+      setData(d=>({...d,model:undefined,'policy.effective':undefined,tasks:undefined,proactive:undefined}))
       changed = true
     }
     activeSession.current = id
@@ -71,9 +93,13 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
     if (!window.voidia) return
     const id = crypto.randomUUID()
     pending.current.set(what,id)
+    if(what==='proactive')signalRequest.current=Date.now()
     setLoading(true)
     window.voidia.query(id, what, args)
   }, [])
+  const refreshSignals=useCallback(()=>{
+    if(link==='up' && !pending.current.has('proactive'))query('proactive')
+  },[link,query])
   const search = useCallback((what:'memory'|'kb', value:string) => {
     const q = value.trim()
     lookup.current[what] = q
@@ -117,7 +143,13 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
     const api = window.voidia
     if (!api) { setMessage('桌面桥接未加载，请重新启动客户端。'); setLink('down'); return }
     let timer: number
-    const schedule = () => { clearTimeout(timer); timer = window.setTimeout(reload, 120) }
+    // Refresh a changed session or an acknowledged task immediately. Other events may
+    // arrive continuously while a worker is running and must not delay these reads.
+    const schedule = (immediate=false) => {
+      clearTimeout(timer)
+      if (immediate) reload()
+      else timer = window.setTimeout(reload,120)
+    }
     const off = api.onPush(p => {
       if (p.type === 'link') {
         setMessage(p.message ?? '')
@@ -144,18 +176,26 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
           if (p.what === 'persona') setView(p.data.active === 'priestess' ? 'priestess' : 'prts')
           // A query-observed session change has no state/patch behind it. Re-query instead of
           // leaving the replies dropped above (e.g. another client switched sessions).
-          if (sessionChanged) schedule()
+          if (sessionChanged) schedule(true)
         }
         const value = p.ok ? p.data : { __error: p.error ?? {message:'读取失败'} }
+        if(p.what==='proactive')confirmSignals(p.ok?signalRequest.current:0)
         setData(d=>({...d,[p.what]:value}))
       } else if (p.type === 'owner/mutate.result' && p.id === mutation.current) {
         mutation.current = ''
         setChanging(false)
         const done = onResult.current
         onResult.current = undefined
-        if (!p.ok) { (done ?? notify)(p.error?.message || '操作失败'); return }
+        if (!p.ok) {
+          const msg = p.error?.message || '操作失败'
+          if (done) done(msg)
+          else notify(msg, 'error')
+          return
+        }
         done?.()
         if (p.op === 'persona.switch') {
+          pending.current.delete('proactive')
+          setData(d=>({...d,proactive:undefined}))
           setView(p.data.active === 'priestess' ? 'priestess' : 'prts')
           if (p.data.sessionId) activateSession(p.data.sessionId)
         } else if (p.op === 'model.effort' && p.data?.sessionId === activeSession.current) {
@@ -167,11 +207,12 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
           setLoading(!!pending.current.size)
           setData(d=>({...d, model:{...d.model, model:p.data.model, routing:p.data.routing}}))
         } else notify(p.receipt || '已更新')
-        schedule()
+        schedule(p.op==='persona.switch' || p.op==='policy.mode' || p.op.startsWith('task.'))
       } else if (p.type === 'state/patch') {
-        if (p.patch?.activeSessionId) activateSession(p.patch.activeSessionId)
-        schedule()
-      } else if (p.type === 'event' && ['state.patch','turn.completed','turn.interrupted'].includes(p.kind)) {
+        const sid = p.patch?.activeSessionId
+        if (sid) activateSession(sid)
+        schedule(!!sid)
+      } else if (p.type === 'event' && ['state.patch','turn.completed','turn.interrupted','task.verified','task.blocked'].includes(p.kind)) {
         schedule()
       } else if (p.type === 'ui' && p.payload?.type === 'run.progress') {
         schedule()
@@ -187,11 +228,12 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
 
   useEffect(() => {
     if (link !== 'up') return
-    for (const what of ['persona','sessions','model'] as const) query(what)
+    for (const what of ['persona','sessions','model','policy.effective'] as const) query(what)
   },[link,revision,query])
   useEffect(() => {
     if (link !== 'up') return
     const domains: QueryWhat[] = [...pages[page][2]]
+    if(!domains.includes('proactive')) domains.push('proactive')
     if (page === 'memory' && lookup.current.memory) domains.push('memory')
     for (const what of domains) {
       if (what === 'memory' || what === 'kb') search(what,lookup.current[what] || '')
@@ -199,15 +241,33 @@ export function useWorkspace(page: Page, navigate: (page:string) => void) {
     }
   },[page,link,revision,query,search])
   useEffect(()=>{
+    if (page!=='tasks') return
+    return ()=>{
+      pending.current.delete('tasks')
+      setLoading(!!pending.current.size)
+      setData(d=>({...d,tasks:undefined}))
+    }
+  },[page])
+  useEffect(()=>{
     if (page!=='explore' || link!=='up' || !data.background?.jobs?.some(j=>j.relay && ['queued','running'].includes(j.status))) return
     const timer = window.setTimeout(()=>{ if (!pending.current.has('background')) query('background') },2500)
     return ()=>window.clearTimeout(timer)
   },[page,link,data.background,query])
   useEffect(() => {
-    if (!notice) return
-    const id = setTimeout(() => notify(''),6000)
-    return () => clearTimeout(id)
-  },[notice])
+    if (!updatedAt) return
+    const id = window.setTimeout(() => setUpdatedAt(0), 6000)
+    return () => window.clearTimeout(id)
+  }, [updatedAt])
+  useEffect(() => {
+    if (!notices.length) return
+    const now = Date.now()
+    const nextExpiry = Math.min(...notices.map((item) => item.at + noticeDurationMs(item.tone, !!item.action)))
+    const id = window.setTimeout(() => {
+      setNotices((prev) => pruneExpiredNotices(prev, Date.now()))
+    }, Math.max(50, nextExpiry - now))
+    return () => window.clearTimeout(id)
+  }, [notices])
 
-  return { link,message,phase,data,loading,changing,sessionId,view,search,lookup:lookup.current,mutate,submit,notice,notify,revision,reload }
+  const notice = updatedAt ? '已更新' : (notices[0]?.text ?? '')
+  return { link,message,phase,data,loading,changing,sessionId,view,search,lookup:lookup.current,mutate,submit,notice,notices,notify,dismissNotice,revision,reload,confirmedAt,refreshSignals }
 }

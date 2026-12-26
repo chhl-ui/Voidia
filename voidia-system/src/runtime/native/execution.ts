@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { lstatSync } from 'node:fs'
-import { cap, resolveWorkspacePath, type Authority, type Capability } from '../../authority/index.ts'
+import { cap, classify, resolveWorkspacePath, type Authority, type Capability } from '../../authority/index.ts'
 import { canonicalJson, sha256hex } from '../../chain/index.ts'
 import * as files from '../../execution/files.ts'
 import { isOffline, type Resource } from '../../execution/mcp.ts'
@@ -102,7 +102,12 @@ export function executionHost(opts: {
       },
       async command(script: string) {
         let end
-        try { end = begin('pwsh', [cap.execShell()], [policy, script]) }
+        // 与 K2a 分类同源：隔离主机的 pwsh 能力构造不再手写，统一走 classify（workspace + 受限令牌沙箱生效）。
+        const capabilities = classify('pwsh', { command: script }, {
+          executionScope: opts.readOnly ? 'readonly' : 'workspace',
+          sandboxActive: true,
+        })
+        try { end = begin('pwsh', capabilities, [policy, script]) }
         catch (err) { if (!active) await sh.stop(); throw err }
         observed.clear()
         return track(sh.run(policy, script, 8000, ctrl.signal).then(result => {

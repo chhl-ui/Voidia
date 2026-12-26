@@ -10,7 +10,7 @@
  */
 import { formatUnknownError } from '../../core/error-text.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { classify, isHighPrivilegeMutationTool, isWithin, realpathBestEffort, type Authority } from '../../authority/index.ts'
+import { classify, isWithin, realpathBestEffort, type Authority } from '../../authority/index.ts'
 import type { EgressFirewall } from './egress-firewall.ts'
 import type { ComputerUse } from '../tools/computer-use.ts'
 
@@ -28,6 +28,10 @@ export interface PendingApproval {
   callId: string
   tool: string
   capabilities: string[]
+  /** 审批卡展示提示：最高风险级、是否可签授权、自动收窄范围。 */
+  riskTier?: string
+  grantable?: boolean
+  narrowedScope?: string
 }
 
 /** E3 审批桥：answerer 按 callId 取走 pre-execute 暂存的 capabilities。取走即删。 */
@@ -107,12 +111,6 @@ export function resolveSandboxMode(ctx: unknown, session: unknown): string | und
   } catch {
     return undefined
   }
-}
-
-function isGuardedCapability(c: string): boolean {
-  return c.startsWith('fs.read:') || c.startsWith('fs.write:')
-    || c.startsWith('fs.delete:') || c.startsWith('net:')
-    || c.startsWith('tool:voidia_ext_') || c.startsWith('tool:mcp__') || c.startsWith('system:computer-use:')
 }
 
 function isEgressScannedCapability(c: string): boolean {
@@ -205,16 +203,19 @@ function guardedCapabilitiesFor(
   toolName: string,
   args: unknown,
   sessionCwd?: string,
+  sandboxMode?: string,
 ): string[] {
-  const tainted = sessionId !== '' && authority.isSessionTainted(sessionId)
+  const executionScope = sandboxMode === 'danger-full-access'
+    ? 'full-host' as const
+    : sandboxMode === 'read-only' ? 'readonly' as const : 'workspace' as const
   const classifyOpts = {
     ...(sessionCwd === undefined ? {} : { cwd: sessionCwd }),
     isReadOnlyMcpTool: (name: string) => authority.isReadOnlyMcpTool(name),
+    executionScope,
+    sandboxActive: sandboxMode !== 'danger-full-access',
   }
-  return classify(toolName, args, classifyOpts).filter((c) => {
-    if (isGuardedCapability(c)) return true
-    return tainted && c.startsWith('tool:') && isHighPrivilegeMutationTool(c.slice('tool:'.length))
-  })
+  // 权限治理 Phase 1：取消前缀白名单过滤，全部已注册工具的能力统一进 Authority.guard。
+  return classify(toolName, args, classifyOpts)
 }
 
 function guardVerifierDiscoveryTool(
@@ -327,7 +328,8 @@ export function attachAuthorityGuard(
         exec.arguments,
         sessionCwd,
       )
-      const capabilities = guardedCapabilitiesFor(authority, sessionId, exec.name, effectiveArgs, sessionCwd)
+      const sandboxMode = resolveSandboxMode(ctx, exec.agent?.session)
+      const capabilities = guardedCapabilitiesFor(authority, sessionId, exec.name, effectiveArgs, sessionCwd, sandboxMode)
       // M1-5：任意读操作或目录发现命中 localOnlyRoots 时，在返回任何内容前单调锁定会话为 local-only。
       if (sessionId !== '' && authority.localOnlyRootPaths().length > 0) {
         for (const c of capabilities) {
@@ -392,7 +394,7 @@ export function attachAuthorityGuard(
       }
       // /sandbox view（read-only）下 fs 写/删一律拒。
       if (capabilities.some(isWriteOrDeleteCapability)
-        && resolveSandboxMode(ctx, exec.agent?.session) === 'read-only') {
+        && sandboxMode === 'read-only') {
         return 'prts: 会话处于仅可查看（read-only）档，fs 写/删不可用（/sandbox edit 恢复）'
       }
       return authority.guard({
@@ -400,6 +402,7 @@ export function attachAuthorityGuard(
         callId: String(exec.callId),
         tool: exec.name,
         capabilities,
+        args: exec.arguments,
       })
     } catch (error) {
       // classify 对非法输入抛 INVALID_INPUT；DSH 对「抛异常的 guard」行为未核实，
@@ -450,7 +453,8 @@ export function attachAuthorityGuard(
         exec.arguments,
         sessionCwd,
       )
-      const capabilities = guardedCapabilitiesFor(authority, sessionId, exec.name, effectiveArgs, sessionCwd)
+      const sandboxMode = resolveSandboxMode(ctx, exec.agent?.session)
+      const capabilities = guardedCapabilitiesFor(authority, sessionId, exec.name, effectiveArgs, sessionCwd, sandboxMode)
       // Stage 3 · Skip approval prompt if branch policy will synchronously deny at tools.guard.
       if (checkBranchWriteDenial(options, sessionId, exec.agent?.session, exec.name, capabilities) !== undefined) {
         return next()
@@ -468,11 +472,11 @@ export function attachAuthorityGuard(
       }
       // 只读档下的写/删不问人：问了守卫照样拒，白制造一次审批。
       if (capabilities.some(isWriteOrDeleteCapability)
-        && resolveSandboxMode(ctx, exec.agent?.session) === 'read-only') {
+        && sandboxMode === 'read-only') {
         return next()
       }
       const callId = String(exec.callId)
-      const decision = authority.decide({ sessionId, callId, tool: exec.name, capabilities })
+      const decision = authority.decide({ sessionId, callId, tool: exec.name, capabilities, args: exec.arguments })
       if (
         (decision.kind === 'ask' || decision.kind === 'deny')
         && options.onBackgroundUnauthorized?.({
@@ -490,7 +494,13 @@ export function attachAuthorityGuard(
       const reason = exec.name === 'voidia_computer_use'
         ? computerRequest(execution, sessionId, exec.arguments)
         : decision.reason
-      pendingApprovals.set(callId, { sessionId, callId, tool: exec.name, capabilities })
+      const hints = authority.approvalHints({ sessionId, callId, tool: exec.name, capabilities, args: exec.arguments })
+      pendingApprovals.set(callId, {
+        sessionId, callId, tool: exec.name, capabilities,
+        riskTier: hints.riskTier,
+        grantable: hints.grantable,
+        ...(hints.narrowedScope === null ? {} : { narrowedScope: hints.narrowedScope }),
+      })
       return { kind: 'ask', reason }
     } catch (error) {
       console.error(`[voidia] approval gate failed: ${formatUnknownError(error)}`)

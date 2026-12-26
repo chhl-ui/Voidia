@@ -21,9 +21,9 @@ import { ExplorationStore, promoteBranchArtifact } from '../../src/exploration/i
 import { Ledger } from '../../src/ledger/index.ts'
 import {
   createWorkspaceUndoService,
-  detectIrreversibleToolCall,
   type WorkspaceUndoService,
 } from '../../src/runtime/execution/workspace-undo.ts'
+import { detectIrreversibleToolCall } from '../../src/runtime/execution/workspace-undo-targets.ts'
 import { attachLedgerHooks } from '../../src/runtime/guards/ledger-wiring.ts'
 import { createOwnerMutate } from '../../src/runtime/owner/owner-mutate.ts'
 import { createOwnerQuery } from '../../src/runtime/owner/owner-query.ts'
@@ -611,4 +611,101 @@ test('WU10: 不可逆动作探测覆盖 shell 远程写入，并优先使用所�
     detectIrreversibleToolCall('mcp__db__query', {}, { isReadOnlyMcpTool: (n) => n === 'mcp__db__query' }),
     undefined,
   )
+})
+
+test('WU11: apply_patch 改/删/增前自动落写前快照并可回退', async () => {
+  const t = makeTmp('voidia-wu11-')
+  const env = setupUndoEnv(t, { initGit: false })
+  const undo: WorkspaceUndoService = createWorkspaceUndoService({
+    workspace: env.workspace,
+    dataRoot: env.dataRoot,
+    ledger: env.ledger,
+    authority: env.authority,
+  })
+  const emitter = new EventEmitter()
+  let executeMw: ((exec: unknown, next: () => unknown) => unknown) | undefined
+  const fakeCtx = {
+    on: (name: string, fn: (exec: unknown, next: () => unknown) => unknown) => {
+      if (name === 'tools/execute') executeMw = fn
+      return () => { if (name === 'tools/execute') executeMw = undefined }
+    },
+  }
+  const hooks = attachLedgerHooks({
+    ctx: fakeCtx,
+    events: { on: (n, fn) => { emitter.on(n, fn); return () => emitter.off(n, fn) } },
+    ledger: env.ledger,
+    stepAllocator: createStepAllocator(env.ledger),
+    authority: env.authority,
+    costPrice: { inputPerM: 0, outputPerM: 0, cacheReadPerM: 0, cacheWritePerM: 0 },
+    workspaceUndo: undo,
+  })
+  try {
+    const modPath = join(env.workspace, 'mod.txt')
+    const delPath = join(env.workspace, 'del.txt')
+    const addPath = join(env.workspace, 'added.txt')
+    writeFileSync(modPath, 'mod-original\n', 'utf8')
+    writeFileSync(delPath, 'del-original\n', 'utf8')
+    const patch = [
+      '*** Begin Patch',
+      '*** Update File: mod.txt',
+      '@@',
+      '-mod-original',
+      '+mod-changed',
+      '*** Delete File: del.txt',
+      '*** Add File: added.txt',
+      '+new file',
+      '*** End Patch',
+    ].join('\n')
+    const execObj = {
+      callId: 'c-patch-1',
+      name: 'apply_patch',
+      arguments: { input: patch },
+      agent: { session: { id: 'main-s' } },
+    }
+    await executeMw!(execObj, async () => {
+      writeFileSync(modPath, 'mod-changed\n', 'utf8')
+      unlinkSync(delPath)
+      writeFileSync(addPath, 'new file\n', 'utf8')
+      return { isError: false, content: [{ type: 'text', text: 'ok' }] }
+    })
+    emitter.emit('tools/result', execObj, { isError: false })
+    const snaps = env.ledger.listWorkspaceSnapshots(env.task.id)
+    assert.equal(snaps.length, 1)
+    assert.equal(snaps[0]!.toolName, 'apply_patch')
+    assert.equal(snaps[0]!.kind, 'pre-write')
+    for (const rel of ['mod.txt', 'del.txt', 'added.txt']) {
+      assert.ok(snaps[0]!.affectedPaths.includes(rel), `快照应覆盖 ${rel}：${snaps[0]!.affectedPaths.join(',')}`)
+    }
+    const outputs: string[] = []
+    async function* cmdLines() {
+      yield '/undo 1'
+      yield '/exit'
+    }
+    await runChat({
+      ctx: {
+        get: (n: string) => (n === 'agents' ? {
+          create: async () => ({
+            agent: { status: 'idle', followup: () => {}, cancel: () => {} },
+            dispose: async () => {},
+          }),
+        } : undefined),
+        on: () => () => {},
+      },
+      lines: cmdLines(),
+      out: (s: string) => outputs.push(s),
+      cwd: env.workspace,
+      dataRoot: env.dataRoot,
+      sessionId: 'main-s',
+      ledger: env.ledger,
+      authority: env.authority,
+      workspaceUndo: undo,
+    })
+    assert.match(outputs.join(''), /已回退|回滚完成|撤销完成/)
+    assert.equal(readFileSync(modPath, 'utf8'), 'mod-original\n')
+    assert.equal(readFileSync(delPath, 'utf8'), 'del-original\n')
+    assert.equal(existsSync(addPath), false)
+  } finally {
+    hooks.dispose()
+    t.cleanup(env.ledger, env.authority)
+  }
 })

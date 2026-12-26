@@ -5,9 +5,22 @@
 
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-contextBridge.exposeInMainWorld('voidia', {
+// An about:blank reference window never receives the desktop bridge.
+if (location.protocol==='file:') contextBridge.exposeInMainWorld('voidia', {
   boardScope: process.argv.find(arg=>arg.startsWith('--voidia-board-scope='))?.split('=')[1],
   canvasBenchMode: process.argv.includes('--voidia-canvas-bench'),
+  quickState(value){ipcRenderer.send('companion:state',value)},
+  quickHotkey(){return ipcRenderer.invoke('companion:hotkey')},
+  showQuick(){ipcRenderer.send('companion:toggle')},
+  alertDue(n){ipcRenderer.send('companion:alert',n)},
+  onQuick(cb){
+    const handler=async (_event,id,req)=>{
+      try{ipcRenderer.send('companion:result',id,await cb(req))}
+      catch(e){ipcRenderer.send('companion:result',id,{ok:false,message:e.message||'操作失败'})}
+    }
+    ipcRenderer.on('companion:request',handler)
+    return ()=>ipcRenderer.removeListener('companion:request',handler)
+  },
   /** 发一句话（可选附件数组；/命令也走这里，服务端解析）。 */
   send(text, attachments) { ipcRenderer.send('voidia:send', text, attachments) },
   /** 等待服务端接收消息或完成命令，失败时返回原因。 */
@@ -44,8 +57,8 @@ contextBridge.exposeInMainWorld('voidia', {
   draftConfirm(req) { return ipcRenderer.invoke('voidia:draft-confirm', req) },
   /** 驳回指定待确认草案卡（零副作用，v2.2 draft.dismiss）。 */
   draftDismiss(req) { return ipcRenderer.invoke('voidia:draft-dismiss', req) },
-  /** 审批应答：callId 必须与 approval.request 的逐字一致。 */
-  answer(callId, allow) { ipcRenderer.send('voidia:answer', callId, allow) },
+  /** 审批应答：callId 必须与 approval.request 的逐字一致；decision 支持 4 选 1 或旧布尔值。 */
+  answer(callId, decision, options) { ipcRenderer.send('voidia:answer', callId, decision, options) },
   /** 只读结构化查询（草案协议）：结果以 type:'query.result' 推送回来，按 id 对应。 */
   query(id, what, args) { ipcRenderer.send('voidia:query', { id, what, args }) },
   /** 玻璃盒直操（owner/mutate）：结果以 type:'owner/mutate.result' 推送回来，按 id 对应；另有 state/patch 广播。 */
@@ -80,8 +93,9 @@ contextBridge.exposeInMainWorld('voidia', {
   projectGit(name) { return ipcRenderer.invoke('voidia:project-git', name) },
   projectNew() { return ipcRenderer.invoke('voidia:project-new') },
   listWorkspace(relPath, opts) { return ipcRenderer.invoke('voidia:workspace-list', { relPath, ...(opts ?? {}) }) },
+  projectFile(req) { return ipcRenderer.invoke('voidia:project-file',req) },
   changeWorkspace(req) { return ipcRenderer.invoke('voidia:workspace-change', req) },
-  previewWorkspaceFile(relPath) { return ipcRenderer.invoke('voidia:workspace-preview', relPath) },
+  previewWorkspaceFile(relPath, evidence=false) { return ipcRenderer.invoke('voidia:workspace-preview', relPath, evidence) },
   /** 在系统默认程序打开或在资源管理器定位工作区内路径（mode: 'open' | 'reveal'）。 */
   openWorkspacePath(relPath, mode) { return ipcRenderer.invoke('voidia:workspace-open', { relPath, mode }) },
   /** 通知主进程：onPush 已订阅，可以补发缓冲的推送。 */

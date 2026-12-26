@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import net from 'node:net'
 import { EventEmitter } from 'node:events'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -29,6 +29,31 @@ const configPath = await loadModule('config-path.ts')
 const windowState = await loadModule('window-state.ts')
 const logSink = await loadModule('log-sink.ts')
 const workspace = await loadModule('workspace-fs.ts')
+
+test('账本证据 · 摘要对应预览读取的原字节，排除受保护目录、链接和工作区外路径',()=>{
+  const root = fs.mkdtempSync(path.join(TMP,'evidence-'))
+  const data = path.join(root,'private')
+  fs.mkdirSync(data)
+  fs.mkdirSync(path.join(root,'成果'))
+  fs.symlinkSync(path.join(root,'成果'),path.join(root,'alias'),'junction')
+  fs.writeFileSync(path.join(data,'data.txt'),'secret')
+  const preview = file=>workspace.previewFile(root,file,[data])
+  for(const name of ['记录.md','数据.csv','模型.json','样本.png','文档.pdf','图表.xlsx']) {
+    const file = path.join(root,'成果',name)
+    const bytes = Buffer.from('\ufeff{"test": 42}\r\n')
+    fs.writeFileSync(file,bytes)
+    const expected = createHash('sha256').update(bytes).digest('hex')
+    assert.equal(preview(file).sha256,expected,name)
+    assert.equal(preview(fs.realpathSync.native(file)).sha256,expected,name)
+    assert.equal(preview('成果/'+name).sha256,expected,name)
+    assert.equal(preview('alias/'+name).ok,false)
+    assert.equal(workspace.previewFile(root,file).sha256,undefined)
+  }
+  assert.equal(preview('private/data.txt').ok,false)
+  assert.equal(preview('../workspace-fs.mts').ok,false)
+  fs.writeFileSync(path.join(root,'大文件.md'),'a'.repeat(300000))
+  assert.equal(preview('大文件.md').sha256,undefined)
+})
 
 test('文件桌面 · PDF 只读字节限制在文件范围内，超过 50 MiB 时不加载正文', () => {
   const root = fs.mkdtempSync(path.join(TMP,'pdf-'))
@@ -335,6 +360,7 @@ test('Overview and completion share the same visible sessions in server order', 
   moveSession(storage,'root','trashed','trash')
   const active = activeWorkspace(storage,'root',names,sessions)
   assert.equal(active.projectCount,2)
+  assert.deepEqual(active.projectNames,['alpha','beta'])
   assert.equal(active.projectById.get('b'),'beta')
   assert.deepEqual(active.sessions.map(s=>s.sessionId),['b','a','free'])
 })

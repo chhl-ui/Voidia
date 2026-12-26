@@ -8,7 +8,8 @@
  * 3. 只有当激活人格切换为 `priestess` 时，才允许解锁并读取完整留言正文。
  */
 import { randomUUID } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type { SilenceBudget } from './silence-budget.ts'
 
 export const PRIESTESS_NOTE_HINT = '检测到普瑞赛斯有留言，是否切换？'
@@ -274,9 +275,7 @@ export function openChannelNoteStore(dbPath: string, options: ChannelNoteStoreOp
   const targetPersona = (options.targetPersona ?? 'priestess').trim().toLowerCase() || 'priestess'
   const hintText = options.hintText ?? defaultHintForPersona(targetPersona)
 
-  const db = new DatabaseSync(dbPath)
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
+  const db = openSqliteDb(dbPath)
   db.exec(SCHEMA)
   ensureTargetPersonaColumn(db)
 

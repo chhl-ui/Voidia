@@ -6,7 +6,9 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openReadOnlyDb } from '../../chain/sqlite-util.ts'
+import { resolveDataStorePath } from '../../core/data-stores.ts'
 
 export interface TrialCostBucket {
   entries: number
@@ -83,17 +85,6 @@ export interface BuildTrialReportOptions {
   targetRejectFixTrajectories?: number
 }
 
-function openReadOnlyDb(dbPath: string): DatabaseSync | undefined {
-  if (!existsSync(dbPath)) return undefined
-  try {
-    const db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 3000')
-    return db
-  } catch {
-    return undefined
-  }
-}
-
 function hasTable(db: DatabaseSync, table: string): boolean {
   const row = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { x: number } | undefined
   return row !== undefined
@@ -135,7 +126,7 @@ export function buildTrialReport(dataRoot: string, opts: BuildTrialReportOptions
   let stopEvents = 0
   let toolDeniedEvents = 0
 
-  const coreDb = openReadOnlyDb(join(dataRoot, 'core.sqlite'))
+  const coreDb = openReadOnlyDb(resolveDataStorePath(dataRoot, 'core.sqlite'))
   try {
     if (coreDb !== undefined) {
       if (hasTable(coreDb, 'tasks')) {
@@ -194,7 +185,7 @@ export function buildTrialReport(dataRoot: string, opts: BuildTrialReportOptions
   let firstTurnDate: string | null = null
   let lastTurnDate: string | null = null
 
-  const memDb = openReadOnlyDb(join(dataRoot, 'memory.sqlite'))
+  const memDb = openReadOnlyDb(resolveDataStorePath(dataRoot, 'memory.sqlite'))
   try {
     if (memDb !== undefined) {
       if (hasTable(memDb, 'mem_turns')) {
@@ -232,7 +223,7 @@ export function buildTrialReport(dataRoot: string, opts: BuildTrialReportOptions
 
   const modelCost = emptyBucket()
   const consolidationCost = emptyBucket()
-  const costDb = openReadOnlyDb(join(dataRoot, 'cost.sqlite'))
+  const costDb = openReadOnlyDb(resolveDataStorePath(dataRoot, 'cost.sqlite'))
   try {
     if (costDb !== undefined && hasTable(costDb, 'cost_entries')) {
       const rows = (sinceMs === undefined
@@ -278,7 +269,7 @@ export function buildTrialReport(dataRoot: string, opts: BuildTrialReportOptions
 
   let totalMentions = 0
   const recentMentions: TrialMentionSample[] = []
-  const proDb = openReadOnlyDb(join(dataRoot, 'proactive.sqlite'))
+  const proDb = openReadOnlyDb(resolveDataStorePath(dataRoot, 'proactive.sqlite'))
   try {
     if (proDb !== undefined && hasTable(proDb, 'proactive_mentions')) {
       totalMentions = Number((proDb.prepare('SELECT COUNT(*) AS c FROM proactive_mentions').get() as { c: number }).c)
@@ -313,7 +304,7 @@ export function buildTrialReport(dataRoot: string, opts: BuildTrialReportOptions
   let kbExists = false
   let kbDocs = 0
   let kbChunks = 0
-  const kbDb = openReadOnlyDb(join(dataRoot, 'kb.sqlite'))
+  const kbDb = openReadOnlyDb(resolveDataStorePath(dataRoot, 'kb.sqlite'))
   try {
     if (kbDb !== undefined) {
       kbExists = true

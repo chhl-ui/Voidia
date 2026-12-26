@@ -10,6 +10,7 @@
  * 遗忘衰减，只参与评估与回退。混在一条链里会让「这条记忆从哪来」的追溯口径漂移。
  */
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS skill_events (
@@ -44,11 +45,7 @@ CREATE INDEX IF NOT EXISTS idx_skills_phase ON skills(phase, updated_at);
 `
 
 export function openSkillDb(path: string): DatabaseSync {
-  const db = new DatabaseSync(path)
-  // 与 memory 同一取舍：WAL 让读不阻塞写，桌面单用户场景下利大于弊。
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
-  db.exec('PRAGMA foreign_keys = ON')
+  const db = openSqliteDb(path)
   db.exec(DDL)
   return db
 }

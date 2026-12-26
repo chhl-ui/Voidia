@@ -48,6 +48,8 @@ import type { DispatchConfig } from '../runtime/execution/dispatch-deps.ts'
 import type { LocalGpuMutex } from '../runtime/execution/gpu-mutex.ts'
 import type { WorkerRouteResolver } from '../runtime/workers/worker-routing.ts'
 import { readVoidiaEnv } from '../core/env-compat.ts'
+import type { SessionPolicyStore } from '../runtime/guards/session-policy-store.ts'
+import type { ResolvedVoidiaConfig } from '../runtime/config/voidia-config.ts'
 
 /** builder 需要的运行时句柄子集；`startRuntime()` 的返回值结构上满足它。 */
 export interface OwnerChatApp {
@@ -91,6 +93,9 @@ export interface OwnerChatApp {
   turnStartedAtMs?: (sessionId: string) => number | undefined
   /** `/dispatch` 子会话工具白名单来源（取 `subtaskAllowedTools`）。 */
   policyBundle?: { subtaskAllowedTools: readonly string[] }
+  /** 权限治理 Phase 2：/mode /policy 读取会话策略与默认配置。 */
+  policyStore?: SessionPolicyStore
+  resolvedConfig?: ResolvedVoidiaConfig
 }
 
 /** builder 需要的终端子集；`createTerminalServer()` 的返回值结构上满足它。 */
@@ -200,6 +205,12 @@ export function buildOwnerChatDeps(input: OwnerChatDepsInput): ChatDeps {
     dbPath: app.dbPath,
     authority: app.authority,
     approvalBridge: app.approvalBridge,
+    ...(app.policyStore === undefined ? {} : { policyStore: app.policyStore }),
+    ...(app.resolvedConfig === undefined ? {} : {
+      permissions: app.resolvedConfig.config.permissions,
+      envOverrides: app.resolvedConfig.envOverrides,
+      surfaceProfile: app.resolvedConfig.config.tools.surface,
+    }),
     backgroundActors: app.backgroundActors,
     workspaceUndo: app.workspaceUndo,
     ...(app.routeController === undefined ? {} : { routeController: app.routeController }),

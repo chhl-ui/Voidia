@@ -1,4 +1,8 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type RefObject } from 'react'
+import { CaptureContext } from '../lib/useDesk'
+import { ProjectContext } from '../lib/useResearch'
+import { fileSource } from '../lib/research'
+import type { Location } from '../lib/workbench'
 import { highlightCode, renderMarkdownHtml } from '../lib/markdown'
 import { fmtBytes, fmtWhen } from '../lib/files'
 import type { FileEntry } from './FileIcon'
@@ -8,8 +12,12 @@ import { Icon } from './Icon'
 const OfficePreview = lazy(()=>import('./OfficePreview'))
 const PdfPreview = lazy(()=>import('./PdfPreview'))
 
-type Preview = {
+export type Preview = {
   ok: boolean
+  relPath?: string
+  sha256?:string
+  mtimeMs?: number
+  size?: number
   error?: string
   summary?: string
   text?: string
@@ -23,7 +31,7 @@ type Preview = {
   rawText?:string
 }
 
-function Contents({entry,data,find,closeFind}:{entry:FileEntry;data?:Preview;find:boolean;closeFind:()=>void}) {
+export function PreviewContents({entry,data,find,closeFind,initialPage}:{entry:Pick<FileEntry,'kind'|'name'>;data?:Preview;find:boolean;closeFind:()=>void;initialPage?:number}) {
   const [raw,setRaw] = useState(false)
   const [zoom,setZoom] = useState(false)
   const [badImage,setBadImage] = useState(false)
@@ -37,10 +45,10 @@ function Contents({entry,data,find,closeFind}:{entry:FileEntry;data?:Preview;fin
   if (!data) return <div className="desk-empty">正在读取预览…</div>
   if (!data.ok || badImage) return <div className="desk-empty" role="alert">{data.error || '无法显示此文件，请用系统程序打开。'}</div>
   if (data.officeBytes) return <Suspense fallback={<div className="desk-empty">正在打开文档…</div>}>
-    <OfficePreview find={find} closeFind={closeFind} kind={entry.kind} bytes={data.officeBytes}/>
+    <OfficePreview find={find} closeFind={closeFind} kind={entry.kind} bytes={data.officeBytes} initialPage={initialPage}/>
   </Suspense>
   if (data.pdfBytes) return <Suspense fallback={<div className="desk-empty">正在打开 PDF…</div>}>
-    <PdfPreview find={find} closeFind={closeFind} bytes={data.pdfBytes}/>
+    <PdfPreview find={find} closeFind={closeFind} bytes={data.pdfBytes} initialPage={initialPage}/>
   </Suspense>
   if (data.dataUrl) return <div className={'look-image'+(zoom?' actual':'')}>
     <button onClick={()=>setZoom(!zoom)} title={zoom?'适应窗口':'原始大小'}>
@@ -66,14 +74,21 @@ function Contents({entry,data,find,closeFind}:{entry:FileEntry;data?:Preview;fin
 }
 
 type Props = {
+  cursor?:RefObject<Location>; bookmark?:Location
+  record?:(pos:Location)=>void
   files:FileEntry[]; index:number; select:(path:string)=>void; close:()=>void
   edit:(draft:Draft)=>void; rename:()=>void; revision:number
   onPinToCanvas?: (payload: { relPath: string; title: string; excerpt: string; startLine?: number; endLine?: number }) => Promise<void> | void
 }
 
-export function FilePreview({files,index,select,close,edit,rename,revision,onPinToCanvas}:Props) {
+export function FilePreview({files,index,select,close,edit,rename,revision,onPinToCanvas,cursor,bookmark,record}:Props) {
+  const capture=useContext(CaptureContext)
+  const project=useContext(ProjectContext)
   const entry = files[index]
   const stamp = JSON.stringify([entry.relPath,entry.mtimeMs,revision])
+  // Publishing the live cursor replaces this tab's bookmark. Freeze the
+  // destination until the lazy document viewer has also consumed it.
+  const initialPage=useMemo(()=>bookmark?.mtime===entry.mtimeMs?bookmark?.page:undefined,[stamp])
   const [loaded,setLoaded] = useState<{stamp:string;data:Preview}>()
   const data = loaded?.stamp===stamp ? loaded.data : undefined
   useEffect(()=>{
@@ -95,6 +110,38 @@ export function FilePreview({files,index,select,close,edit,rename,revision,onPin
   const [error,setError] = useState('')
   const [selText,setSelText] = useState('')
   const [pinBusy,setPinBusy] = useState(false)
+  const [updated,setUpdated]=useState(false)
+  useEffect(()=>setSelText(''),[stamp])
+  useLayoutEffect(()=>{
+    if(!cursor || !data?.ok) return
+    const path=entry.relPath
+    const pos:Location={dir:path.split('/').slice(0,-1).join('/'),path,mtime:entry.mtimeMs,page:initialPage}
+    cursor.current=pos
+    const host=dialog.current
+    const changed=bookmark?.mtime && bookmark.mtime!==entry.mtimeMs
+    setUpdated(!!changed)
+    record?.(pos)
+    let pending=!!bookmark?.top && !changed
+    const sync=()=>{
+      const scroll=host.querySelector<HTMLElement>('.look-content,.look-image,.pdf-page,.office-view')
+      if(!scroll || !host.clientHeight) return
+      const page=Number(host.querySelector<HTMLElement>('[data-page]')?.dataset.page)
+      if(page) pos.page=page
+      if(pending && (!bookmark.page || page===bookmark.page) && scroll.scrollHeight>scroll.clientHeight) {
+        pending=false
+        scroll.scrollTop=bookmark.top
+      }
+      pos.top=Math.max(0,scroll.scrollTop)
+    }
+    const observer=new MutationObserver(sync)
+    observer.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-page','data-ready','height']})
+    const size=new ResizeObserver(sync)
+    size.observe(host)
+    host.addEventListener('scroll',sync,true)
+    sync()
+    // A tab can close before Chromium delivers the next scroll event.
+    return ()=>{sync();observer.disconnect();size.disconnect();host.removeEventListener('scroll',sync,true)}
+  },[stamp,data,cursor])
 
   const handlePin = async (overrideExcerpt?: string) => {
     if (!onPinToCanvas || pinBusy) return
@@ -179,7 +226,8 @@ export function FilePreview({files,index,select,close,edit,rename,revision,onPin
         setSelText(t && t.length <= 2000 ? t : '')
       }}
     >
-      <Contents key={stamp} entry={entry} data={data} find={find} closeFind={closeFind}/>
+      <PreviewContents key={stamp} entry={entry} data={data} find={find} closeFind={closeFind}
+        initialPage={initialPage}/>
       {onPinToCanvas && selText && (
         <button
           type="button"
@@ -192,8 +240,18 @@ export function FilePreview({files,index,select,close,edit,rename,revision,onPin
         </button>
       )}
     </div>
+    {updated && <small className="look-error">文件已更新，已打开当前版本。</small>}
     {error && <small role="alert" className="look-error">{error}</small>}
     <footer>
+      {project && data?.ok && data.relPath===entry.relPath && entry.relPath.startsWith(project.project+'/') &&
+        <button className="btn" aria-label="从文件保存成果" onClick={()=>project.open({tab:'assets',
+          source:fileSource(project.project,{...entry,mtimeMs:data.mtimeMs,size:data.size})})}>存为成果</button>}
+      {project && data?.ok && data.relPath===entry.relPath && entry.relPath.startsWith(project.project+'/') &&
+        <button className="btn" aria-label="从文件记结论" onClick={()=>project.open({tab:'findings',
+          source:fileSource(project.project,{...entry,mtimeMs:data.mtimeMs,size:data.size},cursor?.current?.page,selText)})}>记结论</button>}
+      {capture && <button className="btn" aria-label="暂存文件" title={selText?'暂存选段和文件位置':'暂存文件位置'}
+        onClick={()=>capture({kind:'file',title:entry.name,path:entry.relPath,text:selText})}>
+        <Icon name="tray" size={15}/>{selText?'暂存选段':'暂存'}</button>}
       {data?.version && <button className="btn primary" aria-label="编辑文件" onClick={()=>edit({
         path:entry.relPath,version:data.version,text:data.rawText??data.text
       })}><Icon name="edit" size={15}/>编辑</button>}

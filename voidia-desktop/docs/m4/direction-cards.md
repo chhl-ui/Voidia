@@ -1,5 +1,7 @@
 # M4 桌面端方向卡（显式探索）
 
+> **历史档案**：2026-12-14 的视觉方向探索记录，不是实现指引或当前界面说明。当前桌面见 [desktop-workspace.md](./desktop-workspace.md) 与 [DESIGN.md](../../DESIGN.md)。
+
 日期：2026-12-14。范围：`voidia-desktop` 重构前的视觉方向对照，不是实现验收，也没有改 `renderer/`。
 
 主视口：**1440×900**，Windows 桌面，键鼠输入。共同演示数据：任务「整理本周光学仿真数据并出摘要」处于 **待验收**；二级任务「核对 voidia-desktop 玻璃盒与 ADR-14 契约」进行中；「第五章《光学系统中的光阑》」归档进度；bg_opt_01 受阻；组会材料提醒；三维证据（原始记录 / pytest 6 passed / 三件交付产物）；预算 $4.94 / $5.00；Voidia · DeepSeek 1M · HIGH。

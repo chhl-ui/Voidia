@@ -16,6 +16,7 @@ import { buildPolicyBundleProposal, MetaAssetGraph } from '../../src/skills/inde
 import { makeTmp } from '../support/tmp.ts'
 
 const OWNER = { kind: 'owner' } as const
+const REPO_ROOT = join(import.meta.dirname, '..', '..')
 
 function seedCanaryPolicy(dataDir: string) {
   initCoreDb(join(dataDir, 'core.sqlite'))
@@ -164,7 +165,7 @@ test('T8: prts evolve import-asset 安全导入 canary、幂等去重、篡改�
     const runCli = (args: string[]) => spawnSync(
       process.execPath,
       ['--disable-warning=ExperimentalWarning', 'src/cli/voidia.ts', 'evolve', ...args],
-      { cwd: 'C:/prts-system', encoding: 'utf8', timeout: 20_000 },
+      { cwd: REPO_ROOT, encoding: 'utf8', timeout: 20_000 },
     )
 
     // 1) 正常导入到 dstDir --as-canary

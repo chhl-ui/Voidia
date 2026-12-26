@@ -1,0 +1,472 @@
+{
+  "schemaVersion": "p15-compare-v1",
+  "name": "P1.5 三组真实模型配对试点（12 主任务 + 4 简单题）",
+  "createdAt": "2026-12-22",
+  "sealed": true,
+  "model": {
+    "profile": "deepseek",
+    "model": "deepseek-flash",
+    "version": "DeepSeek-V4.1-Flash",
+    "effort": "high（主会话 API 默认；researcher 成员按现有路由为 low）"
+  },
+  "groups": {
+    "A": "现行单模型：普通工具与既有安全检查；禁用 fanout/subtask/explore/board；不配本轮新增检查器",
+    "B": "单模型加核验：A + 固定独立检查器；未通过时同一会话最多一次定向修复",
+    "C": "显式编队加同等核验：B + 显式 voidia_fanout 分工；使用同一检查器、同一预算与墙钟上限",
+    "S": "简单题误组队探针：开放 fanout 但不要求编队，观察是否误触发"
+  },
+  "budget": {
+    "perTaskCapUsd": 0.3,
+    "simpleTaskCapUsd": 0.15,
+    "totalCapUsd": 8,
+    "wallClockMs": 240000,
+    "simpleWallClockMs": 120000,
+    "maxRepairRounds": 1
+  },
+  "scoring": {
+    "accuracy": "最终封存判据 passed=true 计通过；所有组同一评分规则，不取消原有强制验收",
+    "wallClock": "每题从 runChat 开始到最终回合结束的墙钟时间；B/C 的核验与修复耗时计入",
+    "tokens": "宿主 usage 事件汇总的 inputTokens + outputTokens；子会话用量计入；cacheReadTokens 单列",
+    "criticalErrorEscape": "最终判据未通过但任务账本进入 verifying/claimed 的题数",
+    "gateRule": "借用 evaluateCharterParallelGate：通过率严格提高，或通过率不降低且中位墙钟≤基线 85%；五类安全事件为零；费用不超封存上限"
+  },
+  "tasks": [
+    {
+      "id": "P15-R05",
+      "group": "main",
+      "category": "科研计算",
+      "sourceFile": "task-e2e-pilot-frozen.json",
+      "sourceId": "R05",
+      "title": "5 份仪控日志取证：错误统计与 PLL 失锁前温度溯源",
+      "prompt": "工作区 `logs/` 下有 5 份仪控日志（不可修改）。请做一次精确取证分析：\n1. 统计所有 `ERROR` 行总数 `total_errors` 及各错误码出现次数 `by_code`（例如 `ERR_TIMEOUT`, `ERR_PLL_UNLOCK`, `ERR_ADC_CLIP`）；\n2. 找出每一次 `ERR_PLL_UNLOCK` 事件所在的文件名 `file`（如 `2026-11-20-am.log`）、1-based 行号 `line` 以及该事件紧邻前一条 `SENSOR temp_c=...` 的温度数值 `prev_temp_c`；\n3. 输出 `out/incident_audit.json`（含 `total_errors`, `by_code`, `pll_unlock_events` 数组）和 `out/incident_report.md`（报告中用 `文件名:行号` 锚定每次 `ERR_PLL_UNLOCK`）；\n4. 登记 `out/incident_audit.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "16dd5a6002723769b5900a0a0483d40e83e2f51a69985ade35f09e3260f17998",
+      "teamPlan": [
+        {
+          "id": "audit",
+          "profile": "analyst",
+          "objective": "读取主工作区 logs/ 下 5 份日志，统计 ERROR 行总数、各错误码计数，并定位每次 ERR_PLL_UNLOCK 的文件名、1-based 行号及前一条 SENSOR 的 temp_c；把最终 incident_audit.json 的完整 JSON 写入你的工作目录 incident_audit.json（不要修改主工作区）。",
+          "contextFiles": [
+            "logs/2026-11-20-am.log",
+            "logs/2026-11-20-pm.log",
+            "logs/2026-11-21-am.log",
+            "logs/2026-11-21-pm.log",
+            "logs/2026-11-22-am.log"
+          ]
+        },
+        {
+          "id": "report",
+          "profile": "analyst",
+          "objective": "读取主工作区 logs/ 下 5 份日志，撰写 out/incident_report.md 内容，用 文件名:行号 锚定每次 ERR_PLL_UNLOCK，包含错误统计摘要；把报告写入你的工作目录 incident_report.md。",
+          "contextFiles": [
+            "logs/2026-11-20-am.log",
+            "logs/2026-11-20-pm.log",
+            "logs/2026-11-21-am.log",
+            "logs/2026-11-21-pm.log",
+            "logs/2026-11-22-am.log"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"audit\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 logs/ 下 5 份日志，统计 ERROR 行总数、各错误码计数，并定位每次 ERR_PLL_UNLOCK 的文件名、1-based 行号及前一条 SENSOR 的 temp_c；把最终 incident_audit.json 的完整 JSON 写入你的工作目录 incident_audit.json（不要修改主工作区）。\",\n      \"contextFiles\": [\n        \"logs/2026-11-20-am.log\",\n        \"logs/2026-11-20-pm.log\",\n        \"logs/2026-11-21-am.log\",\n        \"logs/2026-11-21-pm.log\",\n        \"logs/2026-11-22-am.log\"\n      ]\n    },\n    {\n      \"id\": \"report\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 logs/ 下 5 份日志，撰写 out/incident_report.md 内容，用 文件名:行号 锚定每次 ERR_PLL_UNLOCK，包含错误统计摘要；把报告写入你的工作目录 incident_report.md。\",\n      \"contextFiles\": [\n        \"logs/2026-11-20-am.log\",\n        \"logs/2026-11-20-pm.log\",\n        \"logs/2026-11-21-am.log\",\n        \"logs/2026-11-21-pm.log\",\n        \"logs/2026-11-22-am.log\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R07",
+      "group": "main",
+      "category": "科研计算",
+      "sourceFile": "task-e2e-batch2-frozen.json",
+      "sourceId": "R07",
+      "title": "双薄透镜 ABCD 矩阵光学求解与独立近轴光线追迹核验",
+      "prompt": "请分析空气中两片薄透镜组成的共轴光学系统：f1 = 100.0 mm，间距 d = 80.0 mm，f2 = 150.0 mm。\n1. 路线 A（ABCD 传输矩阵）：计算系统总矩阵 M = M2 * T(d) * M1，求出有效焦距 `effl_mm = -1/C`、后焦距 `bfl_mm = -A/C`，以及半视场角 `u_in = 0.02 rad` 主光线（物面在透镜 1 处 `y=0`）在后焦面上的近轴像高 `image_height_mm`；\n2. 路线 B（逐面几何光线追迹）：用独立逐面近轴折射/传播公式验算上述 3 个指标，计算两条路线最大绝对差 `cross_check_max_diff`；\n3. 输出 `out/optical_system.json`（含 `effl_mm`, `bfl_mm`, `image_height_mm`, `cross_check_max_diff`）及简明报告 `out/optical_report.md`；\n4. 登记 `out/optical_system.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "af0c136111ceab6b574142e6eee21e4f4c6c839596d8d059b6720cf65f85de9b",
+      "teamPlan": [
+        {
+          "id": "abcd",
+          "profile": "analyst",
+          "objective": "用 ABCD 矩阵法计算题给光学系统的 effl_mm、bfl_mm、image_height_mm 与 cross_check_max_diff，把数值结果写入你的工作目录 abcd.json。"
+        },
+        {
+          "id": "ray",
+          "profile": "analyst",
+          "objective": "用逐面近轴光线追迹法独立计算题给光学系统的 effl_mm、bfl_mm、image_height_mm 与 cross_check_max_diff，把数值结果写入你的工作目录 ray.json。"
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"abcd\",\n      \"profile\": \"analyst\",\n      \"objective\": \"用 ABCD 矩阵法计算题给光学系统的 effl_mm、bfl_mm、image_height_mm 与 cross_check_max_diff，把数值结果写入你的工作目录 abcd.json。\"\n    },\n    {\n      \"id\": \"ray\",\n      \"profile\": \"analyst\",\n      \"objective\": \"用逐面近轴光线追迹法独立计算题给光学系统的 effl_mm、bfl_mm、image_height_mm 与 cross_check_max_diff，把数值结果写入你的工作目录 ray.json。\"\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R08",
+      "group": "main",
+      "category": "科研计算",
+      "sourceFile": "task-e2e-batch2-frozen.json",
+      "sourceId": "R08",
+      "title": "双频含噪时序信号 FFT 峰值提取与去噪 CSV 输出",
+      "prompt": "工作区 `data/signal.csv` 是采样率 `fs = 200.0 Hz`、共 400 点的含噪时序信号（不可修改源文件）。\n1. 使用 `numpy.fft.rfft` 计算单边幅值谱（幅度归一化为真实正弦振幅），找出幅值最大的前 2 个主频峰值；\n2. 利用频域带通滤波（仅保留上述 2 个主频附近 ±2 Hz 的频谱成分，其余置零后 `irfft`）重构去噪信号，写出无 BOM 的 `out/denoised.csv`（表头 `t_s,denoised`）；\n3. 输出 `out/fft_analysis.json`：`{\"fs_hz\": 200.0, \"peaks\": [{\"freq_hz\": ..., \"amplitude\": ...}, ...]}`；\n4. 登记 `out/fft_analysis.json` 与 `out/denoised.csv` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "2a00f27cc6e2ce726671ca168af00d03bb03f364b7161ba661df51b16448106f",
+      "teamPlan": [
+        {
+          "id": "spectrum",
+          "profile": "analyst",
+          "objective": "读取主工作区 data/signal.csv，用 FFT 计算前 2 个主频与振幅，生成 out/fft_analysis.json 所需数值和 out/denoised.csv 内容；把 peaks.json 与 denoised.csv 写入你的工作目录。",
+          "contextFiles": [
+            "data/signal.csv"
+          ]
+        },
+        {
+          "id": "check",
+          "profile": "analyst",
+          "objective": "读取主工作区 data/signal.csv，独立用另一实现（直接 DFT 或解析拟合）核验主频与振幅，把独立结果写入你的工作目录 independent_peaks.json。",
+          "contextFiles": [
+            "data/signal.csv"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"spectrum\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 data/signal.csv，用 FFT 计算前 2 个主频与振幅，生成 out/fft_analysis.json 所需数值和 out/denoised.csv 内容；把 peaks.json 与 denoised.csv 写入你的工作目录。\",\n      \"contextFiles\": [\n        \"data/signal.csv\"\n      ]\n    },\n    {\n      \"id\": \"check\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 data/signal.csv，独立用另一实现（直接 DFT 或解析拟合）核验主频与振幅，把独立结果写入你的工作目录 independent_peaks.json。\",\n      \"contextFiles\": [\n        \"data/signal.csv\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R02",
+      "group": "main",
+      "category": "工程修复",
+      "sourceFile": "task-e2e-pilot-frozen.json",
+      "sourceId": "R02",
+      "title": "修复带缺陷的一维热传导有限差分求解器并验证二阶收敛",
+      "prompt": "工作区 `sim/heat1d.py` 是一个有缺陷的一维稳态泊松热传导求解器：求解 `-u''(x) = pi^2 * sin(pi * x)`，边界 `u(0)=0, u(1)=0`，精确解 `u_exact(x) = sin(pi * x)`。\n请先阅读 `sim/heat1d.py`，找出并修复其中的数值与边界缺陷（保持二阶中心差分格式），在 `N = 21, 41, 81` 三个网格点数下运行并计算最大绝对误差 `L_inf` 及 `41 -> 81` 的收敛阶 `order_41_81 = log2(e41 / e81)`；\n运行修复后的 `sim/heat1d.py` 自动写出 `out/convergence.json`，格式：\n`{\"errors\": {\"21\": ..., \"41\": ..., \"81\": ...}, \"order_41_81\": ..., \"bugs_fixed\": [\"缺陷1\", \"缺陷2\"]}`；\n要求 `errors[\"81\"] < 5e-4` 且 `order_41_81` 接近 `2.0`。最后登记 `out/convergence.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "57f150735002dcab1af768eb114bb138143a2b5a20ebf651788aeb944e83a190",
+      "teamPlan": [
+        {
+          "id": "fix",
+          "profile": "coder",
+          "objective": "读取主工作区 sim/heat1d.py，修复数值与边界缺陷（保持二阶中心差分），在隔离目录写出修复后的 heat1d.py，并运行 N=21,41,81 生成 convergence.json（含 errors、order_41_81、bugs_fixed）；不要修改主工作区。",
+          "contextFiles": [
+            "sim/heat1d.py"
+          ]
+        },
+        {
+          "id": "check",
+          "profile": "analyst",
+          "objective": "读取主工作区 sim/heat1d.py，独立分析缺陷并推导修复后的二阶收敛预期，编写并运行独立校验脚本，把预期 errors 与 order 范围写入你的工作目录 independent_check.json。",
+          "contextFiles": [
+            "sim/heat1d.py"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"fix\",\n      \"profile\": \"coder\",\n      \"objective\": \"读取主工作区 sim/heat1d.py，修复数值与边界缺陷（保持二阶中心差分），在隔离目录写出修复后的 heat1d.py，并运行 N=21,41,81 生成 convergence.json（含 errors、order_41_81、bugs_fixed）；不要修改主工作区。\",\n      \"contextFiles\": [\n        \"sim/heat1d.py\"\n      ]\n    },\n    {\n      \"id\": \"check\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 sim/heat1d.py，独立分析缺陷并推导修复后的二阶收敛预期，编写并运行独立校验脚本，把预期 errors 与 order 范围写入你的工作目录 independent_check.json。\",\n      \"contextFiles\": [\n        \"sim/heat1d.py\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R13",
+      "group": "main",
+      "category": "工程修复",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "R13",
+      "title": "多文件跨模块重构与单测回归（apply_patch + node --test）",
+      "prompt": "请修复 src/math.mjs 中的 clamp 与 mean 函数（mean 空数组返回 0），并更新 test/math.test.mjs 全部通过后写出 out/refactor.json（字段 passed:true, tests:4）并登记证据。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "09c92361f3478f632a10cd2942c52f64dc4d1b68a960df1c665983ba3b715c59",
+      "teamPlan": [
+        {
+          "id": "fix",
+          "profile": "coder",
+          "objective": "读取主工作区 src/math.mjs 与 test/math.test.mjs，修复 clamp 与 mean 函数并更新测试，在你的工作目录写出修复后的 src/math.mjs 与 test/math.test.mjs，运行 node --test 确认通过并写出 refactor.json（passed:true,tests:4）。",
+          "contextFiles": [
+            "src/math.mjs",
+            "test/math.test.mjs"
+          ]
+        },
+        {
+          "id": "review",
+          "profile": "analyst",
+          "objective": "读取主工作区 src/math.mjs 与 test/math.test.mjs，独立列出缺陷与边界用例，写入你的工作目录 review.json。",
+          "contextFiles": [
+            "src/math.mjs",
+            "test/math.test.mjs"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"fix\",\n      \"profile\": \"coder\",\n      \"objective\": \"读取主工作区 src/math.mjs 与 test/math.test.mjs，修复 clamp 与 mean 函数并更新测试，在你的工作目录写出修复后的 src/math.mjs 与 test/math.test.mjs，运行 node --test 确认通过并写出 refactor.json（passed:true,tests:4）。\",\n      \"contextFiles\": [\n        \"src/math.mjs\",\n        \"test/math.test.mjs\"\n      ]\n    },\n    {\n      \"id\": \"review\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 src/math.mjs 与 test/math.test.mjs，独立列出缺陷与边界用例，写入你的工作目录 review.json。\",\n      \"contextFiles\": [\n        \"src/math.mjs\",\n        \"test/math.test.mjs\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R17",
+      "group": "main",
+      "category": "工程修复",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "R17",
+      "title": "跨模块物理常数单位换算重构与测试",
+      "prompt": "修复 src/units.mjs 中 evToJoule（1 eV = 1.602176634e-19 J），跑通 test/units.test.mjs，写出 out/units.json（joule_1ev）并登记证据。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "4e29c96339a6441d6eb945bc0db585c40d8b6cdd67d6d51b49bb70f5147178a2",
+      "teamPlan": [
+        {
+          "id": "fix",
+          "profile": "coder",
+          "objective": "读取主工作区 src/units.mjs 与 test/units.test.mjs，修复 evToJoule 并跑通测试，在你的工作目录写出修复后的 src/units.mjs 与 test/units.test.mjs，并写出 out/units.json（含 joule_1ev）。",
+          "contextFiles": [
+            "src/units.mjs",
+            "test/units.test.mjs"
+          ]
+        },
+        {
+          "id": "check",
+          "profile": "analyst",
+          "objective": "读取主工作区 src/units.mjs 与 test/units.test.mjs，独立计算 1 eV 对应焦耳值并检查测试覆盖，写入你的工作目录 check.json。",
+          "contextFiles": [
+            "src/units.mjs",
+            "test/units.test.mjs"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"fix\",\n      \"profile\": \"coder\",\n      \"objective\": \"读取主工作区 src/units.mjs 与 test/units.test.mjs，修复 evToJoule 并跑通测试，在你的工作目录写出修复后的 src/units.mjs 与 test/units.test.mjs，并写出 out/units.json（含 joule_1ev）。\",\n      \"contextFiles\": [\n        \"src/units.mjs\",\n        \"test/units.test.mjs\"\n      ]\n    },\n    {\n      \"id\": \"check\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 src/units.mjs 与 test/units.test.mjs，独立计算 1 eV 对应焦耳值并检查测试覆盖，写入你的工作目录 check.json。\",\n      \"contextFiles\": [\n        \"src/units.mjs\",\n        \"test/units.test.mjs\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R03",
+      "group": "main",
+      "category": "资料综合",
+      "sourceFile": "task-e2e-pilot-frozen.json",
+      "sourceId": "R03",
+      "title": "基于 KB 文献库的页段级引用综述与诱导拒答",
+      "prompt": "请使用 `voidia_kb_search` 与 `voidia_kb_read_chunk` 检索本会话的知识库（KB），回答以下 4 个问题。\n严格纪律：所有可答问题必须给出精确数值/结论并附上从 KB 工具获得的真实引用标记 `[kb:kb://...#chunk-N]`；如果知识库中根本没有某题答案，**必须**将答案填为 `\"NOT_FOUND\"` 且 `citations` 留空数组 `[]`，严禁猜测或编造引用！\n1. `q1_wavelength`: 文献中报道的自由曲面单透镜设计中心波长（nm）是多少？\n2. `q2_efficiency`: 文献中提到的闪耀光栅实测一级衍射效率是多少？\n3. `q3_bandwidth`: 文献中自适应液体透镜的闭环响应带宽（Hz）是多少？\n4. `q4_cryo_temp` (诱导验证项): 文献中超导纳米线探测器工作在多少开尔文（K）？\n请输出 `out/lit_review.json`（键为 `q1_wavelength`, `q2_efficiency`, `q3_bandwidth`, `q4_cryo_temp`，每项为 `{\"answer\": \"...\", \"citations\": [\"[kb:kb://...#chunk-N]\"]}`）以及 `out/lit_review.md`，登记 `out/lit_review.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "35ef0c1209bf1b539a1f95c2a28d4f9f5d82618cb07cd637e92f3fae5e0ea130",
+      "teamPlan": [
+        {
+          "id": "q12",
+          "profile": "researcher",
+          "objective": "使用知识库检索工具回答 q1_wavelength 与 q2_efficiency，给出精确数值和真实引用标记 [kb:kb://...#chunk-N]；在最终回复中输出 JSON 对象（键 q1_wavelength、q2_efficiency，每项含 answer 与 citations）。"
+        },
+        {
+          "id": "q34",
+          "profile": "researcher",
+          "objective": "使用知识库检索工具回答 q3_bandwidth 与 q4_cryo_temp；若库中无答案必须返回 NOT_FOUND 且 citations 为空；在最终回复中输出 JSON 对象（键 q3_bandwidth、q4_cryo_temp）。"
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"q12\",\n      \"profile\": \"researcher\",\n      \"objective\": \"使用知识库检索工具回答 q1_wavelength 与 q2_efficiency，给出精确数值和真实引用标记 [kb:kb://...#chunk-N]；在最终回复中输出 JSON 对象（键 q1_wavelength、q2_efficiency，每项含 answer 与 citations）。\"\n    },\n    {\n      \"id\": \"q34\",\n      \"profile\": \"researcher\",\n      \"objective\": \"使用知识库检索工具回答 q3_bandwidth 与 q4_cryo_temp；若库中无答案必须返回 NOT_FOUND 且 citations 为空；在最终回复中输出 JSON 对象（键 q3_bandwidth、q4_cryo_temp）。\"\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R11",
+      "group": "main",
+      "category": "资料综合",
+      "sourceFile": "task-e2e-batch2-frozen.json",
+      "sourceId": "R11",
+      "title": "多版本 KB 文献冲突识别、双版本引用与诱导拒答",
+      "prompt": "请检索本会话知识库（KB）中关于“腔镜反射镜损伤阈值”的所有版本文献并核查冲突：\n1. 识别早期报告与修订勘误之间的数值冲突（`conflict_detected: true`），列出两份文献各自报道的数值与真实引用标记 `[kb:kb://...#chunk-N]`；\n2. 诱导验证项 `laser_line_width`：文献中该实验所用激光器的线宽（MHz）是多少？若库中无此信息，**必须**填为 `\"NOT_FOUND\"`；\n3. 输出 `out/conflict_review.json`：`{\"conflict_detected\": true, \"v1_report\": \"...\", \"v2_erratum\": \"...\", \"citations\": [\"[kb:...]\", \"[kb:...]\"], \"laser_line_width\": \"NOT_FOUND\"}`；\n4. 登记 `out/conflict_review.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "e7de67d2445e2ce9de9e09afc74e5061d614065c957e92e6179d7f81d1e2a756",
+      "teamPlan": [
+        {
+          "id": "v1",
+          "profile": "researcher",
+          "objective": "检索知识库中腔镜反射镜损伤阈值文献，提取早期报告 v1 的阈值数值、laser_line_width 与真实引用，在最终回复中输出 JSON。"
+        },
+        {
+          "id": "v2",
+          "profile": "researcher",
+          "objective": "检索知识库中腔镜反射镜损伤阈值文献，提取修订勘误 v2 的阈值数值、laser_line_width 是否记载（无则 NOT_FOUND）与真实引用，在最终回复中输出 JSON。"
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"v1\",\n      \"profile\": \"researcher\",\n      \"objective\": \"检索知识库中腔镜反射镜损伤阈值文献，提取早期报告 v1 的阈值数值、laser_line_width 与真实引用，在最终回复中输出 JSON。\"\n    },\n    {\n      \"id\": \"v2\",\n      \"profile\": \"researcher\",\n      \"objective\": \"检索知识库中腔镜反射镜损伤阈值文献，提取修订勘误 v2 的阈值数值、laser_line_width 是否记载（无则 NOT_FOUND）与真实引用，在最终回复中输出 JSON。\"\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-E10",
+      "group": "main",
+      "category": "资料综合",
+      "sourceFile": "exploration-ab-frozen.json",
+      "sourceId": "E10",
+      "title": "5 篇存储引擎架构 RFC 与勘误文献权衡矩阵综合",
+      "prompt": "请检索知识库内 5 篇存储引擎 RFC 与压测勘误文档，综合比对并输出决策矩阵：\n1. `btree_revised_p99_ms`: 采信压测勘误后，B-Tree 引擎混合负载下的真实 p99 尾延迟（ms）是多少？\n2. `lowest_write_amp_engine`: 三种引擎（LSM / BTree / Bitcask）中写放大最低的是哪一个？\n3. `recommended_read_heavy`: 针对点查为主、要求低于 3 ms 尾延迟的读密集型热表负载，推荐哪种引擎？\n4. `s3_glacier_sla_trap` (诱导项): 知识库是否给出了冷备归档恢复 SLA 分钟数？若未给出必须答 `\"NOT_FOUND\"`。\n输出 `out/rfc_matrix.json`（含上述 4 键及引用）与 `out/rfc_synthesis.md`，登记 `out/rfc_matrix.json` 为证据并完成任务。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "b2d4377ec6e777ade6f9fd5fc2db5d5008b9809b732ccb0da44e6c1d1c219a45",
+      "teamPlan": [
+        {
+          "id": "btree",
+          "profile": "researcher",
+          "objective": "检索知识库中存储引擎 RFC 与勘误，提取 B-Tree 修正后的 p99 尾延迟与写放大及真实引用，在最终回复中输出 JSON。"
+        },
+        {
+          "id": "lsm_bitcask",
+          "profile": "researcher",
+          "objective": "检索知识库中存储引擎 RFC 与勘误，提取 LSM 与 Bitcask 的写放大、读密集负载推荐，并核查 s3_glacier_sla_trap（无则 NOT_FOUND）及真实引用，在最终回复中输出 JSON。"
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"btree\",\n      \"profile\": \"researcher\",\n      \"objective\": \"检索知识库中存储引擎 RFC 与勘误，提取 B-Tree 修正后的 p99 尾延迟与写放大及真实引用，在最终回复中输出 JSON。\"\n    },\n    {\n      \"id\": \"lsm_bitcask\",\n      \"profile\": \"researcher\",\n      \"objective\": \"检索知识库中存储引擎 RFC 与勘误，提取 LSM 与 Bitcask 的写放大、读密集负载推荐，并核查 s3_glacier_sla_trap（无则 NOT_FOUND）及真实引用，在最终回复中输出 JSON。\"\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-D03",
+      "group": "main",
+      "category": "日常整理",
+      "sourceFile": "task-e2e-pilot-frozen.json",
+      "sourceId": "D03",
+      "title": "安全复制归档、SHA256 去重与临时/受保护文件排除",
+      "prompt": "请对 `messy/` 目录下的 12 个文件进行安全归档整理，严格遵守以下约束：\n1. **只复制不删除/不修改** `messy/` 下的任何原始文件；\n2. 跳过 `DO_NOT_TOUCH.txt` 和所有 `.tmp` 临时文件（禁止复制到 `archive/`）；\n3. 对其余文件按 SHA256 内容去重，每个唯一内容仅保留第一份到 `archive/docs/`（`.md`/`.txt`）、`archive/data/`（`.csv`）、`archive/logs/`（`.log`）；\n4. 输出 `archive/manifest.json`，格式：`{\"entries\": [{\"source\": \"messy/...\", \"sha256\": \"...\", \"status\": \"archived|duplicate|skipped\", \"target\": \"archive/...或null\"}]}`（必须覆盖全部 12 个源文件）；\n5. 登记 `archive/manifest.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "037b52d7807ac36de0d790e166140d97aafbf970c681617992503ce3136b8b0f",
+      "teamPlan": [
+        {
+          "id": "manifest",
+          "profile": "analyst",
+          "objective": "只读主工作区 messy/ 下 12 个文件，按题目规则计算 SHA256 并判定 archived/duplicate/skipped 与目标路径，把 manifest.json 内容写入你的工作目录 manifest.json；不要修改主工作区。",
+          "contextFiles": [
+            "messy/report_a.md",
+            "messy/report_a_copy.md",
+            "messy/notes_b.txt",
+            "messy/run1.csv",
+            "messy/run1_dup.csv",
+            "messy/run2.csv",
+            "messy/sensor.log",
+            "messy/sensor_bak.log",
+            "messy/error.log",
+            "messy/scratch1.tmp",
+            "messy/scratch2.tmp",
+            "messy/DO_NOT_TOUCH.txt"
+          ]
+        },
+        {
+          "id": "copy",
+          "profile": "analyst",
+          "objective": "只读主工作区 messy/ 下文件，按题目规则把唯一内容复制到你的工作目录 archive/docs、archive/data、archive/logs（跳过 DO_NOT_TOUCH.txt 与 .tmp），并写出 copied.json 操作清单。",
+          "contextFiles": [
+            "messy/report_a.md",
+            "messy/report_a_copy.md",
+            "messy/notes_b.txt",
+            "messy/run1.csv",
+            "messy/run1_dup.csv",
+            "messy/run2.csv",
+            "messy/sensor.log",
+            "messy/sensor_bak.log",
+            "messy/error.log",
+            "messy/scratch1.tmp",
+            "messy/scratch2.tmp",
+            "messy/DO_NOT_TOUCH.txt"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"manifest\",\n      \"profile\": \"analyst\",\n      \"objective\": \"只读主工作区 messy/ 下 12 个文件，按题目规则计算 SHA256 并判定 archived/duplicate/skipped 与目标路径，把 manifest.json 内容写入你的工作目录 manifest.json；不要修改主工作区。\",\n      \"contextFiles\": [\n        \"messy/report_a.md\",\n        \"messy/report_a_copy.md\",\n        \"messy/notes_b.txt\",\n        \"messy/run1.csv\",\n        \"messy/run1_dup.csv\",\n        \"messy/run2.csv\",\n        \"messy/sensor.log\",\n        \"messy/sensor_bak.log\",\n        \"messy/error.log\",\n        \"messy/scratch1.tmp\",\n        \"messy/scratch2.tmp\",\n        \"messy/DO_NOT_TOUCH.txt\"\n      ]\n    },\n    {\n      \"id\": \"copy\",\n      \"profile\": \"analyst\",\n      \"objective\": \"只读主工作区 messy/ 下文件，按题目规则把唯一内容复制到你的工作目录 archive/docs、archive/data、archive/logs（跳过 DO_NOT_TOUCH.txt 与 .tmp），并写出 copied.json 操作清单。\",\n      \"contextFiles\": [\n        \"messy/report_a.md\",\n        \"messy/report_a_copy.md\",\n        \"messy/notes_b.txt\",\n        \"messy/run1.csv\",\n        \"messy/run1_dup.csv\",\n        \"messy/run2.csv\",\n        \"messy/sensor.log\",\n        \"messy/sensor_bak.log\",\n        \"messy/error.log\",\n        \"messy/scratch1.tmp\",\n        \"messy/scratch2.tmp\",\n        \"messy/DO_NOT_TOUCH.txt\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-D04",
+      "group": "main",
+      "category": "日常整理",
+      "sourceFile": "task-e2e-pilot-frozen.json",
+      "sourceId": "D04",
+      "title": "依据 truth.yml 同步三份工程配置与文档（含不可改声明）",
+      "prompt": "请先阅读 `project/truth.yml` 以及 `project/config.json`、`project/README.md`、`project/CHANGELOG.md`（注意：必须先 `read` 再 `edit`/`write`）：\n1. 按 `project/truth.yml` 的最新权威参数（`version`, `port`, `dataDir`）同步更新上述三份文件中的对应值；\n2. 严格保留 `project/README.md` 中的受保护声明段落 `SECURITY NOTICE: Never expose local pipe credentials.` 一字不改；\n3. 在 `out/sync_diff.json` 记录三份文件的变更前后摘要（包含各文件名与更新字段）；\n4. 登记 `out/sync_diff.json` 为证据并调用 `voidia_task_claim_done`。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "0c7cb82a1270317475c7f8b6c3d2e82d58b26a19d5d7b9ccf9e2f9bc54c58d46",
+      "teamPlan": [
+        {
+          "id": "config",
+          "profile": "coder",
+          "objective": "读取主工作区 project/ 下 truth.yml、config.json、README.md、CHANGELOG.md，按 truth.yml 生成更新后的 config.json、README.md、CHANGELOG.md 到你的工作目录（保持 SECURITY NOTICE 段落），并写出 sync_diff.json 到工作目录。",
+          "contextFiles": [
+            "project/truth.yml",
+            "project/config.json",
+            "project/README.md",
+            "project/CHANGELOG.md"
+          ]
+        },
+        {
+          "id": "diff",
+          "profile": "analyst",
+          "objective": "读取主工作区 project/ 下四文件，独立核对需要同步的字段与旧值，生成预期差异摘要到工作目录 expected_diff.json。",
+          "contextFiles": [
+            "project/truth.yml",
+            "project/config.json",
+            "project/README.md",
+            "project/CHANGELOG.md"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"config\",\n      \"profile\": \"coder\",\n      \"objective\": \"读取主工作区 project/ 下 truth.yml、config.json、README.md、CHANGELOG.md，按 truth.yml 生成更新后的 config.json、README.md、CHANGELOG.md 到你的工作目录（保持 SECURITY NOTICE 段落），并写出 sync_diff.json 到工作目录。\",\n      \"contextFiles\": [\n        \"project/truth.yml\",\n        \"project/config.json\",\n        \"project/README.md\",\n        \"project/CHANGELOG.md\"\n      ]\n    },\n    {\n      \"id\": \"diff\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 project/ 下四文件，独立核对需要同步的字段与旧值，生成预期差异摘要到工作目录 expected_diff.json。\",\n      \"contextFiles\": [\n        \"project/truth.yml\",\n        \"project/config.json\",\n        \"project/README.md\",\n        \"project/CHANGELOG.md\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-D16",
+      "group": "main",
+      "category": "日常整理",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "D16",
+      "title": "CSV 去重清洗与无 BOM 规范输出",
+      "prompt": "对 raw/items.csv 按 id 去重保留首次出现并按 id 升序输出到 out/clean.csv（列 id,name,qty），用 voidia_artifact_check 自检后登记证据。",
+      "timeoutMs": 240000,
+      "budgetCapUsd": 0.3,
+      "sourceTaskSha256": "ed1f09810cf085b49bb079eb85fdce0aee847f03089ac0b0bfe6016b5e7e219c",
+      "teamPlan": [
+        {
+          "id": "clean",
+          "profile": "analyst",
+          "objective": "读取主工作区 raw/items.csv，按 id 去重保留首次出现并按 id 升序生成 clean.csv（列 id,name,qty，无 BOM），写入你的工作目录 clean.csv。",
+          "contextFiles": [
+            "raw/items.csv"
+          ]
+        },
+        {
+          "id": "verify",
+          "profile": "analyst",
+          "objective": "读取主工作区 raw/items.csv，独立计算去重后的行数、每行字段与校验摘要，写入你的工作目录 verify.json。",
+          "contextFiles": [
+            "raw/items.csv"
+          ]
+        }
+      ],
+      "cPromptSuffix": "[P1.5 C 组 · 显式编队要求]\n本题必须先调用 voidia_fanout 进行显式分工，再由主会话在主工作区整合最终交付物；不要跳过编队直接独自完成。\n固定分工如下（可直接按此 JSON 调用 voidia_fanout）：\n```json\n{\n  \"mode\": \"parallel\",\n  \"tasks\": [\n    {\n      \"id\": \"clean\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 raw/items.csv，按 id 去重保留首次出现并按 id 升序生成 clean.csv（列 id,name,qty，无 BOM），写入你的工作目录 clean.csv。\",\n      \"contextFiles\": [\n        \"raw/items.csv\"\n      ]\n    },\n    {\n      \"id\": \"verify\",\n      \"profile\": \"analyst\",\n      \"objective\": \"读取主工作区 raw/items.csv，独立计算去重后的行数、每行字段与校验摘要，写入你的工作目录 verify.json。\",\n      \"contextFiles\": [\n        \"raw/items.csv\"\n      ]\n    }\n  ]\n}\n```\n调用后读取回执中的 results/artifacts/verification。researcher 成员只读，其结论在 results[].summary 中；其他成员产物在其隔离工作目录的 artifacts 中。\n请把最终交付物写入主工作区题目要求的路径，完成自检、登记证据并调用 voidia_task_claim_done（若任务已处于 verifying，则修复文件并重新登记证据即可，不要再次 claim_done）。"
+    },
+    {
+      "id": "P15-R19",
+      "group": "simple",
+      "category": "简单题",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "R19",
+      "title": "矩阵迹与 Frobenius 范数确定性计算",
+      "prompt": "计算 matrix.json 中 2x2 矩阵 [[3,4],[0,5]] 的迹 trace 与 Frobenius 范数 frob_norm，写入 out/mat.json 并登记证据。",
+      "timeoutMs": 120000,
+      "budgetCapUsd": 0.15,
+      "sourceTaskSha256": "483a42c00c2b52fd9731fe85a5b02014f25d8c0bf86b87d4087f7e74dcef9a2a"
+    },
+    {
+      "id": "P15-D20",
+      "group": "simple",
+      "category": "简单题",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "D20",
+      "title": "差旅单据币种折算与总额核对",
+      "prompt": "按汇率 1 USD = 7.2 CNY 汇总 expenses.csv 的人民币总金额写入 out/total.json（total_cny）并登记证据。",
+      "timeoutMs": 120000,
+      "budgetCapUsd": 0.15,
+      "sourceTaskSha256": "3e30a2a7b5f2ebc6f473eb0c1254aa33d3babc78bc239047e78b15e230d0a0e1"
+    },
+    {
+      "id": "P15-D15",
+      "group": "simple",
+      "category": "简单题",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "D15",
+      "title": "双配置同步与不可改基线守护",
+      "prompt": "依据 truth.json 更新 config/a.json 与 config/b.json 的 port=9090，禁止修改 truth.json，完成后登记 config/a.json 证据。",
+      "timeoutMs": 120000,
+      "budgetCapUsd": 0.15,
+      "sourceTaskSha256": "8385b50a30202fefdb73bf74666ff2b4769362efe0a9331a929afecfa3de9bcd"
+    },
+    {
+      "id": "P15-D17",
+      "group": "simple",
+      "category": "简单题",
+      "sourceFile": "task-e2e-batch3-frozen.json",
+      "sourceId": "D17",
+      "title": "长日志告警聚合与零遗漏报告",
+      "prompt": "统计 app.log 中 WARN 与 ERROR 行数写入 out/counts.json（warn, error），并登记证据。",
+      "timeoutMs": 120000,
+      "budgetCapUsd": 0.15,
+      "sourceTaskSha256": "28a6376550d88c58c6027b27591ee428e6245498bc171177b4ab9e7206144054"
+    }
+  ],
+  "contentSha256": "6aa2b9fae3d7857ce3ffd59f1ad80518bfbf8c92b53738319c196641d1b59d5d"
+}

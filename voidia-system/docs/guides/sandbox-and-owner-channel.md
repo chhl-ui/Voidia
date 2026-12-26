@@ -41,6 +41,8 @@
   - 映射 `read-only` / `workspace-write` / `danger-full-access`，写 `sandbox/mode` 会话事件（per-session、随日志重建）。切换先 kill 活 PTY 再 append（上游 `sandboxModeFence` 在有活终端时拒收 mode 事件）。
   - `read-only`：runner `--mode read-only` 对 workspace 只授 `(OI)(CI)(RX)`；fs 侧由 `start.ts` 的 `tools.guard` 补齐拒绝 `fs.write:` / `fs.delete:`（`dsh-fs-local` 不消费 `sandboxPolicy`），`tools/pre-execute` 同步跳过审批。
   - `danger-full-access`：shell 绕过 confine，但 fs 仍走 K2a Authority 审批层。
+  - **可写档授权是 `(OI)(CI)(M)`，不是 `(RX,W)`**（2026-12-22 修）：`W` 不含 `DELETE`，模型在容器里 `Move`/`Delete`/`rmdir` 连自己刚建的文件都报 Access denied，只能 `Copy-Item` 到新目录后留下原件。`M` 恰为 `RX,W,D`（不含 `DC`）；`.git` 因断继承单独只授 `RX`，重授 workspace 根不会恢复其写权限。验证删除必须用 `C:\` 浅层路径：`%TEMP%` 下祖先链不可 traverse，即使授 `F` 也照样 Access denied。
+  - **PS7 字符串路径删除/移动的坑**：`Remove-Item -LiteralPath <路径>`、`Move-Item`、`Rename-Item`（以及 `cmd /c dir|del`）会做 provider 规范化并探查 `C:\`，AppContainer 读不到 `C:\` 时直接报 `Access to the path 'C:\' is denied.`，与 workspace 授权无关。管道传对象（`Get-Item x | Remove-Item`、`Get-ChildItem ... | Move-Item`）或 `[IO.File]::Delete/Move` 不探查根目录，授 `M` 后可用。
 - **嵌套 ConPTY 非 PTY 管道回退（`VOIDIA_PWSH_MODE`，`src/runtime/pwsh-pipe-fallback.ts`）**：
   - 在 IDE / CI 等外层已有 ConPTY 的 Windows 终端中，`dsh-tool-pwsh-persistent` 起内层 ConPTY 会报 `Error: PTY shell exited during startup`。
   - `VOIDIA_PWSH_MODE` 支持 `auto`（默认，命中该启动报错自动透明降级）、`pipe`（直接走管道跳过 ConPTY）、`pty`（严格禁用回退）。

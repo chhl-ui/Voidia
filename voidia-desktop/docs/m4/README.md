@@ -1,16 +1,20 @@
 # Voidia 桌面端 · M4 重构实现
 
-> **历史记录（2026-12-14）**：本页记录暗色 PIXEL//OPS 的首版 M4 重构，仍保留用于追溯。当前默认桌面已于 2026-12-16 重构为冷灰白 FIELD GRID；当前设计、六项帧动效与最新验证以 [DESIGN.md](../../DESIGN.md) 和 [field-grid-implementation.md](./field-grid-implementation.md) 为准。本页及 `pixel-implementation.md` 中的 605px 对话栏、青柠/玫瑰色与 56px 顶栏均为当时数据。
+> **历史档案（2026-12-14 至 12-16）**：本目录保存 M4 期间三代旧界面的设计、实现与截图记录（PIXEL//OPS → FIELD GRID → 旧 glass 主题），均已不代表当前桌面。
+>
+> 当前桌面是 2026-12-18 起在 `src/renderer/` 落地的 React 工作台：现行操作说明见 [desktop-workspace.md](./desktop-workspace.md) 与 [desktop-focus/README.md](./desktop-focus/README.md)，现行设计见 [DESIGN.md](../../DESIGN.md)，产品定义见 [PRODUCT.md](../../PRODUCT.md)。
+>
+> 本页及 `pixel-implementation.md`（暗色 PIXEL//OPS）、[legacy-field-grid-DESIGN.md](./legacy-field-grid-DESIGN.md) 与 [field-grid-implementation.md](./field-grid-implementation.md)（冷灰白 FIELD GRID）、[legacy-glass-DESIGN.md](./legacy-glass-DESIGN.md) / [legacy-glass-README.md](./legacy-glass-README.md)（旧 glass）、`direction-cards*.md`、`directions/`、`baseline/` 与各旧截图目录均为历史档案；其中 605px 对话栏、青柠/玫瑰色、56px 顶栏、橙色点阵等数字与描述仅代表当时实现。
 
 日期：2026-12-14。分支：`m4/design-context`（基于 `master` `6f64b70`，`master` 未动）。
-**状态：M4 已完成一版可交互的整壳重构。博士定稿风格「简约科技像素风」已落到默认桌面渲染层 `renderer/pixel/`。**
+**当时状态（2026-12-14）：M4 已完成一版可交互的整壳重构，定稿风格「简约科技像素风」落到旧渲染层 `renderer/pixel/`。该入口已被 React 工作台取代。**
 
 ## 先看什么
 
 | 路径 | 内容 |
 | --- | --- |
-| `renderer/pixel/index.html` / `pixel.css` / `app.js` | **新桌面**：独立 DOM、独立设计令牌、完整状态机。旧的 `renderer/workbench/` 只保留作回归与历史对照，默认不再加载 |
-| `DESIGN.md` | 当前设计系统（Google design.md 格式）：简约科技像素风、令牌、布局、组件、双人格与 Do/Don't |
+| `renderer/pixel/index.html` / `pixel.css` / `app.js` | 当时的新桌面：独立 DOM、独立设计令牌、完整状态机。旧的 `renderer/workbench/` 只保留作回归与历史对照，默认不再加载 |
+| `legacy-field-grid-DESIGN.md` | 旧 FIELD GRID 设计系统存档（原 2026-12-16 版 `DESIGN.md`）；当前设计见根目录 [DESIGN.md](../../DESIGN.md) |
 | `docs/m4/final-shots/` | 用 `dev/mock-main.cjs` 生成的功能截图：总览、任务、普瑞赛斯视图、审批、整窗对话 |
 | `docs/m4/pixel-implementation.md` | 信息架构、功能覆盖、逐项冒烟证据、诚实边界 |
 | `docs/m4/legacy-glass-DESIGN.md` / `legacy-glass-README.md` | 旧 `glass` 设计稿与旧 README 的冻结副本，仅供对照 |
@@ -41,7 +45,7 @@ npm test
 - `test/protocol-contract.test.cjs` 的 `rendererFiles` 已加入 `renderer/pixel/**/*.js`；新的 `query('…')` / `mutate('…')` 字面量全部落在 `voidia-system/src/runtime/owner-protocol.ts` 的 `QueryWhat` / `OwnerMutateOp` 内。
 - `pipe-client.cjs` 头注释补齐了 `snapshots`（此前与 voidia-system 的 QueryWhat 词表漂移，合约测试原本 C3 失败；本次只改注释，不改行为）。
 - `test/pixel-ui.test.cjs` 覆盖：默认入口与标题栏配色、全新 DOM、十模块/令牌、IPC 与全部 push 类型、关键直操与验收/驳回/审批、人格切换、mock 场景可用。
-- **DESIGN.md lint**：`npx --yes @google/design.md@0.5.0 lint DESIGN.md` → **exit 0 / 0 errors / 11 warnings / 1 info**。warning 全部是未被 component 引用的颜色/层级 token（如 `surface-3`、`line`、`cyan`、`warn`、`danger`、`priestess-accent`）与缺 `colors.primary` 的提醒，不是语法/令牌错误。
+- **DESIGN.md lint（当时文件，现为 legacy-field-grid-DESIGN.md）**：`npx --yes @google/design.md@0.5.0 lint DESIGN.md` → **exit 0 / 0 errors / 11 warnings / 1 info**。warning 全部是未被 component 引用的颜色/层级 token（如 `surface-3`、`line`、`cyan`、`warn`、`danger`、`priestess-accent`）与缺 `colors.primary` 的提醒，不是语法/令牌错误。
 
 ### 渲染层真实 Electron 冒烟（mock 数据，不碰生产服务）
 
@@ -66,7 +70,7 @@ node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-
 - 未实现项：旧 UI 的部分旁路功能没有一对一复刻——开机仪式、Object Pinning「引用到对话」、剪贴板贴图（`saveClipboardImage`）、设备确认令牌的完整两段流程、`run.promote` 按钮、全局 snapshot/workspace.undo 入口（协议查询词表已在注释同步，但 `pipe-client`/preload 尚未接 v2 snapshots）。所有**主要**状态面板、核心直操与审批均在新 UI 可用。
 - 未做正式无障碍审计 / 用户访谈；界面中 9–10.5px mono 英文微标签用于装饰性与数据标注，高密度巡检截图可读，但不应视作 WCAG 合规结论。
 - 旧 `renderer/workbench/`、旧主题与旧测试文件保留未删；由于旧测试直接读旧文件，这是刻意冻结而非"双重默认 UI"。如果之后不再需要对照，可单独清理。
-- `DESIGN.md` 重写后的 lint 结果如上（0 errors）；warning 是未在 component 中引用的 token 提示。旧 `glass` 文档的 lint 数字仅留在历史档案中，不代表新文件。
+- 旧 `DESIGN.md`（现 `legacy-field-grid-DESIGN.md`）重写后的 lint 结果如上（0 errors）；warning 是未在 component 中引用的 token 提示。旧 `glass` 文档的 lint 数字仅留在历史档案中，不代表当前文件。
 
 ## 仍保留的设计研究档案
 

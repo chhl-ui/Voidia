@@ -32,9 +32,10 @@ test('/switch 仍按会话标题过滤，/model 仍提示内置预设', () => {
   const switched = suggestions('/switch ', [
     { sessionId: 's1', live: true, title: '光学系统' },
     { sessionId: 's2', live: true, title: '归档对账' },
-    { sessionId: 's3', live: false, title: '已归档' },
+    { sessionId: 's3', live: false, resumable: true, title: '重启前会话' },
+    { sessionId: 's4', live: false, title: '已归档' },
   ], 's2')
-  assert.deepEqual(switched.map((item) => item.value), ['/switch s1'])
+  assert.deepEqual(switched.map((item) => item.value), ['/switch s1', '/switch s3'])
   assert.deepEqual(suggestions('/model ', [], ''), [], '空参数留给回车查询当前预设')
   assert.deepEqual(suggestions('/model d', [], '').map((item) => item.value), ['/model deepseek'])
   assert.deepEqual(suggestions('/model s', [], '').map((item) => item.value), ['/model strata'])

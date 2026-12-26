@@ -1,5 +1,28 @@
+import type {
+  ApprovalPolicy,
+  ExecutionScope,
+  PermissionMode,
+  SessionPolicySnapshot,
+} from './policy-types.ts'
+
 export type Capability = string
 export type SensitivityLevel = 'standard' | 'local-only'
+
+/** Phase 1 权限治理：Authority 的策略配置（纯数据 + 可注入端口，反向依赖零）。 */
+export interface AuthorityPolicyConfig {
+  /** 默认前台模式，缺省 `standard`（workspace + balanced）。 */
+  defaultMode?: PermissionMode
+  /** 缺省审批策略覆盖（例如 host-full 临时切 balanced、回归套件切 strict）。 */
+  defaultApproval?: ApprovalPolicy
+  /** 隔离试验宿主保留「沙箱 shell 必须显式 Grant」的旧语义（不用于生产配置）。 */
+  requireGrantForSandboxExec?: boolean
+  /** auto 档非白名单公开抓取默认是否免问（默认 false）。 */
+  allowPublicReadInAuto?: boolean
+  /** 会话级策略解析端口（由运行时从 SessionJournal / 叠压状态注入）。 */
+  resolveSessionPolicy?: (sessionId: string) => SessionPolicySnapshot | undefined
+  /** MCP `trust === 'owner'` 判定端口（autonomous 档可放行 owner 托管 MCP）。 */
+  isOwnerTrustMcpTool?: (toolName: string) => boolean
+}
 
 export interface LocalOnlyRecord {
   readonly lockId: string
@@ -46,6 +69,8 @@ export interface AuthorityConfig {
    * `local-only` 隐私锁，L0 出站物理拦截所有发往非回环云端端点与外网的请求。
    */
   localOnlyRoots?: string[]
+  /** 权限治理 Phase 1 策略配置。 */
+  policy?: AuthorityPolicyConfig
 }
 
 export interface ToolCall {
@@ -61,12 +86,16 @@ export interface ToolCall {
   callId: string
   tool: string
   capabilities: Capability[]
+  /** 工具原始参数（风险级细分用；缺省不改变判定）。 */
+  args?: unknown
 }
 
 export type Decision =
   | { kind: 'allow'; via: 'policy' | 'grant' | 'once'; grantId?: string }
   | { kind: 'ask'; reason: string }
   | { kind: 'deny'; reason: string }
+
+export type GrantOrigin = 'foreground-approval' | 'background-relay' | 'owner-manual'
 
 export interface GrantView {
   grantId: string
@@ -76,6 +105,7 @@ export interface GrantView {
   issuedAt: number
   /** null = 全局授予；非空 = 只对该会话生效。 */
   sessionId: string | null
+  origin?: GrantOrigin | null
 }
 
 /** Clean-Room Verifier 对抗式盲验子会话的读写隔离策略（ADR-06 / P2-b）。 */

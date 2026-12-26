@@ -17,23 +17,19 @@
  * 4. **拒绝覆盖**。导出到非空目录、导入到已有库的位置，默认都拒绝——
  *    这两个方向都不可逆，宁可让调用方显式清场。
  */
-import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import {
   NATIVE_SESSIONS_DIR,
+  countIn,
   listBackupTables,
   listNativeSessionFiles,
+  vacuumInto,
+  verifyChainForDb,
   verifyRestoredSessionDb,
   verifySessionChain,
 } from '../archive/backup.ts'
-import { AuditLog } from '../audit/index.ts'
-import { EmotionStore } from '../emotion/index.ts'
-import { Ledger } from '../ledger/index.ts'
-import { MemoryStore } from '../memory/index.ts'
-import { PersonaStore } from '../persona/index.ts'
-import { MetaAssetGraph, SkillStore } from '../skills/index.ts'
+import { sha256File } from '../chain/index.ts'
 
 /** 归档格式版本。将来改结构时靠它拒绝旧归档，而不是让它在半懂不懂的状态下导进来。 */
 const ARCHIVE_FORMAT = 1
@@ -89,84 +85,7 @@ export interface ImportResult {
   persona: { written: boolean; path: string } | null
 }
 
-const sha256File = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex')
-
-const countIn = (dbPath: string, table: string): number => {
-  let db: DatabaseSync | undefined
-  try {
-    db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 5000')
-    const quoted = `"${table.replace(/"/g, '""')}"`
-    return (db.prepare(`SELECT COUNT(*) c FROM ${quoted}`).get() as { c: number }).c
-  } catch {
-    return -1
-  } finally {
-    try { db?.close() } catch { /* ignore */ }
-  }
-}
-
-/**
- * 用 SQLite 自己的 `VACUUM INTO` 生成一致副本。
- * 源库必须以读写方式打开——只读连接上 VACUUM 会被拒绝。
- */
-const vacuumInto = (srcPath: string, destPath: string, busyTimeoutMs = 5000): void => {
-  const db = new DatabaseSync(srcPath)
-  try {
-    db.exec(`PRAGMA busy_timeout = ${String(busyTimeoutMs)}`)
-    // 路径里的单引号要翻倍转义，否则 Windows 用户名带引号时会语法错误。
-    db.exec(`VACUUM INTO '${destPath.replace(/'/g, "''")}'`)
-  } finally { db.close() }
-}
-
 const isDirEmpty = (p: string): boolean => !existsSync(p) || readdirSync(p).length === 0
-
-function verifyCoreChain(dbPath: string): ChainStatus {
-  if (countIn(dbPath, 'ledger_events') >= 0) {
-    const ledger = Ledger.open(dbPath, { readOnly: true })
-    try {
-      const v = ledger.verifyChain()
-      if (!v.ok) return { ok: false, brokenAtSeq: v.brokenAtSeq }
-    } finally { ledger.close() }
-  }
-  if (countIn(dbPath, 'audit_events') >= 0) {
-    const audit = AuditLog.open(dbPath, { readOnly: true })
-    try {
-      const v = audit.verifyChain()
-      if (!v.ok) return { ok: false, brokenAtSeq: v.brokenAtSeq }
-    } finally { audit.close() }
-  }
-  return { ok: true }
-}
-
-function verifySingleChain(
-  dbPath: string,
-  openStore: (p: string) => { verifyChain(): { ok: boolean; brokenAtSeq?: number }; close(): void },
-): ChainStatus {
-  const store = openStore(dbPath)
-  try {
-    const v = store.verifyChain()
-    return v.ok ? { ok: true } : { ok: false, brokenAtSeq: v.brokenAtSeq }
-  } finally { store.close() }
-}
-
-const CHAINED_STORE_OPENERS: Record<
-  string,
-  (p: string) => { verifyChain(): { ok: boolean; brokenAtSeq?: number }; close(): void }
-> = {
-  'memory.sqlite': (p) => MemoryStore.open(p),
-  'persona.sqlite': (p) => PersonaStore.open(p),
-  'skills.sqlite': (p) => SkillStore.open(p),
-  'emotion.sqlite': (p) => EmotionStore.open(p),
-  'meta-assets.sqlite': (p) => MetaAssetGraph.open(p),
-}
-
-/** 有哈希链的库返回校验结果；无链库（kb / exploration / episodes / proactive / reminders / cost / owner-v2 / canvas-layout）返回 undefined。 */
-function verifyChainedByDbName(dbName: string, dbPath: string): ChainStatus | undefined {
-  if (dbName === 'core.sqlite') return verifyCoreChain(dbPath)
-  const openStore = CHAINED_STORE_OPENERS[dbName]
-  if (openStore === undefined) return undefined
-  return verifySingleChain(dbPath, openStore)
-}
 
 export function exportArchive(input: {
   dataRoot: string
@@ -201,7 +120,7 @@ export function exportArchive(input: {
     const srcPath = join(input.dataRoot, dbName)
     const destPath = join(input.outDir, dbName)
     vacuumInto(srcPath, destPath)
-    const chain = verifyChainedByDbName(dbName, destPath)
+    const chain = verifyChainForDb(dbName, destPath)
     if (chain !== undefined) chainResults[dbName] = chain
     for (const t of listBackupTables(destPath)) counts[t] = countIn(destPath, t)
     // 哈希必须取**最终**状态：上面的链校验会以可写连接打开库，SQLite 会在这时把 WAL
@@ -339,7 +258,7 @@ export function importArchive(input: {
         throw new Error(`导入后核对失败：${t} 期望 ${want} 条，实际 ${got} 条`)
       }
     }
-    const chain = verifyChainedByDbName(key, destPath)
+    const chain = verifyChainForDb(key, destPath)
     if (chain !== undefined && !chain.ok) {
       throw new Error(`导入后核对失败：${key} 事件链在第 ${String(chain.brokenAtSeq)} 条断裂`)
     }

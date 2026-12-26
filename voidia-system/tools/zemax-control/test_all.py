@@ -43,7 +43,7 @@ def test_lde(system):
     print("\n=== LDE 模块 ===")
     lde = system.lde
     print("面数:", lde.number_of_rows)
-    for i in range(1, min(5, lde.number_of_rows + 1)):
+    for i in range(0, min(5, lde.number_of_rows)):
         try:
             surf = lde.get_surface_at(i)
             print(f"  面 {i}: 曲率半径={surf['radius']}, 厚度={surf['thickness']}, 玻璃={surf['glass']}")

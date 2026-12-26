@@ -14,6 +14,10 @@ class BatchRayTraceTool:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenBatchRayTrace()
+        if self.tool is None:
+            cur = getattr(system.tools, "CurrentTool", None)
+            holder = f"（当前占用 CurrentTool={cur.GetType().Name if cur is not None else 'None'}）" if cur is not None else ""
+            raise BatchRayTraceError(f"OpenBatchRayTrace 返回 None{holder}，请先 Close() / close-tool 或 release 后重试")
         self._tool_type = self.tool.GetType()
 
     @property
@@ -29,37 +33,19 @@ class BatchRayTraceTool:
         return self.tool.Progress
 
     def set_wavelength(self, wavelength, wavelength_id=None):
-        """
-        设置波长
-
-        Args:
-            wavelength: 波长值
-            wavelength_id: 波长 ID
-
-        Returns:
-            是否成功
-        """
-        try:
-            self.tool.Wavelengths.Add(wavelength, wavelength_id)
-            return True
-        except Exception as e:
-            raise BatchRayTraceError(f"设置波长失败: {e}")
+        raise BatchRayTraceError(
+            "ZOS-API IBatchRayTrace 无 Wavelengths 属性；请使用 tool.CreateNormUnpol / CreateDirectUnpol / SingleRayNormUnpol"
+        )
 
     def set_ray_count(self, count):
-        """设置光线数量"""
-        try:
-            self.tool.RaysPerWavelength = count
-            return True
-        except Exception as e:
-            raise BatchRayTraceError(f"设置光线数失败: {e}")
+        raise BatchRayTraceError(
+            "ZOS-API IBatchRayTrace 无 RaysPerWavelength 属性；请使用 tool.CreateNormUnpol(max_rays, ...) / CreateDirectUnpol(max_rays, ...)"
+        )
 
     def set_detector(self, detector_name):
-        """设置探测器"""
-        try:
-            self.tool.Detector = detector_name
-            return True
-        except Exception as e:
-            raise BatchRayTraceError(f"设置探测器失败: {e}")
+        raise BatchRayTraceError(
+            "ZOS-API IBatchRayTrace 无 Detector 属性；请指定目标面号 toSurface"
+        )
 
     def run(self, wait=True):
         """

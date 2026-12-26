@@ -14,6 +14,10 @@ class QuickAdjustTool:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenQuickAdjust()
+        if self.tool is None:
+            cur = getattr(system.tools, "CurrentTool", None)
+            holder = f"（当前占用 CurrentTool={cur.GetType().Name if cur is not None else 'None'}）" if cur is not None else ""
+            raise QuickAdjustError(f"OpenQuickAdjust 返回 None{holder}，请先 Close() / close-tool 或 release 后重试")
         self._tool_type = self.tool.GetType()
 
     @property
@@ -25,38 +29,14 @@ class QuickAdjustTool:
         return self.tool.Status
 
     def set_variable(self, surface_num, parameter, value):
-        """
-        设置变量
-
-        Args:
-            surface_num: 面号
-            parameter: 参数名
-            value: 值
-
-        Returns:
-            是否成功
-        """
-        try:
-            self.tool.SetVariable(surface_num, parameter, value)
-            return True
-        except Exception as e:
-            raise QuickAdjustError(f"设置变量失败: {e}")
+        raise QuickAdjustError(
+            "ZOS-API IQuickAdjust 无 SetVariable()；请直接设置 tool.AdjustSurface / tool.SurfaceParameter / tool.Criterion / tool.EvaluateSurface"
+        )
 
     def get_variable(self, surface_num, parameter):
-        """
-        获取变量
-
-        Args:
-            surface_num: 面号
-            parameter: 参数名
-
-        Returns:
-            参数值
-        """
-        try:
-            return self.tool.GetVariable(surface_num, parameter)
-        except Exception as e:
-            raise QuickAdjustError(f"获取变量失败: {e}")
+        raise QuickAdjustError(
+            "ZOS-API IQuickAdjust 无 GetVariable()；请直接读取 tool.AdjustSurface / tool.SurfaceParameter / tool.Criterion / tool.EvaluateSurface"
+        )
 
     def run(self, wait=True):
         """

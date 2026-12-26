@@ -30,6 +30,11 @@ test('EX1 task.approve 走会话 draft 指针：draft → 绑定本会话 → ac
   try {
     const draft = newTask(r)
     assert.equal(draft.phase, 'draft')
+    const switched = await r.mutate('task.approve', { taskId: draft.id, sessionId: 'previous-session' })
+    assert.equal(switched.ok, false)
+    assert.equal(switched.error?.code, 'conflict')
+    assert.equal(r.ledger.taskForSession(SID), undefined)
+    assert.deepEqual(r.ledger.get(draft.id), draft)
     const res = await r.mutate('task.approve', {}, { draftTaskForSession: (sid) => (sid === SID ? draft.id : undefined) })
     const task = okData(res).task as TaskSnapshot
     assert.equal(task.phase, 'active')
@@ -45,6 +50,26 @@ test('EX1 task.approve 走会话 draft 指针：draft → 绑定本会话 → ac
     assert.equal(again.ok, false)
   } finally { r.dispose() }
 })
+
+for (const op of ['task.accept', 'task.reject'] as const) {
+  test(`桌面 ${op} 不得用旧版本裁决重新提交的任务`, async () => {
+    const r = makeOwnerMutateRig('voidia-review-')
+    try {
+      const first = r.ledger.claimDone(OWNER, activeBoundTask(r))
+      const rework = r.ledger.ownerReject(first, '补充样本')
+      const current = r.ledger.claimDone(OWNER, rework)
+      const args = { taskId: first.id, expectedRevision: first.revision, reason: '再次返工' }
+      const stale = await r.mutate(op, args)
+      assert.equal(stale.ok, false)
+      assert.equal(stale.error?.code, 'conflict')
+      assert.deepEqual(r.ledger.get(first.id), current)
+      assert.equal(r.patches.length, 0)
+
+      const fresh = await r.mutate(op, { ...args, expectedRevision: current.revision })
+      assert.equal((okData(fresh).task as TaskSnapshot).phase, op === 'task.accept' ? 'done' : 'active')
+    } finally { r.dispose() }
+  })
+}
 
 test('EX2 task.budget / task.retry-step / task.end-step 参数校验与账本生效', async () => {
   const r = makeOwnerMutateRig('voidia-extra-')
@@ -116,14 +141,14 @@ test('EX3 skill.eval / reject / restore 与 v2 查询 what=skills', async () => 
   } finally { r.dispose() }
 })
 
-test('EX4 sandbox.set 写 sandbox/mode 会话事件；intent.cancel 取消前缀命中的意图', async () => {
+test('EX4 sandbox.set 写 policyMode 会话事件；intent.cancel 取消前缀命中的意图', async () => {
   const r = makeOwnerMutateRig('voidia-extra-')
   try {
     const appended: Array<[unknown, unknown]> = []
     const agents = { get: (sid: string) => (sid === SID ? { session: { append: (t: unknown, d: unknown) => { appended.push([t, d]) } } } : undefined) }
     const res = await r.mutate('sandbox.set', { mode: 'view' }, { agents })
     assert.equal(res.ok, true, JSON.stringify(res))
-    assert.deepEqual(appended, [['sandbox/mode', { mode: 'read-only' }]])
+    assert.deepEqual(appended, [['policyMode', { scope: 'readonly', persist: true }]])
     assert.equal(r.patches.at(-1)?.domain, 'security')
     const bad = await r.mutate('sandbox.set', { mode: 'god' }, { agents })
     assert.equal(bad.ok, false)

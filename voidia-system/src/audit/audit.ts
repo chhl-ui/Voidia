@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS audit_grants (
   issued_at INTEGER NOT NULL,
   revoked_at INTEGER,
   revoke_reason TEXT,
-  session_id TEXT
+  session_id TEXT,
+  origin TEXT
 );
 CREATE TABLE IF NOT EXISTS audit_once (
   call_id TEXT PRIMARY KEY,
@@ -75,6 +76,7 @@ const DELETION_ACTOR: AuditActor = { kind: 'system', component: 'deletion' }
  */
 export function migrateSessionScope(db: DatabaseSync): void {
   ensureColumn(db, 'audit_grants', 'session_id', 'TEXT')
+  ensureColumn(db, 'audit_grants', 'origin', 'TEXT')
 }
 
 interface EventDbRow {
@@ -318,17 +320,21 @@ export class AuditLog {
   }
 
   /** 投影读取（K2a 判定用）：全部授予行，含已撤销/过期，由调用方按时间判定。 */
-  listGrants(): { grantId: string; subject: string; capability: string; expiresAt: number | null; issuedAt: number; revokedAt: number | null; revokeReason: string | null; sessionId: string | null }[] {
+  listGrants(): { grantId: string; subject: string; capability: string; expiresAt: number | null; issuedAt: number; revokedAt: number | null; revokeReason: string | null; sessionId: string | null; origin?: import('./types.ts').GrantOrigin | null }[] {
     const rows = this.db.prepare('SELECT * FROM audit_grants ORDER BY issued_at').all() as {
       grant_id: string; subject: string; capability: string; expires_at: number | null
       issued_at: number; revoked_at: number | null; revoke_reason: string | null
       session_id?: string | null
+      origin?: string | null
     }[]
     return rows.map((r) => ({
       grantId: r.grant_id, subject: r.subject, capability: r.capability,
       expiresAt: r.expires_at, issuedAt: r.issued_at, revokedAt: r.revoked_at, revokeReason: r.revoke_reason,
       // 老库（迁移前建的）只读打开时没有这一列 → undefined，按全局授予处理
       sessionId: r.session_id ?? null,
+      ...(r.origin === undefined || r.origin === null
+        ? {}
+        : { origin: r.origin as import('./types.ts').GrantOrigin }),
     }))
   }
 

@@ -76,7 +76,12 @@ export function openIsolatedSession(layout: TrialLayout, options: Options) {
     core = openCoreDb(dbPath)
     const ledger = Ledger.fromDb(core)
     const audit = AuditLog.fromDb(core)
-    const authority = Authority.fromAudit(audit, { workspaceRoots: [workspace], protectedRoots: [data] })
+    const authority = Authority.fromAudit(audit, {
+      workspaceRoots: [workspace],
+      protectedRoots: [data],
+      // 隔离试验宿主保留显式授权语义：沙箱 shell 仍需 Grant（G09 回归）。
+      policy: { requireGrantForSandboxExec: true },
+    })
     const registration = audit.listSessions().find(s => s.sessionId === sessionId)
     if (registration?.kind !== 'primary' || registration.releasedAtMs !== null ||
         registration.roots.length !== 1 || registration.roots[0] !== authority.workspaceRootPaths()[0]) throw Error('invalid session identity')

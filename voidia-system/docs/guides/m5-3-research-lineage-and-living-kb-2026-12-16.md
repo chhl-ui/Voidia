@@ -25,14 +25,22 @@
 | `params` | 参数快照，仅允许 string / finite number / boolean / null；进入节点 repro 元数据 |
 | `independent` | 仅对 `stage:'check'` 有意义：独立校验声明 |
 
-旧证据的 6 字段最小复现胶囊门控保持不变（`REQUIRED_REPRO_FIELDS` 未加新字段）；不传新字段的旧库/旧证据与既有 DAG 节点数、边数完全兼容。非法 stage、非空 codePath 缺失、params 非标量都会被 `validateReproCapsule` 以 `INVALID_INPUT` 拒绝且不推进 task revision。
+旧证据的 6 字段最小复现胶囊门控保持不变（`REQUIRED_REPRO_FIELDS` 未加新字段）。旧库直接读原证据重建图。非法 stage、非空 codePath 缺失、params 非标量都会被 `validateReproCapsule` 以 `INVALID_INPUT` 拒绝且不推进 task revision。
 
 `buildLineageDag` 仍为纯函数：artifact 节点记录声明的 `stage`，code 节点固定 `stage='script'` 并把 `codePath` 放进 `paths`。`Ledger.importDoc` 后新字段随 repro_json 原样恢复。
+
+2026-12-22 起，构图时分开表示来源与版本。`sourceId` 取自规范化的路径，`sha256` 表示内容。
+传入 `workspaceRoot` 可将相对和绝对路径放在同一工作区比较。内容只对应一个来源时沿用原哈希 ID。
+多个来源的字节相同时，按来源拆分节点，使用 `sha256@sourceId` 标识版本。同一份材料的两个副本可以分别追踪，但不能据此认定做了两次独立实验。
+路径更名不会自动继承旧来源。旧记录只有符号标签时，只能按现有信息关联，建议新证据登记实际路径。
+
+同内容文件请按路径或完整节点 ID 查询。`nodeBySha` 遇到有歧义的裸哈希会返回 `undefined`，重算时应指定目标路径。
+仅按裸哈希调用 `isStale` 时，只要任一同内容节点过期就返回真。CLI 和画布使用节点 ID 读取状态，画布优先匹配产物路径。
 
 ### 2.2 失效传播 `evaluateLineageImpact` / `Ledger.lineageImpact`
 
 - **文件变更**：对每个节点的 `paths`（绝对路径直接用；相对路径用 `workspaceRoot` 解析）读文件重算 sha256，与节点登记的 sha256 比对；不一致 → `file-content-changed`。`inputSha256s` 的标签（如 `raw.csv`）与 `codePath` 都用同一机制，所以输入文件、脚本都能标红。
-- **参数/种子变更**：调用方传 `currentParams`（键按 artifact sha256 → 路径 → taskId 查找）；与题 `repro.params` / `repro.seed` 精确比较（参数变更是溯源变更，不做数值容差）。不一致 → `param-changed` / `seed-changed`。
+- **参数/种子变更**。调用方传 `currentParams`，键按节点 ID → 路径 → 内容哈希 → taskId 查找。与 `repro.params` / `repro.seed` 精确比较，变化时返回 `param-changed` / `seed-changed`。同内容的不同来源可分别传入参数。
 - **传播**：直接变更节点 + 沿 `input-of`/`code-of` 可达的全部下游标 `stale`；每个 stale 节点带 `rootCauses`（导致它的直接变更源）。无关分支不受影响。
 - **不误报**：读不到或没有可观察路径（例如只登记了合成哈希）标 `unverified`，不标 stale；DAG 有环也因 visited 集安全终止。
 - 返回 `LineageImpact`：`states`（逐节点 freshness/direct/rootCauses/observedPaths）、`directChanges`、`stale`、`isStale(shaOrPath)`、`toJSON()`。`Ledger.lineageImpact({ taskId?, workspaceRoot?, currentParams?, readFileSha256? })` 是便利入口；底层 `evaluateLineageImpact(dag, options)` 可对任意 DAG 使用。

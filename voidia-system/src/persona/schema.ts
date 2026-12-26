@@ -14,6 +14,7 @@
  * 切换人格连「顺手改一下账本」的可能性都没有（V1-04）。
  */
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS persona_events (
@@ -47,14 +48,8 @@ CREATE TABLE IF NOT EXISTS persona_active (
 `
 
 export function openPersonaDb(path: string): DatabaseSync {
-  const db = new DatabaseSync(path)
-  // 与 skills / memory 同一取舍：WAL 让读不阻塞写，桌面单用户场景利大于弊。
-  db.exec('PRAGMA journal_mode = WAL')
-  // 人格库是**独立文件**，TUI 与 CLI 可能同时开着它。写事务走 BEGIN IMMEDIATE
-  // （见 store.ts 的 tx），没有 busy_timeout 时第二个写者会当场收到 SQLITE_BUSY；
-  // 5s 内重试而不是失败，才符合「桌面单用户，绝不真并发写」的实际。
-  db.exec('PRAGMA busy_timeout = 5000')
-  db.exec('PRAGMA foreign_keys = ON')
+  // 独立文件，TUI 与 CLI 可能同时打开；WAL / busy_timeout / foreign_keys 由 openSqliteDb 统一设置。
+  const db = openSqliteDb(path)
   db.exec(DDL)
   ensureProfileJsonColumn(db)
   return db

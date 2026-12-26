@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { makeTmp } from '../support/tmp.ts'
 import {
   createZemaxReadonlyTool, loadZemaxReadonlyConfig, parseZemaxReadonlyConfig, readZemaxReadonlyConfig,
@@ -447,14 +448,16 @@ test('R1-8 默认 AppContainer 下脚本化模型能真实调用 zemax_readonly 
   try {
     const data = join(t.dir, 'data'), ws = join(t.dir, 'ws')
     mkdirSync(data, { recursive: true }); mkdirSync(ws, { recursive: true })
-    const lens = 'C:/prts-data/zemax-adapter/lens/2-Singlet.zmx'
+    const lens = 'C:/voidia-data/zemax-adapter/lens/2-Singlet.zmx'
+    const cliPath = 'C:/voidia-data/zemax-adapter/v1/zemax_control/cli.py'
+    const probeScript = fileURLToPath(new URL('../../scripts/zemax/read_first_order.py', import.meta.url))
     writeFileSync(join(data, 'zemax-readonly.config.json'), JSON.stringify({
       version: 1, enabled: true,
       pythonExe: 'C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe',
-      cliPath: 'C:/prts-data/zemax-adapter/v1/zemax_control/cli.py',
-      probeScript: 'C:/prts-system/scripts/zemax/read_first_order.py',
-      cliSha256: createHash('sha256').update(readFileSync('C:/prts-data/zemax-adapter/v1/zemax_control/cli.py')).digest('hex'),
-      probeSha256: createHash('sha256').update(readFileSync('C:/prts-system/scripts/zemax/read_first_order.py')).digest('hex'),
+      cliPath,
+      probeScript,
+      cliSha256: createHash('sha256').update(readFileSync(cliPath)).digest('hex'),
+      probeSha256: createHash('sha256').update(readFileSync(probeScript)).digest('hex'),
       sourceLens: lens, lensSha256: createHash('sha256').update(readFileSync(lens)).digest('hex'), idleTimeoutSec: 600,
     }), 'utf8')
     writeFileSync(join(data, 'prts.config.json'), JSON.stringify({ sandbox: { backend: 'appcontainer' } }), 'utf8')
@@ -474,7 +477,13 @@ test('R1-8 默认 AppContainer 下脚本化模型能真实调用 zemax_readonly 
         authority: app.authority, approvalBridge: app.approvalBridge,
       })
       const transcript = readNativeTranscript(data)
-      assert.equal(transcript.includes('100.33347055889594'), true, '真实 AppContainer 回执里应有 EFL')
+      if (!transcript.includes('100.33347055889594')) {
+        const snippet = transcript
+          .replace(/("?token"?\s*[:=]\s*"?)([^",\s}]+)/gi, '$1[REDACTED]')
+          .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/g, 'Bearer [REDACTED]')
+          .slice(-2000)
+        assert.fail(`真实 AppContainer 回执里应有 EFL；transcript tail:\n${snippet}`)
+      }
       assert.equal(transcript.includes('zemax_readonly'), true)
       assert.ok(printed.join('').includes('done'))
     } finally { await app.dispose() }

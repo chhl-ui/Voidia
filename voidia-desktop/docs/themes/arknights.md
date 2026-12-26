@@ -1,5 +1,7 @@
 # 明日方舟主题（`renderer/themes/arknights.css`）
 
+> **历史档案**：本规格对应旧渲染层 `renderer/themes/` 的主题，仅在显式 `--theme=arknights` 时由旧冻结入口加载，不是当前 React 工作台的默认界面。当前设计见 [DESIGN.md](../../DESIGN.md)。
+
 以游戏「首页」为蓝本：工业灰底图上浮着浅色半透明磁贴，黑色宋体大标题配英文小副标，
 右侧磁贴组做透视倾斜。不再局限于 Voidia 终端的深色控制台形象。
 

@@ -21,7 +21,7 @@ def main():
     print("表面2:", system.lde.get_surface_at(2))
 
     # 保存
-    system.save_as(r"C:\prts-workspace\test_framework.zmx")
+    system.save_as(r"C:\voidia-workspace\test_framework.zmx")
     print("已保存")
 
     conn.disconnect()

@@ -1,5 +1,7 @@
 # Voidia 桌面布局与操作
 
+> **快照说明**：本页记录 2026-12-20 的三种布局与复测命令，截图仍使用改名前 PRTS 品牌。最新功能说明（含权限与工具、测试数）见 [desktop-workspace.md](../desktop-workspace.md)。
+
 2026-12-20 · React 工作台 · `e0a7a4c`
 
 ![并排视图，左侧查看工作动态，右侧阅读当前会话](desk-synapse.png)

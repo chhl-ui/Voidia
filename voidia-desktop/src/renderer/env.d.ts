@@ -1,12 +1,18 @@
 /// <reference types="vite/client" />
 
 export {}
+import type { QuickState, QuickRequest, QuickForm, QuickResult } from '../shared/quick'
 
 export interface VoidiaApi {
   readonly boardScope: string
   readonly canvasBenchMode?: boolean
+  quickState(state:QuickState):void
+  quickHotkey():Promise<string>
+  showQuick():void
+  alertDue(count:number):void
+  onQuick(fn:(r:QuickRequest)=>Promise<QuickResult>):()=>void
   send(text: string, attachments?: unknown[]): void
-  submit(text: string, attachments?: unknown[], opts?: { branch?: string }): Promise<{ok:boolean;data?:unknown;error?:string;code?:string;details?:Record<string,any>}>
+  submit(text: string, attachments?: unknown[], opts?: { branch?: string;expectedSession?:string }): Promise<{ok:boolean;data?:unknown;error?:string;code?:string;details?:Record<string,any>}>
   steer(text: string): Promise<{ok:boolean;data?:any;error?:string;code?:string}>
   forkSession(req: { sessionId?: string; sourceBranch: string; atSeq: number; newBranchId?: string; mode?: 'readonly-think' | 'workspace-write'; anchorNodeId?: string; quoteText?: string; initialPrompt?: string }): Promise<{ok:boolean;data?:any;error?:string;code?:string;details?:Record<string,any>}>
   sessionGraph(req?: { sessionId?: string; branchFilter?: string }): Promise<{ok:boolean;data?:any;error?:string;code?:string}>
@@ -23,7 +29,7 @@ export interface VoidiaApi {
   draftPropose(req: { sessionId?: string; workspaceKey?: string; sourceBranch?: string; atSeq?: number; goal: string; contextHint?: string }): Promise<{ok:boolean;data?:any;error?:string;code?:string;details?:Record<string,any>}>
   draftConfirm(req: { sessionId?: string; workspaceKey?: string; nodeId: string; forkMode?: 'readonly-think' | 'workspace-write'; promptOverride?: string }): Promise<{ok:boolean;data?:any;error?:string;code?:string;details?:Record<string,any>}>
   draftDismiss(req: { workspaceKey?: string; nodeId: string; reason?: string }): Promise<{ok:boolean;data?:any;error?:string;code?:string;details?:Record<string,any>}>
-  answer(callId: string, allow: boolean): void
+  answer(callId: string, decision: boolean | 'allow-once' | 'allow-session' | 'allow-grant' | 'deny', options?: { ttlMs?: number; feedback?: string; narrowedScope?: string }): void
   query(id: string, what: string, args?: Record<string, unknown>): void
   mutate(id: string, op: string, args?: Record<string, unknown>): void
   abort(): void
@@ -42,13 +48,14 @@ export interface VoidiaApi {
   projectGit(name: string): Promise<any>
   projectNew(): Promise<any>
   listWorkspace(relPath?: string, opts?: Record<string, unknown>): Promise<any>
+  projectFile(req:Record<string,unknown>):Promise<any>
   changeWorkspace(req:
     | {op:'mkdir'|'create';dir:string;name:string;text?:string}
     | {op:'rename';path:string;name:string}
     | {op:'move';path:string;dir:string;stamp?:string}
     | {op:'save';path:string;version:string;text:string}
   ): Promise<{ok:boolean;error?:string;relPath?:string;stamp?:string}>
-  previewWorkspaceFile(relPath: string): Promise<any>
+  previewWorkspaceFile(relPath: string, evidence?:boolean): Promise<any>
   openWorkspacePath(relPath: string, mode?: 'open' | 'reveal'): Promise<any>
   ready(): void
   onPush(cb: (push: any) => void): () => void
@@ -57,5 +64,11 @@ export interface VoidiaApi {
 declare global {
   interface Window {
     voidia?: VoidiaApi
+    quick?:{
+      onState(cb:(state:QuickState)=>void):()=>void
+      onFocus(cb:()=>void):()=>void
+      control(action:'hide'|'home'|'agenda'):void
+      submit(r:QuickForm,files:File[]):Promise<QuickResult>
+    }
   }
 }

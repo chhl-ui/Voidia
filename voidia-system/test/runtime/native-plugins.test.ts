@@ -111,6 +111,20 @@ test('所有者可预览、撤销并持久化重启后的变更，保留配置�
   } finally { t.cleanup() }
 })
 
+test('无既有配置时插件开关兜底写回 voidia.config.json（不新建 prts.config.json）', async () => {
+  const t = fixture()
+  const app = await t.boot()
+  try {
+    assert.equal(existsSync(t.config), false)
+    const status = app.plugins.toggle('kb', false)
+    assert.equal(status.enabledNextBoot, false)
+    const primary = join(t.dataRoot, 'voidia.config.json')
+    assert.equal(existsSync(primary), true, '兜底路径应写入 voidia.config.json')
+    assert.equal(existsSync(t.config), false, '不得回退创建 prts.config.json')
+    assert.deepEqual(JSON.parse(readFileSync(primary, 'utf8')), { plugins: { disabled: ['kb'] } })
+  } finally { await app.dispose(); t.cleanup() }
+})
+
 function bundle(id = 'add-one') {
   const toolName = 'voidia_ext_add_one'
   return {
@@ -266,7 +280,8 @@ test('新插件按哈希审批、重启注册、逐次守卫、隔离执行，�
     for (const sid of ['worker', 'voidia-clock-1', 'unregistered']) {
       assert.ok(!(await tools.resolve({ agent: { session: { id: sid } } })).names.has(name))
     }
-    assert.match(tools.checkGuards({ ...call, agent }) ?? '', /no active grant/)
+    // Phase 1：已批准且跑在 AppContainer 的 L3 纯计算扩展在 standard 档按 R2 放行，不再逐次弹窗。
+    assert.equal(tools.checkGuards({ ...call, agent }), undefined)
     app.authority.issueGrant({ subject: 'model', capability: cap.tool(name), expiresAt: null, sessionId: id })
     const run = () => tools.executeTool(session, agent, call)
     const res = await run()

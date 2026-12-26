@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { AppContainerSandboxProvider } from '../../src/sandbox/provider.ts'
 import { RUNNER_FAILURE_PREFIX } from '../../src/sandbox/confine.ts'
 
-const RUNNER = 'C:\\prts-system\\src\\sandbox\\runner.ts'
+const RUNNER = 'C:\\voidia-system\\src\\sandbox\\runner.ts'
 const WS = 'C:\\prts-workspace'
 
 function makePolicy(over: Record<string, unknown> = {}): never {

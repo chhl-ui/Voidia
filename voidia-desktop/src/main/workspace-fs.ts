@@ -5,7 +5,7 @@
  * 1. 浏览、预览与外部打开经 resolveInsideWorkspace 收敛到 workspaceRoot。
  * 2. 桌面所有者写操作逐级检查真实目录、链接与受保护根（包括 dataRoot）。
  *    附件默认复制到 .voidia-inbox，文件栏显式指定目标目录，空字符串表示根目录。
- * 3. 图片、文档与文本预览均限制字节数。PDF 和 Office 仅传本地文件字节。
+ * 3. 图片、文档与文本预览均限制字节数。账本证据先逐级排除链接、受保护根和工作区外路径，只比对本次预览的完整字节。
  */
 
 import * as fs from 'node:fs'
@@ -357,7 +357,7 @@ function stageFiles(workspaceRoot, sourcePaths, opts: any = {}) {
 }
 
 /** 剪贴板图片 base64 落盘到 `.voidia-inbox/YYYY-MM-DD/paste-*.<ext>`。 */
-function saveClipboardImage(workspaceRoot, payload: any = {}) {
+function saveClipboardImage(workspaceRoot, payload: any = {}, protectedRoots:string[]=[]) {
   const rawB64 = typeof payload.base64 === 'string' ? payload.base64.replace(/^data:[^;]+;base64,/, '').trim() : ''
   const declaredMime = typeof payload.mimeType === 'string' ? payload.mimeType.toLowerCase().trim() : ''
   if (!rawB64) return { ok: false, error: '剪贴板图片数据为空' }
@@ -379,18 +379,29 @@ function saveClipboardImage(workspaceRoot, payload: any = {}) {
     return { ok: false, error: '图片签名无效（仅接受 PNG/JPEG/WebP/GIF）' }
   }
   const ext = MIME_EXT[detectedMime] || '.png'
-  const rootReal = realpathBestEffort(workspaceRoot)
-  const now = payload.now instanceof Date ? payload.now : new Date()
-  const inboxDir = path.join(rootReal, INBOX_DIR, dateStamp(now))
-  fs.mkdirSync(inboxDir, { recursive: true })
-  const baseName = typeof payload.name === 'string' && payload.name.trim() !== ''
-    ? sanitizeFileName(payload.name.trim())
-    : `paste-${timeStamp(now)}-${crypto.randomBytes(2).toString('hex')}${ext}`
-  const finalName = path.extname(baseName) ? baseName : `${baseName}${ext}`
-  const dest = pickUniquePath(inboxDir, finalName)
-  fs.writeFileSync(dest, buf)
-  const meta = buildFileMeta(rootReal, realpathBestEffort(dest), true)
-  return { ok: true, file: meta }
+  try {
+    fs.mkdirSync(workspaceRoot,{recursive:true})
+    const rootReal=fs.realpathSync.native(workspaceRoot)
+    const now=payload.now instanceof Date ? payload.now : new Date()
+    const protectedPaths=protectedRoots.map(canonicalProtectedPath)
+    const rel=payload.targetRelDir ?? INBOX_DIR+'/'+dateStamp(now)
+    if(payload.targetRelDir==null){
+      for(const part of [INBOX_DIR,rel]){
+        const folder=path.join(rootReal,part)
+        if(protectedPaths.some(p=>isSubPath(p,folder)))throw Error('收件箱路径不可用')
+        if(!fs.existsSync(folder))fs.mkdirSync(folder)
+        checkedPath(rootReal,part,protectedPaths,true)
+      }
+    }
+    const dir=checkedPath(rootReal,rel,protectedPaths,true)
+    const baseName = typeof payload.name === 'string' && payload.name.trim() !== ''
+      ? sanitizeFileName(payload.name.trim())
+      : `paste-${timeStamp(now)}-${crypto.randomBytes(2).toString('hex')}${ext}`
+    const finalName = path.extname(baseName) ? baseName : `${baseName}${ext}`
+    const dest=pickUniquePath(dir,validName(finalName))
+    fs.writeFileSync(dest,buf,{flag:'wx'})
+    return {ok:true,file:buildFileMeta(rootReal,dest,true)}
+  }catch(e){return {ok:false,error:e.message}}
 }
 
 function directoryInfo(resolved: ReturnType<typeof resolveInsideWorkspace>) {
@@ -623,7 +634,7 @@ function checkedPath(root:string, rel:unknown, protectedRoots:string[], director
   for (const [index,part] of parts.entries()) {
     if (index!==0 || part!==INBOX_DIR) validName(part)
     current = path.join(current,part)
-    if (fs.lstatSync(current).isSymbolicLink()) throw Error('不能修改链接或链接指向的文件')
+    if (fs.lstatSync(current).isSymbolicLink()) throw Error('不能使用链接或链接指向的文件')
   }
   const real = fs.realpathSync.native(current)
   if (path.relative(real,current) || !isSubPath(root,real)) throw Error('路径已变化或越出工作区')
@@ -737,18 +748,30 @@ function readBoundedText(absPath, size) {
   }
 }
 
-/** 预览工作区内单个文件（只读、有界）。 */
-function previewFile(workspaceRoot, relPath) {
+function evidencePath(workspaceRoot:string, file:string, protectedRoots:string[]) {
+  const root = fs.realpathSync.native(workspaceRoot)
+  // Windows may report a short workspace path (ADMINI~1) and a long absolute evidence path.
+  const configured = path.resolve(workspaceRoot)
+  const candidate = path.resolve(configured,file)
+  const base = isSubPath(configured,candidate) ? configured : root
+  if (!isSubPath(base,candidate)) throw Error('证据文件不在当前工作区')
+  const relPath = toPosix(path.relative(base,candidate))
+  const absPath = checkedPath(root,relPath,protectedRoots.map(canonicalProtectedPath))
+  return {relPath,absPath}
+}
+
+/** 预览工作区内单个文件（只读、有界）。仅核对证据时取摘要，不重复读取文件。 */
+function previewFile(workspaceRoot, relPath, evidenceRoots?:string[], displayName?:string) {
   try {
-    const resolved = resolveInsideWorkspace(workspaceRoot, relPath)
+    const resolved = evidenceRoots ? evidencePath(workspaceRoot,relPath,evidenceRoots) : resolveInsideWorkspace(workspaceRoot,relPath)
     if (!fs.existsSync(resolved.absPath)) {
       return { ok: false, error: `文件不存在：${resolved.relPath}` }
     }
     const st = fs.statSync(resolved.absPath)
     if (!st.isFile()) return { ok: false, error: '只能预览文件，不支持预览目录' }
-    const name = path.basename(resolved.absPath)
+    const name = displayName ?? path.basename(resolved.absPath)
     const ext = path.extname(name).toLowerCase()
-    const kind = classifyExt(resolved.absPath)
+    const kind = classifyExt(name)
     const base = {
       ok: true,
       name,
@@ -760,6 +783,12 @@ function previewFile(workspaceRoot, relPath) {
       mtimeMs: st.mtimeMs,
     }
 
+    const digest = (bytes:Buffer)=>evidenceRoots ? {sha256:crypto.createHash('sha256').update(bytes).digest('hex')} : {}
+    const readText = ()=>{
+      const result = readBoundedText(resolved.absPath,st.size)
+      return evidenceRoots ? {...result,sha256:result.version} : result
+    }
+
     if (kind === 'image') {
       if (st.size > MAX_PREVIEW_IMAGE_BYTES) {
         return { ...base, tooLarge: true, summary: `图片过大（${(st.size / 1024 / 1024).toFixed(1)} MiB），请用系统默认程序打开` }
@@ -769,6 +798,7 @@ function previewFile(workspaceRoot, relPath) {
       const dims = mime === 'image/svg+xml' ? null : readImageDimensions(buf, mime)
       return {
         ...base,
+        ...digest(buf),
         mime,
         ...(dims ? { width: dims.width, height: dims.height } : {}),
         dataUrl: `data:${mime};base64,${buf.toString('base64')}`,
@@ -777,12 +807,13 @@ function previewFile(workspaceRoot, relPath) {
     }
 
     if (kind === 'markdown') {
-      const { text, truncated, version } = readBoundedText(resolved.absPath, st.size)
-      return { ...base, text, truncated, version, lines: text.split(/\r?\n/).length }
+      const result = readText()
+      return { ...base, ...result, lines: result.text.split(/\r?\n/).length }
     }
 
     if (kind === 'csv') {
-      const { text, truncated, version } = readBoundedText(resolved.absPath, st.size)
+      const result = readText()
+      const { text, truncated } = result
       const delim = ext === '.tsv' ? '\t' : ','
       const allRows = parseCsvRows(text, delim, MAX_CSV_PREVIEW_ROWS + 2)
       const headers = allRows[0] ?? []
@@ -790,8 +821,7 @@ function previewFile(workspaceRoot, relPath) {
       const totalLines = text.split(/\r?\n/).filter((l) => l.trim() !== '').length
       return {
         ...base,
-        version,
-        text,
+        ...result,
         truncated: truncated || allRows.length > MAX_CSV_PREVIEW_ROWS + 1,
         table: { headers, rows: dataRows, totalRows: Math.max(0, totalLines - 1), shownRows: dataRows.length },
         summary: `${ext === '.tsv' ? 'TSV' : 'CSV'} · ${Math.max(0, totalLines - 1)} 行 · ${headers.length} 列`,
@@ -799,7 +829,8 @@ function previewFile(workspaceRoot, relPath) {
     }
 
     if (kind === 'json') {
-      const { text, truncated, version } = readBoundedText(resolved.absPath, st.size)
+      const result = readText()
+      const { text, truncated } = result
       let pretty = text
       let summary = `JSON · ${st.size} 字节`
       if (!truncated) {
@@ -812,12 +843,12 @@ function previewFile(workspaceRoot, relPath) {
           summary = `JSON 语法异常：${e.message}`
         }
       }
-      return { ...base, version, text: pretty, rawText: text, truncated, summary, lang: 'json', lines: pretty.split(/\r?\n/).length }
+      return { ...base, ...result, text: pretty, rawText: text, summary, lang: 'json', lines: pretty.split(/\r?\n/).length }
     }
 
     if (kind === 'code') {
-      const { text, truncated, version } = readBoundedText(resolved.absPath, st.size)
-      return { ...base, text, truncated, version, lang: CODE_LANG_BY_EXT[ext] || 'text', lines: text.split(/\r?\n/).length }
+      const result = readText()
+      return { ...base, ...result, lang: CODE_LANG_BY_EXT[ext] || 'text', lines: result.text.split(/\r?\n/).length }
     }
 
     if (['pdf','docx','xlsx','pptx'].includes(kind)) {
@@ -827,7 +858,7 @@ function previewFile(workspaceRoot, relPath) {
       const buf = fs.readFileSync(resolved.absPath)
       // A small Buffer may share its backing store with unrelated data. Send only this file.
       const bytes = buf.byteLength === buf.buffer.byteLength ? new Uint8Array(buf.buffer) : new Uint8Array(buf)
-      return kind==='pdf' ? { ...base, ...inspectPdfBuf(buf), pdfBytes:bytes } : { ...base, officeBytes:bytes }
+      return kind==='pdf' ? { ...base, ...digest(buf), ...inspectPdfBuf(buf), pdfBytes:bytes } : { ...base, ...digest(buf), officeBytes:bytes }
     }
 
     return { ...base, summary: `二进制文件（${ext || '无扩展名'}），可用系统程序打开` }
@@ -843,6 +874,9 @@ export {
   MAX_PREVIEW_IMAGE_BYTES,
   MAX_PREVIEW_TEXT_BYTES,
   resolveInsideWorkspace,
+  validName,
+  checkedPath,
+  canonicalProtectedPath,
   classifyExt,
   detectImageSignature,
   readImageDimensions,

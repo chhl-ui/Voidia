@@ -15,6 +15,7 @@ import type { BranchRuntimePolicy } from './native-host-types.ts'
 import type { SandboxMode } from './native-host-services.ts'
 import {
   createBuiltinNativeTools,
+  type HostBridgeStatus,
   type NativeJobsRegistry,
   type NativeToolDefinition,
   type NativeWebService,
@@ -28,6 +29,7 @@ export interface ResolvedToolSet {
 
 export type NativeToolsService = RuntimeToolRegistry & {
   get(name: string): NativeToolDefinition | undefined
+  hostBridges(): HostBridgeStatus[]
   checkGuards(execution: unknown): string | undefined
   definitions(): Array<{ name: string; description: string; parameters?: Record<string, unknown> }>
   resolve(ctx: unknown): Promise<ResolvedToolSet>
@@ -58,6 +60,11 @@ export interface NativeToolRegistryDeps {
   isLocalOnlyPath: (p: string) => boolean
   markSessionLocalOnly: (sid: string, source: string) => void
   pwshToolchainPaths: readonly string[]
+  /** voidia.config.json tools.hostBridges（重启生效）。 */
+  hostBridgeConfig?: {
+    zemaxReadonly?: { enabled?: boolean; legacyConfigFallback?: boolean }
+    zemaxDesign?: { enabled?: boolean; legacyConfigFallback?: boolean; allowRun?: boolean }
+  }
   hooks: ReturnType<typeof createNativeHookBus>
   permits: (sid: string, name: string) => boolean
 }
@@ -77,6 +84,7 @@ export function createNativeToolRegistry(deps: NativeToolRegistryDeps) {
     isLocalOnlyPath,
     markSessionLocalOnly,
     pwshToolchainPaths,
+    hostBridgeConfig,
     hooks,
     permits,
   } = deps
@@ -105,6 +113,7 @@ export function createNativeToolRegistry(deps: NativeToolRegistryDeps) {
     isLocalOnlyPath,
     markSessionLocalOnly,
     pwshToolchainPaths: [...pwshToolchainPaths],
+    ...(hostBridgeConfig === undefined ? {} : { hostBridgeConfig }),
   })
   for (const def of builtins.tools) registeredTools.set(def.name, def)
   // A replacement registered under a builtin name never inherits its scheduling policy.
@@ -114,6 +123,9 @@ export function createNativeToolRegistry(deps: NativeToolRegistryDeps) {
   const toolsService: NativeToolsService = {
     get(name) {
       return registeredTools.get(name)
+    },
+    hostBridges() {
+      return builtins.hostBridges.map((b) => ({ ...b }))
     },
     checkGuards(execution) {
       for (const g of guards) {
@@ -260,7 +272,14 @@ export function createNativeToolRegistry(deps: NativeToolRegistryDeps) {
         const approved = answer === 'allowed-once'
           || (answer !== null && typeof answer === 'object' && (answer as { approved?: boolean }).approved === true)
         if (!approved) {
-          const res = { content: `approval denied for ${call.name}`, isError: true }
+          const feedback = answer !== null && typeof answer === 'object'
+            && typeof (answer as { feedback?: unknown }).feedback === 'string'
+            ? (answer as { feedback: string }).feedback
+            : ''
+          const res = {
+            content: `approval denied for ${call.name}${feedback !== '' ? `: ${feedback}` : ''}`,
+            isError: true,
+          }
           emitEvent('tools/result', execution, res)
           return res
         }
@@ -375,6 +394,7 @@ export function createNativeToolRegistry(deps: NativeToolRegistryDeps) {
       return !!def && reads.has(def) && permits(sid, call.name)
     },
     clearSession: (sid: string) => builtins.clearSession(sid),
+    stopSessionShell: (sid: string) => builtins.stopShell(sid),
     dispose: () => builtins.dispose(),
   }
 }

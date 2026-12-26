@@ -3,6 +3,8 @@ import type { Mutate } from '../lib/workspace'
 import { AssetsPanel } from './AssetsPanel'
 import { Icon } from './Icon'
 import { PackagePanel, type InstalledPackage, type SharedServices } from './PackagePanel'
+import { PolicyPanel } from './PolicyPanel'
+import type { EffectivePolicyData } from '../lib/policy'
 
 type Controls = { mutate: Mutate; busy: boolean }
 type Builtin = {
@@ -32,20 +34,33 @@ type Extension = {
   sourcePreview: string
   testOutput: string
 }
+type HostBridge = {
+  id: string
+  title: string
+  toolName: string
+  state: 'active' | 'disabled' | 'unavailable'
+  configFile: string
+  allowRun?: boolean
+  reason?: string
+}
 type Plugins = {
   packages?: InstalledPackage[]
   builtins?: Builtin[]
+  hostBridges?: HostBridge[]
   managed?: { pending: Extension[]; active: Extension[]; retired: Extension[] }
   __error?: {message: string}
 }
 
-function Builtins({ items, busy, mutate }: Controls & {items: Builtin[]}) {
+function Builtins({ items, hostBridges = [], busy, mutate }: Controls & {items: Builtin[]; hostBridges?: HostBridge[]}) {
   const [query, search] = useState('')
-  const visible = items.filter(p => [p.id,p.title,...p.tools].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const q = query.trim().toLowerCase()
+  const visible = items.filter(p => [p.id,p.title,...p.tools].join(' ').toLowerCase().includes(q))
+  const visibleBridges = hostBridges.filter(b => [b.id,b.title,b.toolName,b.configFile,b.reason ?? ''].join(' ').toLowerCase().includes(q))
   const loaded = items.filter(p => p.state === 'active')
+  const loadedBridges = hostBridges.filter(b => b.state === 'active')
   return <section className="stack">
     <div className="toolbar">
-      <h2>已加载 {loaded.length} / {items.length} <small>· {loaded.flatMap(p=>p.tools).length} 个工具</small></h2>
+      <h2>已加载 {loaded.length} / {items.length} <small>· {loaded.flatMap(p=>p.tools).length} 个工具{hostBridges.length ? ` · 宿主桥接 ${loadedBridges.length} / ${hostBridges.length}` : ''}</small></h2>
       <label className="search"><Icon name="search" size={16}/><input aria-label="搜索插件或工具" placeholder="搜索插件或工具" value={query} onChange={e=>search(e.target.value)}/></label>
     </div>
     <div className="box plugin-list">
@@ -71,8 +86,26 @@ function Builtins({ items, busy, mutate }: Controls & {items: Builtin[]}) {
           </button>
         </article>
       })}
-      {!visible.length && <div className="py-6 text-center text-ink-3">没有匹配的插件</div>}
+      {!visible.length && !visibleBridges.length && <div className="py-6 text-center text-ink-3">没有匹配的插件</div>}
     </div>
+    {visibleBridges.length > 0 && <>
+      <div className="toolbar">
+        <h3>宿主桥接 <small>· 由所有者配置文件单独控制（只读状态）</small></h3>
+      </div>
+      <div className="box plugin-list">
+        {visibleBridges.map(b => <article className="plugin-row" key={b.id}>
+          <div className="min-w-0 flex-1">
+            <div className="line">
+              <i className={'plugin-indicator '+b.state}/>
+              <h3>{b.title}</h3>
+              <small>{b.state === 'active' ? '已加载' : b.state === 'disabled' ? '未启用' : '不可用'}</small>
+              {b.allowRun === true && <span className="plugin-tag">allowRun</span>}
+            </div>
+            <small>{b.toolName} · {b.configFile}{b.reason ? ' · '+b.reason : ''}</small>
+          </div>
+        </article>)}
+      </div>
+    </>}
     <small>开关只影响模型可用的工具。重启服务后生效，重启前可以撤销。</small>
   </section>
 }
@@ -177,18 +210,19 @@ function Extensions({ managed, ...controls }: Controls & {managed: NonNullable<P
   </section>
 }
 
-export function EvolutionPanel({ plugins, assets, mcp, ...controls }: Controls & {plugins?: Plugins; assets: unknown; mcp?:SharedServices}) {
+export function EvolutionPanel({ plugins, assets, mcp, policy, grants, catalog, notify, ...controls }: Controls & {plugins?: Plugins; assets: unknown; mcp?:SharedServices; policy?: EffectivePolicyData; grants?: { grants?: Array<Record<string, unknown>> }; catalog?: { grouped?: Record<string, Array<Record<string, unknown>>>; total?: number; mode?: string }; notify?: (message: string) => void}) {
   const [panel, select] = useState('builtins')
   const count = plugins?.managed?.pending.length
   return <div className="stack">
     <div className="segments" aria-label="演进与插件">
-      {Object.entries({builtins:'内置插件', packages:'组合插件', extensions:'扩展插件'+(count?' · '+count:''), assets:'演进资产'}).map(([key,label])=>
+      {Object.entries({policy:'权限与工具', builtins:'内置插件', packages:'组合插件', extensions:'扩展插件'+(count?' · '+count:''), assets:'演进资产'}).map(([key,label])=>
         <button data-panel={key} key={key} aria-pressed={key===panel} onClick={()=>select(key)}>{label}</button>)}
     </div>
-    {panel==='assets' ? <AssetsPanel data={assets}/> :
+    {panel==='policy' ? <PolicyPanel policy={policy} grants={grants as never} catalog={catalog as never} plugins={plugins as never} mcp={mcp} notify={notify} {...controls}/> :
+      panel==='assets' ? <AssetsPanel data={assets}/> :
       !plugins?.builtins ? <div className="empty">{plugins?.__error?.message || '正在读取插件…'}</div> :
       panel==='packages' ? <PackagePanel items={plugins.packages} mcp={mcp} {...controls}/> :
-      panel==='builtins' ? <Builtins items={plugins.builtins} {...controls}/> :
+      panel==='builtins' ? <Builtins items={plugins.builtins} hostBridges={plugins.hostBridges} {...controls}/> :
       plugins.managed ? <Extensions managed={plugins.managed} {...controls}/> : <div className="empty">演进资产库不可用</div>}
   </div>
 }

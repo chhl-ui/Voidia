@@ -125,7 +125,7 @@ export function ProactivePanel({
   const hint = loaded && data?.pendingHint && typeof data.pendingHint === 'object' ? data.pendingHint : null
   const notes: any[] = loaded && Array.isArray(data?.notes) ? data.notes : []
   const handoff = loaded && data?.returnHandoff && typeof data.returnHandoff === 'object' ? data.returnHandoff : null
-  const isPriestess = String(data?.activePersona ?? view).toLowerCase() === 'priestess'
+  const isPriestess = view==='priestess' && data?.activePersona==='priestess'
   const unlockedById = new Map<string, string>()
   if (isPriestess && Array.isArray(data?.unlockedNotes)) {
     for (const u of data.unlockedNotes) {

@@ -9,7 +9,7 @@
  */
 import { formatUnknownError } from '../../core/error-text.ts'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { resolveDataStorePath } from '../../core/data-stores.ts'
 import { AuditLog } from '../../audit/index.ts'
 import { Authority } from '../../authority/index.ts'
 import { openCoreDb } from '../../core/init.ts'
@@ -43,10 +43,11 @@ import {
 } from '../../skills/index.ts'
 import { resolveSpillRoot } from '../../spill/wiring.ts'
 import type { LocalThinkingPolicy } from '../providers/anthropic-sse-compat.ts'
-import { CANVAS_LAYOUT_DB_FILE, CanvasLayoutStore } from '../../canvas/index.ts'
+import { CanvasLayoutStore } from '../../canvas/index.ts'
 import { EpisodeStore } from '../evolution/episode-recorder.ts'
 import type { DisposeRegistry } from './disposables.ts'
 import { readVoidiaEnv } from '../../core/env-compat.ts'
+import type { VoidiaPermissionsConfig } from '../config/voidia-config.ts'
 
 export interface OpenRuntimeStoresInput {
   dataRoot: string
@@ -54,6 +55,8 @@ export interface OpenRuntimeStoresInput {
   dbPath?: string
   memoryDbPath?: string
   localOnlyRoots?: readonly string[]
+  /** 单一配置源 permissions 节；缺省回落代码默认（3 个公开只读站 + standard 档）。 */
+  permissions?: VoidiaPermissionsConfig
   disposables: DisposeRegistry
   setThinkingPolicy?: (p: LocalThinkingPolicy) => void
 }
@@ -87,7 +90,7 @@ export interface RuntimeStores {
 export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores {
   const { dataRoot, workspace, disposables } = input
 
-  const dbPath = input.dbPath ?? readVoidiaEnv(process.env, 'VOIDIA_DB') ?? join(dataRoot, 'core.sqlite')
+  const dbPath = input.dbPath ?? resolveDataStorePath(dataRoot, 'core.sqlite')
   assertStartupSafe(dbPath)
   const coreDb = openCoreDb(dbPath)
   const ledger = Ledger.fromDb(coreDb)
@@ -106,7 +109,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
   let memory: MemoryStore | undefined
   try {
     mkdirSync(dataRoot, { recursive: true })
-    memory = MemoryStore.open(input.memoryDbPath ?? readVoidiaEnv(process.env, 'VOIDIA_MEMORY_DB') ?? join(dataRoot, 'memory.sqlite'))
+    memory = MemoryStore.open(input.memoryDbPath ?? resolveDataStorePath(dataRoot, 'memory.sqlite'))
     const chain = memory.verifyChain()
     if (!chain.ok) {
       console.error(`[voidia] memory chain broken at seq ${chain.brokenAtSeq} — memory disabled for this run`)
@@ -120,7 +123,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let kb: KbStore | undefined
   try {
-    kb = KbStore.open(readVoidiaEnv(process.env, 'VOIDIA_KB_DB') ?? join(dataRoot, 'kb.sqlite'))
+    kb = KbStore.open(resolveDataStorePath(dataRoot, 'kb.sqlite'))
   } catch (error) {
     console.error(`[voidia] kb store unavailable: ${formatUnknownError(error)}`)
   }
@@ -128,7 +131,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let skills: SkillStore | undefined
   try {
-    skills = SkillStore.open(readVoidiaEnv(process.env, 'VOIDIA_SKILLS_DB') ?? join(dataRoot, 'skills.sqlite'))
+    skills = SkillStore.open(resolveDataStorePath(dataRoot, 'skills.sqlite'))
     const chain = skills.verifyChain()
     if (!chain.ok) {
       console.error(`[voidia] skills chain broken at seq ${chain.brokenAtSeq} — skills disabled for this run`)
@@ -142,7 +145,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let emotion: EmotionStore | undefined
   try {
-    emotion = EmotionStore.open(readVoidiaEnv(process.env, 'VOIDIA_EMOTION_DB') ?? join(dataRoot, 'emotion.sqlite'))
+    emotion = EmotionStore.open(resolveDataStorePath(dataRoot, 'emotion.sqlite'))
     const chain = emotion.verifyChain()
     if (!chain.ok) {
       console.error(`[voidia] emotion chain broken at seq ${chain.brokenAtSeq} — 情感面停用`)
@@ -156,7 +159,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let proactiveMentions: ProactiveStore | undefined
   try {
-    proactiveMentions = openProactiveStore(readVoidiaEnv(process.env, 'VOIDIA_PROACTIVE_DB') ?? join(dataRoot, 'proactive.sqlite'))
+    proactiveMentions = openProactiveStore(resolveDataStorePath(dataRoot, 'proactive.sqlite'))
   } catch (error) {
     console.error(`[voidia] proactive store unavailable: ${formatUnknownError(error)}`)
   }
@@ -166,7 +169,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let priestessNotes: PriestessNoteStore | undefined
   try {
-    priestessNotes = openPriestessNoteStore(readVoidiaEnv(process.env, 'VOIDIA_PROACTIVE_DB') ?? join(dataRoot, 'proactive.sqlite'))
+    priestessNotes = openPriestessNoteStore(resolveDataStorePath(dataRoot, 'proactive.sqlite'))
   } catch (error) {
     console.error(`[voidia] priestess notes unavailable: ${formatUnknownError(error)}`)
   }
@@ -176,7 +179,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let reminders: ReminderStore | undefined
   try {
-    reminders = openReminderStore(readVoidiaEnv(process.env, 'VOIDIA_REMINDER_DB') ?? join(dataRoot, 'reminders.sqlite'))
+    reminders = openReminderStore(resolveDataStorePath(dataRoot, 'reminders.sqlite'))
   } catch (error) {
     console.error(`[voidia] reminder store unavailable: ${formatUnknownError(error)}`)
   }
@@ -184,7 +187,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let cost: CostStore | undefined
   try {
-    cost = openCostStore(readVoidiaEnv(process.env, 'VOIDIA_COST_DB') ?? join(dataRoot, 'cost.sqlite'))
+    cost = openCostStore(resolveDataStorePath(dataRoot, 'cost.sqlite'))
   } catch (error) {
     console.error(`[voidia] cost store unavailable: ${formatUnknownError(error)}`)
   }
@@ -205,8 +208,11 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
     cost === undefined ? g : withGenerationCost(g, { cost, price: consolidationPrice })
 
   const spillRoot = resolveSpillRoot(dataRoot)
-  const netAllowHosts = (readVoidiaEnv(process.env, 'VOIDIA_NET_ALLOW') ?? '')
-    .split(',').map((h) => h.trim()).filter((h) => h !== '')
+  // Phase 1：出网白名单与权限模式统一来自 loadVoidiaConfig（含 VOIDIA_NET_ALLOW envOverrides）；
+  // stores 不再私自读取环境变量，避免与配置源分叉。
+  const netAllowHosts = [...(input.permissions?.net.allowHosts ?? [
+    'api.firecrawl.dev', 'export.arxiv.org', 'api.crossref.org',
+  ])]
   const localOnlyRoots = (input.localOnlyRoots !== undefined
     ? [...input.localOnlyRoots]
     : (readVoidiaEnv(process.env, 'VOIDIA_LOCAL_ONLY_ROOTS') ?? '')
@@ -214,10 +220,14 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   const authority = Authority.fromAudit(AuditLog.fromDb(coreDb), {
     workspaceRoots: [workspace],
-    protectedRoots: [dataRoot],
+    protectedRoots: [dataRoot, ...(input.permissions?.protectedRoots ?? [])],
     spillRoots: [spillRoot],
     ...(netAllowHosts.length === 0 ? {} : { netAllowHosts }),
     ...(localOnlyRoots.length === 0 ? {} : { localOnlyRoots }),
+    policy: {
+      defaultMode: input.permissions?.defaultMode ?? 'standard',
+      allowPublicReadInAuto: input.permissions?.net.allowPublicReadInAuto === true,
+    },
   })
   // core 阶段内 LIFO：先关 ledger、再关 authority、最后关 coreDb。
   disposables.add('core', () => coreDb.close(), 'coreDb')
@@ -227,7 +237,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
   let metaAssets: MetaAssetGraph | undefined
   try {
     metaAssets = MetaAssetGraph.open(
-      readVoidiaEnv(process.env, 'VOIDIA_META_ASSETS_DB') ?? join(dataRoot, 'meta-assets.sqlite'),
+      resolveDataStorePath(dataRoot, 'meta-assets.sqlite'),
       { auditLog: authority.auditLog },
     )
     const chain = metaAssets.verifyChain()
@@ -252,7 +262,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let explorationStore: ExplorationStore | undefined
   try {
-    explorationStore = ExplorationStore.open(join(dataRoot, 'exploration.sqlite'))
+    explorationStore = ExplorationStore.open(resolveDataStorePath(dataRoot, 'exploration.sqlite'))
   } catch (error) {
     console.error(`[voidia] exploration store unavailable: ${formatUnknownError(error)}`)
   }
@@ -262,7 +272,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
 
   let episodes: EpisodeStore | undefined
   try {
-    episodes = EpisodeStore.open(readVoidiaEnv(process.env, 'VOIDIA_EPISODES_DB') ?? join(dataRoot, 'episodes.sqlite'))
+    episodes = EpisodeStore.open(resolveDataStorePath(dataRoot, 'episodes.sqlite'))
   } catch (error) {
     console.error(`[voidia] episodes store unavailable: ${formatUnknownError(error)}`)
   }
@@ -271,7 +281,7 @@ export function openRuntimeStores(input: OpenRuntimeStoresInput): RuntimeStores 
   let canvasLayout: CanvasLayoutStore | undefined
   let canvasLayoutError: string | undefined
   try {
-    canvasLayout = CanvasLayoutStore.open(readVoidiaEnv(process.env, 'VOIDIA_CANVAS_LAYOUT_DB') ?? join(dataRoot, CANVAS_LAYOUT_DB_FILE))
+    canvasLayout = CanvasLayoutStore.open(resolveDataStorePath(dataRoot, 'canvas-layout.sqlite'))
   } catch (error) {
     canvasLayoutError = formatUnknownError(error)
     console.error(`[voidia] canvas-layout store unavailable (original file preserved): ${canvasLayoutError}`)

@@ -244,15 +244,16 @@ test('MS2-MS5 受管 stdio MCP 连接、K2a 强制拦截、EgressFirewall、外�
       app.authority.markSessionTainted(sid, { source: 'mcp:demo' })
     }
     assert.equal(app.authority.isSessionTainted(sid), true, 'taintOnHit=true 的外部 MCP 工具完成后应自动标记 external 污点')
-    // MS4c：显式声明在 readOnlyTools 中的 mcp__demo__read_info：无 grant 仍被拒；有 grant 时污点态放行，但 EgressFirewall 仍拦截凭据外泄
+    // MS4c：Phase 1 起显式只读 MCP 归 R0（本地声明只读），无 grant 且污点态均放行；
+    // 但 EgressFirewall 仍拦截凭据外泄。
     const roNoGrant = toolsSvc.checkGuards({
       callId: 'call-4-ro0',
       name: 'mcp__demo__read_info',
       arguments: { topic: 'status' },
       agent: { session: { id: sid } },
     })
-    assert.ok(roNoGrant !== undefined && roNoGrant.includes('no active grant'),
-      `只读 MCP 无 Grant 仍须 K2a 拒绝，实得：${String(roNoGrant)}`)
+    assert.equal(roNoGrant, undefined,
+      `显式只读 MCP 在 Phase 1 按 R0 放行，实得：${String(roNoGrant)}`)
     app.authority.issueGrant({
       subject: 'model',
       capability: cap.tool('mcp__demo__read_info'),

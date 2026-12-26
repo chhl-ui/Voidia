@@ -11,6 +11,7 @@
 import { formatUnknownError } from '../../core/error-text.ts'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { openSqliteDb } from '../../chain/sqlite-util.ts'
 import { extractStructuralQueryTags } from '../context/meta-asset-inject.ts'
 import { isToolCallError } from '../execution/pwsh-error-guard.ts'
 
@@ -182,9 +183,7 @@ export class EpisodeStore {
 
   static open(dbPath: string): EpisodeStore {
     if (typeof dbPath !== 'string' || dbPath === '') throw new Error('episodes dbPath must be non-empty string')
-    const db = new DatabaseSync(dbPath)
-    db.exec('PRAGMA journal_mode = WAL')
-    db.exec('PRAGMA busy_timeout = 5000')
+    const db = openSqliteDb(dbPath)
     db.exec(SCHEMA)
     return new EpisodeStore(db)
   }
@@ -192,7 +191,7 @@ export class EpisodeStore {
   /** 纯只读打开（绝不创建库、不切 WAL、不执行建表 DDL），适用于只读检查受保护目录。 */
   static openReadOnly(dbPath: string): EpisodeStore {
     if (typeof dbPath !== 'string' || dbPath === '') throw new Error('episodes dbPath must be non-empty string')
-    const db = new DatabaseSync(dbPath, { readOnly: true })
+    const db = openSqliteDb(dbPath, { readOnly: true })
     return new EpisodeStore(db)
   }
 

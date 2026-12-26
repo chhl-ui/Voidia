@@ -11,6 +11,7 @@ import type { BoardEntry, BoardEntryKind } from './types.ts'
 import type { ExplorationStore } from './store.ts'
 import {
   buildBoardEntry,
+  postBoardEntryOnce,
   type PostBoardEntryInput,
   type ReadBoardEntriesInput,
 } from './blackboard.ts'
@@ -171,20 +172,7 @@ export function createTeamBoard(deps: {
 
     post(input) {
       requireRun(input.runId)
-      const requestId = typeof input.requestId === 'string' ? input.requestId.trim() : ''
-      if (requestId !== '') {
-        const existing = store.teams.getBoardEntryByRequestId(input.runId, requestId)
-        if (existing !== undefined) return existing
-      }
-      try {
-        return store.teams.appendBoardEntry(buildBoardEntry(input, authority))
-      } catch (error) {
-        if (requestId !== '') {
-          const existing = store.teams.getBoardEntryByRequestId(input.runId, requestId)
-          if (existing !== undefined) return existing
-        }
-        throw error
-      }
+      return postBoardEntryOnce(store.teams, buildBoardEntry(input, authority))
     },
 
     read(input) {

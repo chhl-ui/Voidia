@@ -23,7 +23,7 @@ import { argValue, commandResult, killTree, sleep, waitUntil } from './lib/run-s
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const DEFAULT_OUT_ROOT = 'C:/prts-benchmark/b1-optical-runs'
-const DESKTOP = 'C:/prts-desktop'
+const DESKTOP = resolve(ROOT, '..', 'voidia-desktop')
 const ZEMAX_ROOT = 'C:/prts-workspace'
 const ELECTRON = join(DESKTOP, 'node_modules', 'electron', 'dist', 'electron.exe')
 const ZEMAX_PY = 'C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe'

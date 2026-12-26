@@ -321,7 +321,8 @@ test('NM2-NM3 默认 Native stdio MCP 分页发现、名长归一化、密钥隔
       arguments: { topic: 'status' },
       agent: fakeAgent2,
     })
-    assert.ok(roNoGrant !== undefined && roNoGrant.includes('no active grant'))
+    // Phase 1：显式只读 MCP 归 R0，无 grant 且污点态均放行（EgressFirewall 仍生效）。
+    assert.equal(roNoGrant, undefined, `只读 MCP 应放行，实得：${String(roNoGrant)}`)
 
     app.authority.issueGrant({ subject: 'model', capability: cap.tool('mcp__demo__read_info'), expiresAt: null, sessionId: sid2 })
     const roAllowed = toolsSvc.checkGuards({

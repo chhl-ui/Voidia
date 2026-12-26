@@ -8,7 +8,7 @@ import { parseRunnerArgv } from '../../src/sandbox/runner-args.ts'
 /**
  * `/sandbox view`（read-only）下，容器不该再拿 workspace 写权限——
  * 链路是 confine 产出 `--mode` → runner 解析 → appcontainer 按 mode 决定
- * 授 `(OI)(CI)(RX,W)` 还是只授 `(OI)(CI)(RX)`。这两条测链路两端。
+ * 授 `(OI)(CI)(M)`（含 DELETE）还是只授 `(OI)(CI)(RX)`。这两条测链路两端。
  */
 
 function confine(mode: 'read-only' | 'workspace-write') {
@@ -16,7 +16,7 @@ function confine(mode: 'read-only' | 'workspace-write') {
     mode,
     workspaceRoot: 'C:\\ws',
     profile: 'Voidia.Test',
-    runnerPath: 'C:\\prts-system\\src\\sandbox\\runner.ts',
+    runnerPath: 'C:\\voidia-system\\src\\sandbox\\runner.ts',
   })
 }
 

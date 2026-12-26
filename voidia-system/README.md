@@ -20,14 +20,15 @@
 - **任务账本（K1）与审计链（K4）** 在 `core.sqlite` 内各有独立的事件表与哈希链。只有 `fold.ts` 能在追加事件的同一事务内更新状态。重建时逐条验链，遇到断点就回滚整个事务，保留重建前的状态。
 - **同步权限守卫（K2a）**：`Authority.guard(call)` 同步直查 SQLite，覆盖 `fs.read` / `fs.write` / `fs.delete` / `net`，跨进程撤销即时生效；固定 actor 通道将模型侧与所有者/系统侧严格隔离，模型只能创建 `draft` 任务，无法自批或绑定会话。
 - **分级停止与进程外守护（K3）**：进程内 `StopController` + Windows Job Object 守护进程，控制管道每次重启换新 token（`timingSafeEqual` 校验 + PID 绑定），所有者通道仅接受 `stop` / `status`。
-- **启动完整性（K5）与运行沙箱（U3）**：受保护源码与包清单哈希锚定审计链；支持 Windows `AppContainer` 读写隔离与 `local` ACL 沙箱，支持 `/sandbox view|edit|full` 按会话切档。
+- **启动完整性（K5）与运行沙箱（U3）**：受保护源码与包清单哈希锚定审计链；支持 Windows `AppContainer` 读写隔离与 `local` ACL 沙箱，支持 `/mode plan|standard|auto|host-full` 四档工作模式热切（`/sandbox view|edit|full` 保留为兼容别名）。
 
 ### 2. 认知与工作机制层
 - **长期记忆与认知编译**：写入、巩固、检索（FTS5 + 认知编译投影）、纠错与遗忘，支持 PolicyMem / Timeline / WorldModel 投影与跨会话上下文装配。
 - **双人格与情感状态**：Voidia / 普瑞赛斯独立频道维护各自 live 会话与短期上下文，共享长期记忆库；带情感状态追踪、主动开口时钟与前瞻意图提醒。
 - **技能库与 Soft-RSI 演进**：候选技能与跨领域演进资产（`meta-assets.sqlite`）支持评估、影子验证、金丝雀采用、否决与回退；`episodes.sqlite` 默认 `private` 隔离。
 - **长任务探索、语义接力与全局后悔药**：主会话限定深度恒为 1 的扩散探索（`voidia_explore_*`，本地默认串行 `maxConcurrent=1` + ≤5 行确定性失败墓碑自动注入洁净后继分支 + 落败 worktree 即时回收 + `promote` 独立核验门禁）、语义驱动多棒注意力接力引擎（K1 `TaskCheckpoint` + `EpochRelay` 四触发源与四道 L0 硬闸）、全局工作区双引擎快照与撤销（Shadow Git Tree + 文件 CAS 级联回退、外部不可逆动作物理硬拒、K1+K4 双哈希链 `/undo` 与 `workspace.undo`）以及 Clean-Room 盲验（`/verify-clean`）。
-- **专才编队协作**：`voidia_fanout` 每批落 `team-*` 记录、成员回执与共享黑板；非盲验成员用既有 `voidia_board_post/read` 共享发现/死胡同，每步自动注入摘要并单调继承 external 污点；`dependsOn` 按拓扑波次交接上游摘要与产物，上游失败则下游 `skipped` 不创建 agent；盲验成员不读黑板且读隔离锚定上游产物/上下文。无新增模型工具（仍 45 个），详见[编排协作指南](docs/guides/agent-orchestration-collaboration-2026-12-19.md)。
+- **专才编队协作**。`voidia_fanout` 按角色、目标、输入路径与版本、路由、依赖和结果文件名判断能否复用。每批保留 `team-*` 记录、成员回执与共享黑板。普通成员按依赖顺序交接摘要和产物，继承 external 污点。复核员在无工具的新会话里根据题面和筛选后的原始数值独立复算。主会话可逐项查看核验结果和缺口。模型可见工具仍为 45 个，详见[编排协作指南](docs/guides/agent-orchestration-collaboration-2026-12-19.md)。
+- **交付验收与科研血缘**。所有者和自动验收会重新核对已登记文件的最新内容摘要。送审后新增证据或替换文件须重新提交。同内容不同路径的来源分别追踪，修改其中一份只使相关下游过期。详见[血缘与失效传播](docs/guides/m5-3-research-lineage-and-living-kb-2026-12-16.md)。
 - **知识库、联网与交付自检**：静态文献库页段级引用（命中外部文献自动打 `external` 污点）、免 Key 搜索与网页正文提取（DuckDuckGo）、直接读取公开网页、免 Key 学术检索（arXiv / Crossref）、可选 Firecrawl 联网、`.xlsx`/`.docx`/`.png`/`.pdf` 确定性结构校验与工具输出自动卸载（`spill`）。详见[联网与检索](docs/guides/web-access.md)。
 
 ---
@@ -61,7 +62,7 @@ flowchart TB
 
 ---
 
-## 当前实测基线（2026-12-20 受保护核心）
+## 当前实测基线（2026-12-22 受保护核心）
 
 启动时，K5 在同一份只读快照上逐行验证两条事件链，并在内存中回放影响权限的审计事件。回放结果须与持久授权、一次性审批和会话身份三张表一致。缺少事件表、断链、回放失败或状态有差异时，`startupCheck` 会返回 `read-only`，运行时拒绝读写启动，不自动修复原库。排查时应查看 `mode` 和 `problems`，两条链各自的 `ok` 只表示验链结果。
 
@@ -81,6 +82,8 @@ flowchart TB
 
 桌面输入框底部的模型选择器通过 `model.effort` 调节当前会话的思考强度。DeepSeek 官方请求支持关闭、轻量、深度、极限四档。回环地址只区分关闭与默认思考，其他自定义地址保留会话偏好。
 
+输入框上方的权限菜单可切换只读推演、标准协作、自主推进和全权排障。按 Ctrl+T 或从「项目与会话 → 任务账本」查看任务、预览工作区交付文件并核对 SHA-256。文件核对只反映预览时读取的内容，验收由所有者确认。核心会校验验收与驳回请求携带的任务版本，并拒绝指定会话与当前会话不符的草稿批准请求。
+
 输入框上方的「长程接力」可带入文字草稿，设置每棒都要保留的约束和本次棒数上限。首次启动可明确新建并绑定任务，后续接力沿用检查点。运行时按会话读取 `background`，通过 `bg.relay`、`bg.resume`、`bg.cancel` 提交、恢复和停止。授权需确认当前动作卡，续跑前检查父任务预算。后台工作模型独立路由。接力完成后仍按原有任务验收规则处理。
 
 桌面端 **项目与会话** 按工作区一级文件夹组织会话。所有者查询会合并活会话、旧日志和记忆库最近 500 个会话中的非合成历史，按会话 ID 去重。历史记录可回看和归类，切换仍需活会话。项目归属保存在桌面端，归类不改变运行目录或授权。展开项目可一键初始化本地 Git 仓库（main，不暂存或提交），也可查看独立仓库的分支、文件变更和最近五次提交。切换离开当前会话后可归档或删除到本机回收站，两者均可恢复到原项目，服务端记录保留。
@@ -92,17 +95,17 @@ flowchart TB
 | 门禁 / 基准 | 最近实测 | 说明 |
 | --- | --- | --- |
 | `npm run typecheck` | **0 errors** | `strict` + `erasableSyntaxOnly` + `noEmit` |
-| `npm test` | **460 文件，2,401/2,401（499.6s）** | 核心 `7b7c462`，446 个并行测试文件和 14 个串行 OS 测试文件，0 失败、取消或跳过。模型可见工具仍为 45 个。 |
+| `npm test` | **阶段 0 基线 476 文件，2,491 通过 / 2,494 项（534.3s）** | [阶段 0 验证记录](docs/guides/m4-stage0-trial-readiness-2026-12-22.md)记载 0 失败、3 跳过。B1 测试沿用旧目录，另在内存中改指现有光学记录后，单文件离线回读 7/7 通过。 |
 | 核心事件基准 | **按类型查最近 10 条，96.57 → 1.16 ms** | `b798a53` 与 `74e4c58`，Node 24.19.0，3 万条合成审计事件，各取 5 个独立进程的中位数。普通日志启动检查 190.69 → 173.49 ms，进程峰值内存 195.94 → 84.71 MiB。 |
 | 授权回放开销 | **启动检查 146.35 → 322.61 ms** | 相同环境，5,000 个会话共 3 万条权限相关事件。增加三表回放核对后，进程峰值内存 168.85 → 84.04 MiB。以上只计核心检查或查询，不代表整个应用的启动时间。 |
 | 本机 Qwen4 交付核验 | **修复前 6/12，修复后 12/12** | 四道固定题各跑三次，按回合完成且文件符合预设值计分。变化来自两道 CSV 题。用 [verify-native-delivery.mjs](scripts/verify-native-delivery.mjs) 复测当前版本。 |
 | Native 千轮会话 | **普通回合 79.0 → 41.3 ms，连续 5 次工具调用 300.0 → 207.2 ms** | `9052b2f` 与 `cadaa38` 本机预热后各取 7 次中位数。真实 SQLite、进程内脚本模型，未计模型推理和网络延迟。运行 `node scripts/bench-native-turn.mjs` 复测。 |
 | Native 引擎 | **`verify:native` 78/78，`verify:default-native` 6/6** | `49bf928` 干净检出通过生产入口与回合套件 63/63。产物、任务详情、流式传输和续跑定向测试另测 59/59，两组有重叠。 |
-| 桌面工作台 | **React 工作区 156/156，类型检查和七组隔离 Electron 检查通过** | 桌面 `e0a7a4c` 提供工作区、并排、对话三种布局，优先显示需关注事项，支持引用待办与原页预览会话。Ctrl+K 查找、Ctrl+M 神经画布、Ctrl+B 自由白板。操作和截图见桌面仓 `docs/m4/desktop-focus/README.md`。未起算真实试用。 |
-| `npm run docs:check` | **files=186 · checked=471 · broken=0** | `docs/`、README、AGENTS 的本地 markdown 链接检查（含本地交接） |
+| 桌面工作台 | **React 工作区 164/164，类型检查和隔离 Electron 检查通过** | 桌面 `ac6cb32` 修复权限菜单超出窗口与后台更新干扰会话刷新的问题。Ctrl+T 进入任务账本，Ctrl+K 查找，Ctrl+M 神经画布，Ctrl+B 自由白板。操作和截图见桌面仓 `docs/m4/desktop-workspace.md`。未起算真实试用。 |
+| `npm run docs:check` | **稳定工作区 193 文件、529 个链接，研发工作区 99 文件、394 个链接，均无断链** | 检查 `docs/`、README 和 AGENTS。本地交接文件只在相应工作区计数。 |
 | R4 Zemax 受限盲测 | **规范化后重跑：B0 新批次 12/12、smoke 2/2 + 3+3 冷启动 6/6、准入全通道 token 扫描零命中、五类真机负例通过；R0 证据治理已收口** | 真实 AppContainer 预检、真 Electron+chat-serve、native journal receipt 经冻结基准验证；3+3 均值 28.816s/轮；**6/6 是小样本准入；R0 历史证据 ACL 锁定与对外脱敏副本已于 2026-12-16 完成，R0–R4 整改与验收全部收口**。见 [R0 证据收口](docs/guides/m4-3-r0-evidence-closeout-2026-12-16.md)、[规范化后 R4 验收](docs/guides/m4-3-r4-normalized-acceptance-2026-12-15.md) 与 [整改实施进度](docs/guides/m4-3-b1-remediation-progress-2026-12-15.md) |
 | M5-3 科研血缘与活知识库 | **阶段化血缘 + stale 传播 + 隔离分支重算数值 diff；KB 版本演进、冲突标注、替代/撤回传播链与检索降权** | 新增 `evaluateLineageImpact` / `recomputeLineageArtifactIsolated` / `voidia lineage show / recompute`；KB 新 `kb_document_versions` / `kb_relations`，模型只读工具显式展示 status 与替代来源；无新模型工具（45 不变）。本轮只做 M5-3，M5-1/2/4 未动。见 [M5-3 报告](docs/guides/m5-3-research-lineage-and-living-kb-2026-12-16.md) |
-| B3 M4 14 天试用仪表 | **起算标记 + 基线快照、只读五份台账已落地（严格只读入口；真实试用尚未起算）** | `voidia trial start` 写只追加 `m4-trial-events.jsonl` 哈希链（重复幂等、篡改可检出）；`voidia trial m4` 汇总任务质量、45 个 `voidia_*` 工具频次、四类记忆漏检 owner 样本、checkpoint/undo/exploration 接力分叉、Charter A01/A02/A04/A05 回执存在性与 A12 自然日/活跃日/任务数；`voidia trial miss` 记录漏检。未在 `C:\prts-data` 起算，14 天试用未开始。见 [B3 仪表报告](docs/guides/m4-b3-trial-instrumentation-2026-12-16.md) |
+| B3 M4 14 天试用仪表 | **2A 与 2B 已在独立工作区启动，真实试用尚未起算** | D0 由博士确定，D3 首次复查可靠交付和上下文装配的改进效果，D7 分项验收并判断 P1 准入，D14 复核 A12。`voidia trial m4` 按截止时点回放任务，统计窗口内新建并验收的唯一任务。人工接管单独核实，研发回放不计入 A12。见 [B3 仪表报告](docs/guides/m4-b3-trial-instrumentation-2026-12-16.md)及[阶段 0 记录](docs/guides/m4-stage0-trial-readiness-2026-12-22.md)。 |
 
 ## 快速开始
 
@@ -204,7 +207,10 @@ npm run chat:remote     # 另开终端连接同一 VOIDIA_DATA_ROOT；断线自�
 | `/skill [list \| show \| eval \| adopt \| reject \| retire \| restore ...]` | 管理技能候选生命周期（`reject`/`retire`/`restore` 须附理由；`rejected` 为终态） |
 | `/model <预设名>` | 切换模型预设（`deepseek` / `strata`，重启入口生效） |
 | `/effort [off\|low\|high\|max]` | 热切当前会话思考强度（下一轮生效） |
-| `/sandbox <view\|edit\|full>` | 按会话切换沙箱档位（`read-only` / `workspace-write` / `danger-full-access`） |
+| `/mode [plan\|standard\|auto\|host-full] [strict\|balanced\|autonomous]` | 查看或热切四档工作模式；`host-full` 仅临时生效（`persist:false`，重启回落） |
+| `/policy` | 查看有效策略、只读叠压、安全锁、出网白名单与 envOverrides |
+| `/grants` · `/revoke <grantId>` | 列出前后台与所有者手工签发的活跃授权，或吊销指定授权 |
+| `/sandbox <view\|edit\|full>` | `/mode` 的兼容别名（`view→plan` / `edit→standard` / `full→host-full`） |
 | `/sessions` · `/sessions prune [天数] [--yes]` · `/switch <id>` · `/new` | 会话列表、按保留期清理空闲日志、切换与新建会话 |
 | `/cost` | 查看模型与巩固双账户 token、金额、额度与单价告警 |
 | `/verify-clean [<taskId>] [--deny ...] [--bench ...] [--no-repro] [--apply]` | 派生 Clean-Room 读隔离验证子会话核验交付物 |

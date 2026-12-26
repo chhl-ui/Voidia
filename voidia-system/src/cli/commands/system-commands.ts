@@ -13,6 +13,15 @@ import type { RouteMode } from '../../runtime/providers/route-controller.ts'
 import type { WakeClock } from '../../runtime/cognition/wake-clock.ts'
 import type { ChatDeps } from '../chat-types.ts'
 import { readVoidiaEnv } from '../../core/env-compat.ts'
+import { policyModePayloadForSandboxMode } from '../../runtime/native/policy-mode.ts'
+import {
+  POLICY_MODE_TABLE,
+  isApprovalPolicy,
+  isPermissionMode,
+  type ApprovalPolicy,
+  type ExecutionScope,
+  type PermissionMode,
+} from '../../authority/index.ts'
 
 /** `/sandbox` 三档别名 → 上游 `dsh-sandbox-policy` 的 SandboxMode；中文档名与界面一致。 */
 const SANDBOX_MODE_ALIAS: Record<string, 'read-only' | 'workspace-write' | 'danger-full-access'> = {
@@ -36,7 +45,7 @@ const SANDBOX_MODE_LABEL: Record<string, string> = {
   'danger-full-access': '完全权限（danger-full-access）',
 }
 
-/** `/sandbox [档]`：三档文件沙箱切换，写 `sandbox/mode` 会话事件（owner 通道）。 */
+/** `/sandbox [档]`：三档文件沙箱切换（兼容别名，底层写 `policyMode` 会话事件，owner 通道）。 */
 export async function runSandbox(
   deps: ChatDeps,
   ctx: {
@@ -93,7 +102,7 @@ export async function runSandbox(
     }
   }
   try {
-    session.append('sandbox/mode', { mode: target })
+    session.append('policyMode', policyModePayloadForSandboxMode(target))
   } catch (error) {
     deps.out(`[voidia] 切换失败：${formatUnknownError(error)}\n`)
     deps.onIdle?.()
@@ -102,6 +111,206 @@ export async function runSandbox(
   deps.out(`[voidia] 已切到 ${label(target)}：fs 工具立即生效，pwsh 下次调用起新受限 shell\n`)
   if (target === 'danger-full-access') {
     deps.out('[voidia] 警告：完全权限下 shell 不再进容器，密钥与全盘文件对模型可见\n')
+  }
+  deps.onIdle?.()
+}
+
+const POLICY_MODE_LABEL: Record<PermissionMode, string> = {
+  plan: 'plan（只读推演）',
+  standard: 'standard（标准协作）',
+  auto: 'auto（自主推进）',
+  'host-full': 'host-full（全权排障）',
+}
+
+interface EffectivePolicyView {
+  mode: PermissionMode
+  scope: ExecutionScope
+  approval: ApprovalPolicy
+  readonlyLayers: string[]
+  sandboxActive: boolean
+}
+
+function resolveEffectivePolicy(deps: ChatDeps, sessionId: string): EffectivePolicyView {
+  try {
+    const viaAuthority = deps.authority?.effectivePolicy(sessionId)
+    if (viaAuthority !== undefined) {
+      return {
+        mode: viaAuthority.mode,
+        scope: viaAuthority.scope,
+        approval: viaAuthority.approval,
+        readonlyLayers: [...viaAuthority.readonlyLayers],
+        sandboxActive: viaAuthority.sandboxActive,
+      }
+    }
+  } catch { /* fall through */ }
+  try {
+    const snap = deps.policyStore?.snapshot(sessionId)
+    if (snap !== undefined) {
+      return {
+        mode: snap.mode,
+        scope: snap.scope,
+        approval: snap.approval,
+        readonlyLayers: [...(snap.readonlyLayers ?? [])],
+        sandboxActive: snap.sandboxActive ?? snap.scope !== 'full-host',
+      }
+    }
+  } catch { /* fall through */ }
+  const fallbackMode = deps.policyStore?.getDefaultMode() ?? deps.permissions?.defaultMode ?? 'standard'
+  const base = POLICY_MODE_TABLE[fallbackMode]
+  return {
+    mode: fallbackMode,
+    scope: base.scope,
+    approval: base.approval,
+    readonlyLayers: [],
+    sandboxActive: base.scope !== 'full-host',
+  }
+}
+
+async function killLiveTerminals(
+  ctx: { get?(name: string): unknown },
+  agent: unknown,
+  reason: string,
+): Promise<string | undefined> {
+  const terminals = ctx.get?.('terminals') as {
+    list?(owner: unknown): Array<{ sessionId?: unknown }>
+    kill?(owner: unknown, id: string, reason: string): Promise<unknown>
+  } | undefined
+  for (const s of terminals?.list?.(agent) ?? []) {
+    if (typeof s.sessionId !== 'string') continue
+    try {
+      await terminals?.kill?.(agent, s.sessionId, reason)
+    } catch (error) {
+      return formatUnknownError(error)
+    }
+  }
+  return undefined
+}
+
+/** `/mode [plan|standard|auto|host-full] [approval]`：四档前台工作模式热切（写 policyMode 会话事件）。 */
+export async function runMode(
+  deps: ChatDeps,
+  ctx: { get?(name: string): unknown },
+  agent: { session?: { append?(type: string, data: unknown): void } },
+  sessionId: string,
+  arg: string,
+): Promise<void> {
+  const current = resolveEffectivePolicy(deps, sessionId)
+  const parts = arg.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) {
+    deps.out(`[voidia] 当前模式：${POLICY_MODE_LABEL[current.mode]} · scope=${current.scope} · approval=${current.approval} · 沙箱=${current.sandboxActive ? '开' : '关'}\n`)
+    if (current.readonlyLayers.length > 0) deps.out(`[voidia] 只读叠压：${current.readonlyLayers.join(' / ')}\n`)
+    deps.out('[voidia] 用法：/mode <plan|standard|auto|host-full> [strict|balanced|autonomous]\n')
+    deps.onIdle?.()
+    return
+  }
+  const target = parts[0].toLowerCase()
+  if (!isPermissionMode(target)) {
+    deps.out(`[voidia] 未知模式 ${parts[0]}；用法：/mode <plan|standard|auto|host-full>\n`)
+    deps.onIdle?.()
+    return
+  }
+  const base = POLICY_MODE_TABLE[target]
+  let approval: ApprovalPolicy = base.approval
+  if (target === 'host-full' && parts[1] !== undefined) {
+    const rawApproval = parts[1].toLowerCase()
+    if (!isApprovalPolicy(rawApproval) || rawApproval === 'unattended') {
+      deps.out('[voidia] host-full 的审批策略仅可选 strict / balanced / autonomous\n')
+      deps.onIdle?.()
+      return
+    }
+    approval = rawApproval
+  }
+  const session = agent.session
+  if (session?.append === undefined) {
+    deps.out('[voidia] 当前会话对象不支持策略事件，/mode 不可用\n')
+    deps.onIdle?.()
+    return
+  }
+  if (current.mode === target && current.approval === approval) {
+    deps.out(`[voidia] 已是 ${POLICY_MODE_LABEL[target]}（${current.scope}/${current.approval}）\n`)
+    deps.onIdle?.()
+    return
+  }
+  const killError = await killLiveTerminals(ctx, agent, `policy mode switch to ${target}`)
+  if (killError !== undefined) {
+    deps.out(`[voidia] 杀旧 shell 失败：${killError}\n`)
+    deps.onIdle?.()
+    return
+  }
+  const persist = target !== 'host-full'
+  try {
+    session.append('policyMode', { scope: base.scope, approval, persist })
+  } catch (error) {
+    deps.out(`[voidia] 切换失败：${formatUnknownError(error)}\n`)
+    deps.onIdle?.()
+    return
+  }
+  deps.out(`[voidia] 已切到 ${POLICY_MODE_LABEL[target]}（scope=${base.scope}, approval=${approval}${persist ? '' : '，不跨重启'}）\n`)
+  if (target === 'plan') deps.out('[voidia] 只读推演：文件写删、命令执行、外部写与系统操控均被硬拒\n')
+  if (target === 'host-full') deps.out('[voidia] 警告：全权排障脱离 OS 沙箱，密钥与全盘文件对模型可见；重启后自动回落默认模式\n')
+  deps.onIdle?.()
+}
+
+/** `/policy`：展示当前会话的有效策略、默认配置与安全锁（只读）。 */
+export async function runPolicy(deps: ChatDeps, sessionId: string): Promise<void> {
+  const eff = resolveEffectivePolicy(deps, sessionId)
+  const perm = deps.permissions
+  const authority = deps.authority
+  deps.out(`[voidia] 有效策略：${eff.mode} · scope=${eff.scope} · approval=${eff.approval} · 沙箱=${eff.sandboxActive ? '开' : '关'}\n`)
+  deps.out(`[voidia] 默认模式：${deps.policyStore?.getDefaultMode() ?? perm?.defaultMode ?? 'standard'} · 工具面：${deps.surfaceProfile ?? 'auto'}\n`)
+  deps.out(`[voidia] 只读叠压：${eff.readonlyLayers.length > 0 ? eff.readonlyLayers.join(' / ') : '无'}\n`)
+  const localOnly = authority?.isSessionLocalOnly(sessionId) ?? false
+  const tainted = authority?.isSessionTainted(sessionId) ?? false
+  const roots = authority?.localOnlyRootPaths() ?? []
+  deps.out(`[voidia] 安全锁：local-only=${localOnly ? '开启' : '关闭'} · taint:external=${tainted ? '开启' : '关闭'} · localOnlyRoots=${roots.length} 项\n`)
+  for (const root of roots) deps.out(`[voidia]   ${root}\n`)
+  const net = perm?.net
+  deps.out(`[voidia] 出网白名单：${net?.allowHosts?.length ? net.allowHosts.join(', ') : '（空）'} · allowPublicReadInAuto=${net?.allowPublicReadInAuto === true} · taintOnWebHit=${net?.taintOnWebHit === true}\n`)
+  if ((deps.envOverrides?.length ?? 0) > 0) deps.out(`[voidia] envOverrides：${deps.envOverrides!.join(', ')}\n`)
+  deps.onIdle?.()
+}
+
+/** `/grants`：列出前台、后台与所有者手工签发的活跃授权。 */
+export async function runGrants(deps: ChatDeps): Promise<void> {
+  const authority = deps.authority
+  if (authority === undefined) {
+    deps.out('[voidia] 授权器未配置，/grants 不可用\n')
+    deps.onIdle?.()
+    return
+  }
+  const grants = authority.activeGrants()
+  if (grants.length === 0) {
+    deps.out('[voidia] 当前没有活跃授权\n')
+    deps.onIdle?.()
+    return
+  }
+  for (const g of grants) {
+    const scope = g.sessionId === null ? '全局' : `会话 ${g.sessionId}`
+    const expiry = g.expiresAt === null ? '不过期' : `到期 ${new Date(g.expiresAt).toLocaleString()}`
+    deps.out(`[voidia] ${g.grantId} · ${g.capability} · ${g.origin ?? 'unknown'} · ${scope} · ${expiry}\n`)
+  }
+  deps.onIdle?.()
+}
+
+/** `/revoke <grantId>`：吊销一条活跃授权。 */
+export async function runRevoke(deps: ChatDeps, arg: string): Promise<void> {
+  const grantId = arg.trim()
+  if (grantId === '') {
+    deps.out('[voidia] 用法：/revoke <grantId>（/grants 查看可用授权）\n')
+    deps.onIdle?.()
+    return
+  }
+  const authority = deps.authority
+  if (authority === undefined) {
+    deps.out('[voidia] 授权器未配置，/revoke 不可用\n')
+    deps.onIdle?.()
+    return
+  }
+  try {
+    authority.revokeGrant(grantId, 'owner-revoked')
+    deps.out(`[voidia] 已吊销授权 ${grantId}\n`)
+  } catch (error) {
+    deps.out(`[voidia] 吊销失败：${formatUnknownError(error)}\n`)
   }
   deps.onIdle?.()
 }

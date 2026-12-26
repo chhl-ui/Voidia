@@ -1,129 +1,111 @@
 # voidia-desktop
 
-## 当前桌面（2026-12-20）
-
-顶栏可直接切换「工作区」「并排」「对话」。默认并排显示，窄窗和宽窗分别记住左侧栏是否展开。总览先列出本次摘要中所有需要关注的事项。点「需关注」筛选，展开受阻事项后可把标题、原因和下一步引用到当前草稿，确认后再发送。点「今日费用」查看用量明细。可查看[新版桌面截图和复测方法](./docs/m4/desktop-focus/README.md)。
-
-按 **Ctrl+K** 查找功能或会话，**Ctrl+M** 打开神经画布，**Ctrl+B** 使用自由白板。最近会话区分「继续对话」和「查看记录」。预览记录后关闭即可回到原处，草稿按会话保留。
-
-「演进与插件」分「内置插件」「组合插件」「扩展插件」三个入口。「内置插件」可搜索 11 组工具、切换启停并撤销待生效的变更；开关在服务重启后生效。「组合插件」可导入 `voidia-package/1` 清单、含 `manifest.json` 的文件夹或单个 `SKILL.md`，把多个 CLI 命令、MCP 服务与配套 Skill 作为一个功能包审阅、启停、回退或卸载，也可引用已有共享 MCP 服务。安装默认停用，启用需重启 Voidia 服务，停用立即生效。「扩展插件」可导入核心仓的 `examples/mean.plugin.json`，或点「生成草案」调用配置的模型，审阅源码、参数和隔离测试后批准并重启加载。使用说明见核心仓的 `docs/guides/native-plugins.md`。运行 `npm run test:desktop -- --plugins` 可离线复测管理界面。
-
-双击桌面 Voidia 或运行 `voidia-desktop.cmd`。默认入口是 `src/renderer` 的 React 工作台。左侧导航分为工作区、智能、系统三组。并排时可拖动分隔线调整对话宽度，双击复位。「项目与会话」优先展示当前会话所在的项目，点会话名查看记录，点「继续」切换。项目归类、归档和回收站也在这里。
-
-首次使用请先运行 `npm ci`。启动器在构建入口缺失时执行 `npm run build`。更新源码后可用 `npm start` 重新构建并启动窗口。接入已有服务需要同一 `VOIDIA_DATA_ROOT`。运行 `npm run test:desktop` 在隔离环境检查七个入口。
-
-在对话栏按 **Ctrl+F** 查找当前会话已加载的消息。选中一段文字后点「引用」即可追问，消息下方也可以复制或引用整条原文。代码块右上角可单独复制代码。上翻阅读时新回复不会打断阅读，点「有新消息」或「回到最新」继续跟随。详见[对话与快捷键](./docs/m4/desktop-workspace.md#对话与快捷键)。
-
-联网工具运行时，对话状态行显示正在搜索网页、读取网页或检索文献，并附服务名或目标主机。进度只跟随当前会话和当前回合，不显示查询词或 URL 路径；工具结算、回合结束或切换会话后恢复。详见[对话与快捷键](./docs/m4/desktop-workspace.md#对话与快捷键)。
-
-按 **Ctrl+B** 打开[无限白板](./docs/m4/desktop-workspace.md#无限白板)。双击空白处写便签，按 **Tab** 接出分支。也可以拖入对话中的文字、手绘，或从思维导图开始。拖动空白处平移，滚轮缩放，按 **F** 找回全部内容。白板自动保存在本机，离线可用。换电脑前，请从「白板选项」导出备份。
-
-按 **Ctrl+3** 打开文件桌面。单击即可在对话旁查看 PDF、Word、PowerPoint 和 Excel，按 **Ctrl+F** 查找正文。可新建文件夹和文本文件、拖入文件、移动并撤销、按 F2 改名，或拖到对话草稿。文本、代码、Markdown、JSON、CSV 等可直接编辑，按 **Ctrl+S** 保存。Office 和 PDF 为本地只读预览，编辑请用「系统打开」。更新旧工作副本时请先执行 `npm ci` 安装阅读器依赖。
-
-点击输入框底部的模型名可选思考强度。输入框上方的「长程接力」可从文字草稿启动后台任务，设置固定约束与棒数上限，查看检查点、结果和历史，或处理暂停的作业。需要配套的 `voidia-system` 版本 `1759b41` 或更新版本。
-
-[操作、布局及验证说明](./docs/m4/desktop-workspace.md)
-
-## 历史版本记录
-
-以下为旧界面的设计、调试和测试记录。当前默认入口及支持范围以上面的工作台说明为准。
-
-空想（Voidia）桌面终端。Electron 壳，主进程经 Windows 命名管道连 `voidia-system` 的 `chat:serve` 所有者通道——渲染层只使用 preload 暴露的 `window.voidia`，不 import 受保护核心实现。
-
-**M4 当前状态（2026-12-16 起）**：默认桌面重构为 **Voidia · FIELD GRID（点阵工作台）**，仍位于 `renderer/pixel/`；冷灰白底 + 18px 点阵网格、中文正常黑体、像素只用于数字和图标、唯一橙色强调色、全部动效按帧跳变。旧 `glass` 工作台与旧主题保留为冻结对照，不再默认加载。设计与实现记录：
-
-- [FIELD GRID 设计系统](./DESIGN.md) · [FIELD GRID 实现与验证](./docs/m4/field-grid-implementation.md) · [M4 索引与截图](./docs/m4/README.md)
-- 历史版本：[PIXEL//OPS 实现记录（旧暗色版）](./docs/m4/pixel-implementation.md)
-- 旧 `glass` 文档副本：[legacy-glass-DESIGN.md](./docs/m4/legacy-glass-DESIGN.md)、[legacy-glass-README.md](./docs/m4/legacy-glass-README.md)
+空想（Voidia）桌面终端采用 Electron + React。主进程经 Windows 命名管道连接 `voidia-system` 的 `chat:serve` 所有者通道（Owner Protocol v2.2，兼容 v2.1）。主工作台用 `window.voidia`，随手记浮窗只用独立的 `window.quick`，均由 preload 提供。
 
 ## 启动
 
-```cmd
-C:\prts-desktop\voidia-desktop.cmd
-```
+双击桌面 Voidia 或运行 `voidia-desktop.cmd`。启动器会探测 Owner v2 管道，必要时在新窗口启动核心 `npm run chat:supervised`，并在首次运行或构建产物缺失时执行 `npm run build`。
 
-serve 未运行时脚本会自动在新窗口拉起 `npm run chat:serve`（按 endpoint 里的 pid 探活）。
-`voidia-desktop.cmd` 必须保持 ASCII + CRLF（`.gitattributes` 已固定）。
+首次使用先运行 `npm ci`；更新源码后可用 `npm start` 重新构建并启动。默认窗口 1440 × 900，最小 960 × 600；主进程与渲染层分别位于 `src/main`、`src/renderer`，经 `src/preload` 交互。
 
-```cmd
-node_modules\.bin\electron.cmd .                         :: 默认 pixel，新渲染层
-node_modules\.bin\electron.cmd . --theme=glass           :: 仅显式指定时加载旧冻结工作台
-set VOIDIA_THEME=arknights                                 :: 旧主题仍可显式指定
-```
-
-手动方式（调试用）：
+手动启动（调试）：
 
 ```cmd
-rem 终端 1：起服务端
-cd C:\prts-system
-set VOIDIA_DATA_ROOT=C:\prts-data && set VOIDIA_WORKSPACE=C:\prts-workspace && ^
-set VOIDIA_CONFIG=C:\prts-system\config\prts.yml && set VOIDIA_SANDBOX_BACKEND=appcontainer
+rem 终端 1：启动核心服务端
+cd C:\voidia-system
+set VOIDIA_DATA_ROOT=C:\voidia-data
+set VOIDIA_WORKSPACE=C:\voidia-workspace
 npm run chat:serve
 
-rem 终端 2：起 UI
-cd C:\prts-desktop
-node_modules\.bin\electron.cmd .
+rem 终端 2：启动桌面
+cd C:\voidia-desktop
+npm start
 ```
 
-在 IDE 终端里跑 Electron 前要清掉 `ELECTRON_RUN_AS_NODE`：`Remove-Item Env:\ELECTRON_RUN_AS_NODE`（bash 用 `env -u ELECTRON_RUN_AS_NODE`）。
+接入已有服务需要同一 `VOIDIA_DATA_ROOT`。在 IDE 终端里跑 Electron 前要清掉 `ELECTRON_RUN_AS_NODE`：`Remove-Item Env:\ELECTRON_RUN_AS_NODE`（bash 用 `env -u ELECTRON_RUN_AS_NODE`）。`voidia-desktop.cmd` 必须保持 ASCII + CRLF（`.gitattributes` 已固定）。
 
-## 当前桌面：FIELD GRID 冷灰白点阵
+## 当前工作台
 
-- **布局**：64px 顶栏（像素徽标 + 10 模块点阵序号/中文名、X-RAY、Voidia/普瑞赛斯、链路/阶段/时钟）→ 主舞台 + 10px 可拖分隔线 + 右侧 COMMS。对话栏默认 `clamp(400px, 32vw, 500px)`（1440×900 下实测 **461px**）；拖动或键盘 ←/→ 可改宽，双击 / Home / Enter 复位，`Ctrl+\` 或对话头部展开按钮把对话切到整窗。默认窗口 1440×900，最小 960×600；标题栏 overlay 高 64。整页不滚动，主面板与消息流各自滚动；舞台用 `inline-size` 容器查询在 820px / 650px 两档折叠。
-- **十个模块**：`Ctrl+1..9` 依次是总览 / 任务 / 记忆 / 主动 / 演进 / 设备 / 哨兵 / 运行 / 探索，`Ctrl+0` 是文件。旧 README 的“九大面板”漏算的文件入口在新 UI 里保留为 `00 文件`。
-- **视觉**：冷灰白底 `#eef0f0` + 18px 径向点阵；纸片卡 `#fafbfa`、1px 线框、硬偏移阴影；唯一强调色为橙色 `#ff5a1f`（浅橙只做它的同色系底）。中文用正常黑体栈；5×7 点阵数字、3×5 序号与方块 SVG 图标是仅有的像素语言。普瑞赛斯把中性底调暖，**不换强调色**。
-- **总览**：焦点任务卡（标题、目标、NEXT、主操作、右侧橙色点阵 `lastCompletedStep`）→ 四个统计块（开放的计数/费用为点阵，路由/沙箱用正常黑体）→ 大号 `TOKEN ACTIVITY` 点阵柱图 + `CONTINUITY` → `TASK QUEUE` + `RUNTIME` → `RECEIPTS`。预算条为 20 段橙墨格；任务阶段、阻塞与上次驳回都来自真实查询。
-- **状态先于对话**：主舞台是确定性直操；COMMS 是持续使用的旁路。任务验收/驳回/暂停/绑定，记忆检索与钉住，专注静默与留言，资产审批/回滚/反思，设备安全复位，模型 effort/profile/route，探索 steer/prune，后台 resume/cancel 都走 `owner/mutate`，回执进 RECEIPTS。
-- **六项帧动效**（`renderer/pixel/motion.js`，全部由 rAF/帧函数改 DOM，无 CSS 补间）：点阵数字按位上下滚动、个位先停高位后停；点阵柱图按列左→右、列内自下而上逐点点亮，最新点为橙；切页旧页随机逐格消失→新页逐格出现，总时长 400ms；卡片悬停四档渐变网点（1→2→3→4，移开逐档退回），不靠 opacity；逐字光标先闪两轮，再逐字出字、数字橙色高亮、完成消失；20 格加载条逐格点亮、百分比每格 +5%、完成显示像素对勾。
-- **双人格**：Voidia 冷灰白 + 橙；普瑞赛斯只把中性底/面调暖（`#f0eeeb` / `#fbf9f6`），布局与橙色强调色不变。切换经 `persona.switch`，各自保留 stream；快捷键 `Ctrl+Shift+P`；主进程标题栏系统按钮配色随视图切换。
-- **对话**：Enter 发送、Shift+Enter 换行；`/` 触发命令面板，↑↓ 选择，Tab/Enter 补全；输入为空时 ↑↓ 翻本会话历史。流式回复先完整排好 markdown（标题/表格/公式/代码），`clipDomToChars` 逐字露出、数字橙色高亮，`turn-end` 后等光标消失；host 与工具事件分样式，`tool` call→result 按 `callId` 配对并显示耗时/状态，可展开 output/diff。
-- **审批**：`approval.request` 全屏遮罩卡，列 capability 与 reason；v2 的 `decisionSummary` 会展开 headline / reason / scope / consequence / digestShort / stepNo / taskRevision 并显示 30 秒仅展示倒计时（到期不自动放行）。按钮或 `Y` 允许 / `N` 拒绝，经 `approval.answer {callId, allow}` 回传；等待期间 composer 禁用。
-- **附件与文件**：选择文件或拖入 `stageFiles` 后成为 chip；发送时附可读前缀 + wire attachments（空正文也可只发文件，本版未接到剪贴板贴图）。文件面板可浏览/搜索工作区、预览文本/代码/图片/CSV/JSON/PDF·DOCX·XLSX 结构、系统打开/定位。
-- **其它快捷键**：F5 刷新当前面板；审批期间 Y/N；Esc 关命令面板/弹窗；所有模态支持 Esc 与 Ctrl+Enter。
-
-设计系统与六项动效的帧规则见 [DESIGN.md](./DESIGN.md)。旧 `renderer/workbench/` 的类名/CSS/DOM 与旧主题不在新 UI 中复用；只有纯工具 `markdown.js` 被复制到 `renderer/pixel/`。
+- **生活**　按 Ctrl+7，用一句话安排日程和待办，在日历里拖动改期。用照片、语音和文字留下生活片段，按空闲时间给心愿找个合适的时段。[操作与截图](./docs/m4/life/README.md)
+- **实验室**　在「项目全景」登记实验，复制配置、对比参数，叠加多组数据并框选证据。报告可导出 Markdown、Word 和 PDF，来源变化时按章节提示复核。[操作与截图](./docs/m4/experiments/README.md)
+- **研究资料、推演与体检**　写问题时可查看匹配的结论、报告和反证，按需加入本轮，预览后发送。在「项目全景」并排检验假设、保留证伪过程，查找旧版引用和可复用的实验。[操作与截图](./docs/m4/research-lab/README.md)
+- **个人知识网络**　从「项目与会话」或神经画布打开全局图谱。可跨项目对照结论和依据，确认后按版本引用。沿连线追踪研究脉络，回放图谱，复核上游修订。[操作与截图](./docs/m4/atlas/README.md)
+- **随手记、双人格与提醒**　按 Ctrl+Alt+Space 在任意应用上方呼出速记、提问或定时提醒。点侧栏下方的人格卡查看受阻任务、边注和待验证结论。原来的 Alt+Space 仍切换主工作台。[快捷键与操作截图](./docs/m4/companion/README.md)
+- **时间轴、成果中心、影响追踪**　从「项目全景」标记里程碑、对比历史记录并恢复工作现场。登记报告或代码后可留存原件、比较版本、标记正式版并导出 ZIP。文件变化时沿引用关系复核结论、决策和成果。[使用说明与截图](./docs/m4/project-history/README.md)
+- **项目全景**　打开已归入项目的会话，点顶栏「项目全景」查看同项目分支、文件、任务和上次的工作现场。从回答或文件记结论，按住空格速览依据。选 2 至 4 条分支对照方案，确认后记录选择理由、备选方案和待验证结论。[使用说明与截图](./docs/m4/project-hub/README.md)
+- **多面板与工作现场**　点顶栏「工作台」选择科研、阅读、创造、专注或日常布局。拖动面板标题交换位置，拖分隔线调大小，文件和笔记可单独开窗。从「布局与现场」保存进度，下次可回到原会话分支、文档页和画布位置。[操作与截图](./docs/m4/workbench/README.md)
+- **思考暂存区**　顶栏「暂存」收纳想法、文件、消息和节点预览。勾选后可整理分组、复制到其他项目，或追加到当前及同项目其他会话的草稿。发送前可继续修改。
+- **布局**：顶栏可直接切换「工作区」「并排」「对话」，默认并排；拖动分隔线调整对话宽度，双击复位。左侧导航分「工作区」「智能」「系统」三组，宽度不超过 1020 像素时默认收成图标。待审批时对话自动显示并暂时禁用「工作区」单栏模式。
+- **入口**　Ctrl+1 到 Ctrl+6 依次打开总览、项目与会话、文件、记忆与提醒、探索与后台、系统与扩展。Ctrl+7 打开生活。Ctrl+0 也可进入系统与扩展。认知画布使用 Ctrl+M，打开自由白板用 Ctrl+B。
+- **总览**：当前会话与分支、归来交接/工作动态、最近会话与用量。「需关注」筛选受阻、核验、失败、中断、到期提醒、知识变更及边注；展开待办后可把标题、原因和下一步「引用到对话」。点「今日费用」展开近一年用量热力图。
+- **项目与会话**：按工作区一级目录归类，当前会话所在项目排在前面；支持查看文件与 Git、切换活会话、预览历史记录、归档与回收站。
+- **任务账本**　按 Ctrl+T 或从「项目与会话」进入。可新建、绑定、批准、暂停、恢复、解除阻塞和取消任务，查看交付证据后决定验收或驳回。建议配套核心 `70405d3` 或更新版本，避免提交过期的验收决定。
+- **文件**：默认图标视图，可切列表；单击在对话旁预览 PDF、Word、PowerPoint、Excel，支持查找、文本编辑与另存副本、新建文件夹/文件、重命名、移动与撤销、拖入导入和拖到对话草稿。Office 与 PDF 为本地只读预览，单文件上限 50 MiB。
+- **神经画布**　服务支持 `canvas-layout` 时按 Ctrl+M 打开。点项目名并排对照同一项目的会话。中景用分支栏定位，在卡片详情中分叉、冻结或把结论合并到主干。按 Ctrl+Shift+F 查找节点，查看文件后可「返回原处」。远景可沿撤回、替代和冲突关系查看知识来源。[查看操作与截图](./docs/m4/neural-view/README.md)
+- **自由白板**　Ctrl+B 随时打开离线可用的自由白板，自动保存到本机 IndexedDB，可导出 `.voidia-board.json` 备份。
+- **记忆与提醒**：检索长期记忆、活知识库、意图及主动与边注；普瑞赛斯未解锁边注只显示提示。
+- **探索与后台**：查看分支、编队和后台作业，引导探索、处理分支与后台任务。
+- **系统与扩展**：系统健康、演进与插件、设备三个子页。「演进与插件」内分「权限与工具」「内置插件」「组合插件」「扩展插件」「演进资产」。权限与工具面板可查看当前会话策略、默认权限配置、活跃授权并吊销、L0–L4 工具总目录、宿主桥接与共享 MCP。
+- **对话**：点击顶部人格名经服务端切换独立频道（Ctrl+Shift+P）。支持查找（Ctrl+F）、复制、引用追问、分叉、流式回复、运行中插话纠偏、联网状态、思考强度与长程接力。输入框上方显示会话权限模式胶囊（推演 / 标准 / 自主 / 全权），只读叠压与安全锁优先于模式。
+- **长程接力**：从输入框上方「长程接力」启动后台任务，设置固定约束与棒数上限（2/4/8/16，默认 8），查看检查点、结果和历史；需配套核心 `1759b41` 或更新版本。
+- **快捷键与操作细节**：见[桌面工作台](./docs/m4/desktop-workspace.md)与[布局与操作](./docs/m4/desktop-focus/README.md)。
 
 ## 验证
 
 ```cmd
-npm test                                           :: 68 用例：旧测试 + protocol contract + pixel-ui + motion
-npm run smoke                                       :: 纯 node 协议冒烟（需服务端端点）
-node_modules\.bin\electron.cmd . --autoprompt=测试  :: Electron 真链路，发一条后退出
+npm run typecheck
+npm test                :: 302 项单元、协议契约、渲染层与策略测试
+npm run test:desktop    :: 构建后分别运行工作台、权限、任务账本和交付演练四组隔离 Electron 检查
 ```
 
-2026-12-16 FIELD GRID 重构实测：`npm test` **68/68 pass**（含 10 条纯算法动效契约与 14 条静态渲染/启动契约），`node --check renderer/pixel/app.js`、`motion.js`、`dev/mock-main.cjs`、`main.cjs` 通过；mock Electron 的 `pixel`（11 屏）、`pixel-motion`（17 张六项动效证据）、`pixel-actions`、`pixel-approval`、`pixel-wide`、`pixel-a1` 全部通过，脚本回读见 [FIELD GRID 实现记录](./docs/m4/field-grid-implementation.md)。
+`npm run test:desktop` 使用测试管道、测试工作区和独立 Chromium 用户目录；加 `-- --screens` 可把截图保存到 `.shots/`。分项检查：
 
-**真实系统接线（2026-12-16）**：在真实 `C:\prts-data` / `C:\prts-workspace` 上以 `chat-supervisor.ts`（Owner v2.1、Native、model-profile=`deepseek`） + 真实 `main.cjs` Electron 连接成功；`link:"up"`，总览 / 任务 24 条 / 记忆命中 20 条 / 会话 118 条 / 文件 20 项 / 健康 / 运行 / 演进 / 设备 / 主动 / 探索全部渲染且无 error box；真实 `xray`、`provenance`（4 条 K1 证据）可打开。通过真实渲染层发送一条无工具短 prompt，DeepSeek 回复 `FIELD GRID REAL OK`，typewriter 中途与完成后回读正常（约 2.60s，cost +$0.002458）。期间真实数据“全部任务已结束”暴露的空焦点文案已改为带「新建任务 / 打开任务面板」按钮。另修复了两个启动链路问题：后台宿主关闭 stdout 后 main 进程 `console.log` 触发 EPIPE 弹错冻结链路（`main.cjs` stdout/stderr 守卫，`.shots/test-epipe.log` 复验通过）；桌面入口 `voidia-desktop.cmd` 默认指向已退役且不存在的 `config\prts.yml`，supervisor 把它转成显式配置路径导致 `chat:serve` 启动即退（已改为只传存在的可选 JSON 配置，并在冷态下实测 `voidia-desktop.cmd --shot` 能启动真实 v2 端点并接入）。详细回读与清理记录见 [FIELD GRID 实现记录](./docs/m4/field-grid-implementation.md) §5。
-
-后续已直接启动桌面快捷方式验证：窗口 `Voidia · 点阵工作台` 正常打开并显示 `已接入 / 待命`，当前 UI 与真实 supervisor/serve 保持运行，可直接使用；要重启时再次点击桌面入口即可（已在运行的实例会被提到前台，或复用已运行服务）。
-
-## 界面预览（不连服务端）
-
-```cmd
-npm run preview                                                               :: 点阵工作台 mock，可手动交互
-node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --shot=.shots\field-grid-final
-node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-motion --shot=.shots\motion-final
-node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-actions --shot=.shots\pixel-actions-final
-node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-approval --shot=.shots\pixel-approval-final
-node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=pixel --scenario=pixel-wide --shot=.shots\pixel-wide-final
-node_modules\.bin\electron.cmd dev\mock-main.cjs --theme=glass --shot=.shots      :: 旧冻结工作台巡检
-node_modules\.bin\electron.cmd dev\mock-main.cjs --scenario=offline --shot=.shots :: 链路不在线表现
-node_modules\.bin\electron.cmd . --shot=.shots\real.png                             :: 连真服务端，4.5s 后截图退出（独立 userData）
+```powershell
+node scripts/check-workspace.cjs --desk --screens
+node scripts/check-workspace.cjs --chat --screens
+node scripts/check-workspace.cjs --board --screens
+node scripts/check-workspace.cjs --files --screens
+node scripts/check-workspace.cjs --plugins
+node scripts/check-workspace.cjs --policy --screens
+node scripts/check-workspace.cjs --tasks --screens
+node dev/synapse-checks.cjs --screens
+node dev/synapse-checks.cjs --desk --screens
+node dev/synapse-checks.cjs --project --screens
+node dev/synapse-checks.cjs --project --history --screens
+node dev/synapse-checks.cjs --companion --screens
+node dev/synapse-checks.cjs --atlas --screens
+node dev/synapse-checks.cjs --lab --screens
+node dev/synapse-checks.cjs --experiments --screens
+node dev/synapse-checks.cjs --life --screens
+node dev/stage3-checks.cjs
+node dev/stage4-checks.cjs --screens
+node dev/bench-canvas-u6.cjs
 ```
 
-- `pixel`：11 张 1440×900 全屏巡检（总览/任务/记忆/主动/资产/设备/哨兵/运行/探索/文件/普瑞赛斯）。`docs/m4/field-grid-shots/` 存 FIELD GRID 的选定截图。
-- `pixel-motion`：六项帧动效确定性巡检，17 张证据图 + `[mock:script]` 回读（数字结束帧 560/880/1240ms；悬停四档 opacity 恒 1；加载格 4/20→20/20；溶解 400ms；光标可见性两轮明灭→逐字→消失；数字 12、3 橙色高亮）。
-- `pixel-actions`：在 Electron 里真实点击任务驳回并填理由、记忆检索+钉住、发送对话、切 effort；`mock-main` 会打印 `[mock:script]` 回读值（脚本核对，见实现记录）。
-- `pixel-approval`：推送一条审批 → 遮罩 → 点击允许 → 工具结果 / turn-end 到达。
-- `pixel-wide`：实测默认对话宽 **461px**（1440×900）→ 拖分隔线 96px 后 **557px** → 点展开后 `shell chat-max`、对话宽 **1440px**；回读 `chatWide:true`。mock 使用内存 session，每轮不继承上一轮拖拽宽度。
+## 文档导航
 
-`dev/fake-serve.cjs <数据根>` 是「连上即推」的假服务端，用来复现渲染页晚于连接就绪的时序。
+**现行文档**
 
-## 现状边界
+- [日历、时光轴与心愿清单](./docs/m4/life/README.md)　在本机记录生活、回看往年今天、管理重复提醒。点选的片段可在个人生活记忆中找回。
+- [实验记录、数据分析与科研报告](./docs/m4/experiments/README.md)　从两份单透镜设计核查参数和数据行，回到实验方案，导出带来源的报告。
+- [研究资料、推演与体检](./docs/m4/research-lab/README.md)　核对实际引用的片段，比较假设与结果，追溯证据变化。
+- [个人知识网络](./docs/m4/atlas/README.md)　固定结论版本、追踪跨项目路径、按时间回放并返回原始资料。
+- [随手记与陪伴提醒](./docs/m4/companion/README.md)　从其他应用收集材料，向当前分支提问，管理本机提醒和合并前的核对事项。
+- [项目历史、成果版本与影响追踪](./docs/m4/project-history/README.md)　复核一次跨日校准，找回旧版、定位关联成果、继续原分支。
+- [项目全景、结论与分支决策](./docs/m4/project-hub/README.md)　按项目看会话和任务，回到依据所在的回答或文件页，保留每次评估。
+- [多面板、暂存与现场](./docs/m4/workbench/README.md)　项目工作台的使用方法、本机保存范围和多文档恢复演练。
+- [桌面工作台](./docs/m4/desktop-workspace.md)：布局、页面、白板、文件桌面、对话与快捷键、权限与工具、长程接力、验证范围。
+- [布局与操作](./docs/m4/desktop-focus/README.md)：三种布局与复测命令（2026-12-20 截图快照）。
+- [设计系统](./DESIGN.md)：当前 React 工作台的令牌、排版、布局、组件与动效。
+- [产品定义](./PRODUCT.md)：定位、用户、能力边界与产品原则。
 
-- 2026-12-16 动效与样式证据来自 mock Electron；同日真实系统接线已另行验证（真实只读查询 + `xray` / `provenance` + 一条短云对话 + EPIPE 回归）。真实生产数据上的写操作（accept / reject / pin / rollback / undo 等）本轮未逐项执行，仍由 mock 场景与既有 owner-v2-client 套件覆盖；未做正式 WCAG/屏幕阅读器审计或用户访谈。真实巡检截图与回读留在 ignored `.shots/real-ui/`，因含真实任务与记忆内容未复制到 docs。
-- 旧 UI 部分旁路功能仍未一对一复刻：开机仪式、Object Pinning、剪贴板贴图、设备确认令牌两段流程、`run.promote`、`/dispatch --bg/--relay`。snapshot / `workspace.undo` 已接入「一键 Undo」。旧覆盖表与缺口见 [pixel-implementation.md](./docs/m4/pixel-implementation.md)（历史）；本轮变更见 [field-grid-implementation.md](./docs/m4/field-grid-implementation.md)。
-- 旧 `renderer/workbench/` 与旧主题还在仓库中，仅作为显式 legacy / 旧测试对象；默认 `main.cjs` 走 `IS_PIXEL` 的 `renderer/pixel/index.html`。旧文档中的九大面板、玻璃盒、开机仪式等描述不再代表默认桌面。
-- 默认桌面主通道是 Owner Protocol v2.1（`owner-v2.endpoint`，支持多连接与 `event_seq` 回放）；`chat:remote` 仍可走 v1 `terminal.endpoint`，两者由 `chat:serve` 双端点共存。桌面端单实例，重复启动只把已有窗口提前。
-- 主进程连接通常早于渲染页加载完成：推送先缓冲，渲染页发 `voidia:ready` 后补发。
-- 链路状态由主进程 `type:'link'` 本地推送；`status` 是服务端相位；`turn-end` 后重新查询当前面板。工具 preview 可展开的 output/diff 受协议字段与旧服务端能力限制。
+**历史档案（不代表当前实现）**
+
+- [M4 重构记录索引](./docs/m4/README.md)：2026-12-14 至 12-16 的 PIXEL//OPS 与 FIELD GRID 记录。
+- [FIELD GRID 设计稿（旧）](./docs/m4/legacy-field-grid-DESIGN.md) · [FIELD GRID 实现与验证（旧）](./docs/m4/field-grid-implementation.md)
+- [PIXEL//OPS 实现记录（旧）](./docs/m4/pixel-implementation.md)
+- [旧 glass 设计稿](./docs/m4/legacy-glass-DESIGN.md) · [旧 glass README](./docs/m4/legacy-glass-README.md)
+- [视觉方向卡](./docs/m4/direction-cards.md) · [第二轮方向卡](./docs/m4/direction-cards-round2.md)
+- [2026-12-20 交互桌面快照](./docs/m4/desktop-20261220/README.md)
+- 旧主题规格：[明日方舟主题](./docs/themes/arknights.md) · [终末地主题](./docs/themes/endfield.md) · [已停用的 UI Token 蒸馏稿](./docs/archive-prts-ui-tokens-v1v2.md)
+- 旧渲染层 `renderer/pixel/`、`renderer/workbench/` 与旧主题仅作为历史对照和既有测试对象保留，不再是默认入口。

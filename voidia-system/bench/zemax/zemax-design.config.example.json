@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "enabled": true,
+  "pythonExe": "C:/Users/Administrator/.venvs/zemax-api/Scripts/python.exe",
+  "cliPath": "C:/voidia-data/zemax-adapter/v1/zemax_control/cli.py",
+  "cliSha256": "c48f5c8fc9b2f3d9d9860323b97723e5944cd1f434cb35c346e78e0164d5f671",
+  "allowRun": true,
+  "idleTimeoutSec": 1800,
+  "runTimeoutSec": 300
+}

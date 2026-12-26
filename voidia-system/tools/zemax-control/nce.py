@@ -31,41 +31,46 @@ class NonSeqEditor:
         获取对象
 
         Args:
-            index: 对象索引
+            index: 对象行号（ZOS-API 1 基）
 
         Returns:
             对象信息
         """
         try:
-            obj = self.nce.GetSource(index)
+            obj = self.nce.GetObjectAt(index)
             return {
                 "index": index,
-                "type": obj.Type,
-                "name": obj.Name,
-                "position": obj.Position,
-                "rotation": obj.Rotation,
-                "intensity": obj.Intensity,
+                "type": str(getattr(obj, "TypeName", None) or getattr(obj, "Type", "")),
+                "comment": str(getattr(obj, "Comment", "") or ""),
             }
         except Exception as e:
             raise NonSeqEditorError(f"获取对象失败: {e}")
 
-    def add_object(self, object_type, **kwargs):
+    def add_object(self, object_type=None, **kwargs):
         """
-        添加对象
+        添加对象（ZOS-API 使用 InsertNewObjectAt）
 
         Args:
-            object_type: 对象类型
-            **kwargs: 对象参数
+            object_type: 可选 ObjectType 枚举值
+            **kwargs: 可写属性
 
         Returns:
-            对象索引
+            新对象 1 基行号
         """
         try:
-            obj = self.nce.AddSource(object_type)
+            insert_at = int(self.object_count) + 1
+            obj = self.nce.InsertNewObjectAt(insert_at)
+            if object_type is not None:
+                if isinstance(object_type, str):
+                    import System
+                    enum_type = obj.GetType().GetProperty("Type").PropertyType
+                    obj.ChangeType(obj.GetObjectTypeSettings(System.Enum.Parse(enum_type, object_type)))
+                else:
+                    obj.ChangeType(obj.GetObjectTypeSettings(object_type))
             for key, value in kwargs.items():
                 if hasattr(obj, key):
                     setattr(obj, key, value)
-            return self.object_count - 1
+            return int(self.object_count)
         except Exception as e:
             raise NonSeqEditorError(f"添加对象失败: {e}")
 
@@ -74,14 +79,13 @@ class NonSeqEditor:
         删除对象
 
         Args:
-            index: 对象索引
+            index: 对象行号（1 基）
 
         Returns:
             是否成功
         """
         try:
-            self.nce.DeleteSource(index)
-            return True
+            return bool(self.nce.RemoveObjectAt(index))
         except Exception as e:
             raise NonSeqEditorError(f"删除对象失败: {e}")
 
@@ -90,7 +94,7 @@ class NonSeqEditor:
         设置对象属性
 
         Args:
-            index: 对象索引
+            index: 对象行号（1 基）
             property_name: 属性名
             value: 属性值
 
@@ -98,18 +102,15 @@ class NonSeqEditor:
             是否成功
         """
         try:
-            obj = self.nce.GetSource(index)
+            obj = self.nce.GetObjectAt(index)
             setattr(obj, property_name, value)
             return True
         except Exception as e:
             raise NonSeqEditorError(f"设置对象属性失败: {e}")
 
     def close(self):
-        """关闭编辑器"""
-        try:
-            self.nce.Close()
-        except:
-            pass
+        """NCE 在 ZOS-API 中无 Close 方法（保留空实现兼容 finally 调用）"""
+        return None
 
 
 class NonSeqEditorManager:

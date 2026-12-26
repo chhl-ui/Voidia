@@ -17,6 +17,7 @@ const copyMts = (rel, name, rewrites = []) => {
 
 copyMts('src/renderer/lib/canvasCache.ts', 'canvasCache.mts')
 copyMts('src/renderer/lib/semanticZoom.ts', 'semanticZoom.mts')
+copyMts('src/renderer/lib/neuralView.ts', 'neuralView.mts')
 copyMts('src/renderer/lib/canvasLayout.ts', 'canvasLayout.mts', [
   ['./canvasCache.ts', './canvasCache.mts'],
   ['./semanticZoom.ts', './semanticZoom.mts'],
@@ -36,6 +37,78 @@ const {
   projectPriestessMarginNotes,
 } = await import(pathToFileURL(path.join(TMP, 'semanticZoom.mts')).href)
 
+const { knowledgeNeighborhood, indexCanvas, findCanvas, cameraForNode, zoomAtPoint, canvasEdgePath,
+  sessionPeers, branchFreezeKey, readFrozenBranches, completedAnswer, mergeSources, turnLinks,
+  sessionLayout, keepNodeInView, restoreScope } =
+  await import(pathToFileURL(path.join(TMP, 'neuralView.mts')).href)
+
+test('Knowledge graph chooses a visible hub, preserves incoming direction and never fabricates links', () => {
+  const nodes = ['a', 'b', 'c', 'd'].map(id => ({ id, status: id === 'b' ? 'active' : 'retracted' }))
+  const edges = [
+    { fromId: 'b', toId: 'a', kind: 'retracts' },
+    { fromId: 'b', toId: 'c', kind: 'conflicts' },
+    { fromId: 'b', toId: 'hidden', kind: 'supersedes' },
+    { fromId: 'd', toId: 'd', kind: 'conflicts' },
+  ]
+  const graph = knowledgeNeighborhood(nodes, edges, 'hidden')
+  assert.equal(graph.center.id, 'b')
+  assert.deepEqual(graph.neighbors.map(n => n.node.id), ['a', 'c'])
+  assert.deepEqual(knowledgeNeighborhood(nodes, edges, 'a').neighbors[0].edges, [edges[0]])
+  assert.deepEqual(knowledgeNeighborhood(nodes, edges, 'd').neighbors, [])
+  assert.equal(knowledgeNeighborhood([], edges).center, null)
+})
+
+test('Graph pages by distinct neighbor while keeping all relations to the same document', () => {
+  const nodes = Array.from({length: 7}, (_, i) => ({id: String(i)}))
+  const edges = nodes.slice(1).map(n => ({fromId: '0', toId: n.id, kind: 'supersedes'}))
+  edges.push({fromId: '1', toId: '0', kind: 'conflicts'})
+  const first = knowledgeNeighborhood(nodes, edges)
+  assert.equal(first.neighbors.length, 4)
+  assert.equal(first.neighbors[0].edges.length, 2)
+  assert.equal(first.pageCount, 2)
+  const last = knowledgeNeighborhood(nodes, edges, '0', 9)
+  assert.equal(last.page, 1)
+  assert.deepEqual(last.neighbors.map(n => n.node.id), ['5', '6'])
+})
+
+test('Locator only indexes projected previews and safe note or artifact fields', () => {
+  const index = indexCanvas([
+    {nodeId:'turn', nodeKind:'turn', graphNode:{userSeq:3, branchId:'main', userPreview:'测量膜厚', answerPreview:'弱光下复测'}},
+    {nodeId:'art', nodeKind:'artifact', bodyJson:'{"artifactPath":"Notes.MD","excerpt":"试验结果","token":"hidden"}'},
+    {nodeId:'note', nodeKind:'note', bodyJson:'{"text":"复测记录","secret":"hidden"}'},
+    {nodeId:'draft', nodeKind:'draft', draftMeta:{approach:'逐层核对', prompt:'hidden'}},
+    {nodeId:'lock', nodeKind:'priestess_note', title:'hidden', priestessMeta:{locked:true,content:'hidden'}},
+    {nodeId:'bad', nodeKind:'note', title:'标题', bodyJson:'{hidden'},
+  ])
+  const matches = (q) => findCanvas(index, q).map(entry => entry.node.nodeId)
+  assert.deepEqual(matches('复测'), ['turn', 'note'])
+  assert.deepEqual(matches('  notes.md  '), ['art'])
+  assert.deepEqual(matches('试验'), ['art'])
+  assert.deepEqual(matches('main'), ['turn'])
+  assert.deepEqual(matches('标题'), ['bad'])
+  assert.deepEqual(matches('hidden'), [])
+  assert.equal(matches('').length, 5)
+})
+
+test('Locate uses the actual dragged position and wheel zoom keeps the pointer over the same world point', () => {
+  const node = { x: 12, y: 8, w: 300, h: 180 }
+  assert.deepEqual(cameraForNode(node, {x:500,y:35}, .4), {x:650,y:125,zoom:1})
+  assert.deepEqual(cameraForNode(node, undefined, 1.2), {x:162,y:98,zoom:1.2})
+  const before = {x:104, y:-35, zoom:.4}
+  const after = zoomAtPoint(before, 1.4, 177, -94)
+  assert.ok(Math.abs(before.x + 177 / before.zoom - after.x - 177 / after.zoom) < 1e-8)
+  assert.ok(Math.abs(before.y - 94 / before.zoom - after.y + 94 / after.zoom) < 1e-8)
+})
+
+test('Connections meet the facing card borders for overview, dragged and reverse-direction nodes', () => {
+  const a = {nodeId:'a', x: 365, y: 318, w: 300, h: 190}
+  const b = {nodeId:'b', x: 0, y: 318, w: 300, h: 190}
+  assert.match(canvasEdgePath(a, b, {}, 'detail'), /^M365 413 C[\d. ]+ 413,[\d. ]+ 413,300 413$/)
+  assert.match(canvasEdgePath(b, a, {}, 'overview'), /^M300 345 C.+,365 345$/)
+  assert.match(canvasEdgePath(a, b, {b:{x:365, y:0}}, 'detail'), /^M515 318 C.+,515 190$/)
+  assert.match(canvasEdgePath(b, a, {b:{x:365, y:0}}, 'overview'), /^M515 54 C.+,515 318$/)
+})
+
 const {
   RegionIndex,
   ByteLru,
@@ -44,9 +117,12 @@ const {
   MARKDOWN_CACHE_MAX_BYTES,
 } = await import(pathToFileURL(path.join(TMP, 'canvasCache.mts')).href)
 const {
+  branchLanes,
   computeGlobalLayout,
   filterVisibleSubtree,
   selectViewportNodes,
+  canvasZoomStep,
+  canvasZoomPercent,
   planChunkedMount,
   computeActiveContextHalo,
   MAX_DETAIL_DOM_NODES,
@@ -62,6 +138,129 @@ const {
   popEscapeLayer,
 } = await import(pathToFileURL(path.join(TMP, 'canvasGestures.mts')).href)
 const { convertLegacyBoardsToPatchOps } = await import(pathToFileURL(path.join(TMP, 'boardImporter.mts')).href)
+
+const branched = {
+  sessionId:'A',
+  branches:[
+    {branchId:'main',sourceBranchId:null,parentSeq:null},
+    {branchId:'blue',sourceBranchId:'main',parentSeq:2,parentNodeId:'t1'},
+    {branchId:'pending',sourceBranchId:'blue',parentSeq:8,parentNodeId:'b2'},
+  ],
+  nodes:[
+    {nodeId:'t1',branchId:'main',userSeq:1,answerSeq:2,status:'completed'},
+    {nodeId:'t2',branchId:'main',userSeq:3,answerSeq:4,status:'completed'},
+    {nodeId:'sum',branchId:'main',userSeq:9,kind:'synthesis',synthesisMeta:{sourceBranch:'blue',sourceSeqs:[6,8]}},
+    {nodeId:'b1',branchId:'blue',userSeq:5,answerSeq:6,status:'completed'},
+    {nodeId:'b2',branchId:'blue',userSeq:7,answerSeq:8,status:'completed'},
+  ],
+  edges:[
+    {fromNodeId:'t1',toNodeId:'t2',kind:'trunk'}, {fromNodeId:'t2',toNodeId:'sum',kind:'trunk'},
+    {fromNodeId:'t1',toNodeId:'b1',kind:'fork'}, {fromNodeId:'b1',toNodeId:'b2',kind:'trunk'},
+    {fromNodeId:'b1',toNodeId:'sum',kind:'synthesis'}, {fromNodeId:'b2',toNodeId:'sum',kind:'synthesis'},
+  ],
+}
+
+test('Fork lanes align with continuation and a merge follows every source in both densities', () => {
+  const layout = computeGlobalLayout(branched)
+  const compact = computeGlobalLayout(branched, [], { compact:true })
+  for (const {byId, nodes, regionIndex} of [layout,compact]) {
+    const get = id => byId.get(id)
+    assert.equal(get('b1').y, get('t2').y)
+    assert.ok(get('b2').y >= get('b1').y + get('b1').h + 24)
+    assert.ok(get('sum').y >= get('b2').y + get('b2').h + 24)
+    for (const n of nodes) assert.deepEqual(regionIndex.findOverlaps(n,n.nodeId), [])
+  }
+  assert.ok(layout.byId.get('t2').y < 250)
+  assert.ok(compact.byId.get('sum').y < layout.byId.get('sum').y * .75)
+  const locked = computeGlobalLayout(branched, [{nodeId:'t1',nodeKind:'turn',x:5,y:200,locked:true,h:230,w:298}], {compact:true})
+  assert.equal(locked.byId.get('t1').y,200)
+  assert.ok(locked.byId.get('b1').y > 430)
+})
+
+test('Comparison uses the canvas lane order independently of service ordering, with deep or cyclic branches', () => {
+  const list=[...branched.branches,{branchId:'a',sourceBranchId:'main',parentSeq:2}]
+  assert.deepEqual([...branchLanes(list.reverse()).keys()],['main','a','blue','pending'])
+  assert.deepEqual([...branchLanes(list)], [...computeGlobalLayout({...branched,branches:list}).branchLane])
+  const deep = Array.from({length:8000},(_,i)=>({branchId:String(i),sourceBranchId:String(i-1)}))
+  deep[0].sourceBranchId='7999'
+  assert.equal(branchLanes(deep).size,8000)
+})
+
+test('Empty forks get a navigable start anchored to the right parent, without mutating the session graph', () => {
+  const layout = computeGlobalLayout(branched)
+  const entry = layout.nodes.find(n=>n.branchId==='pending')
+  assert.equal(entry?.nodeKind,'branch_start')
+  assert.equal(entry.graphNode,undefined)
+  assert.deepEqual(turnLinks(layout, entry.nodeId).map(l=>[l.label,l.node.nodeId]),[['分自','b2']])
+  assert.deepEqual(turnLinks(layout, 'sum').filter(l=>l.label==='合并自').map(l=>l.node.nodeId),['b1','b2'])
+  assert.ok(turnLinks(layout, 'b2').some(l=>l.label==='合并到' && l.node.nodeId==='sum'))
+  const focus = filterVisibleSubtree(layout,{focusedBranchId:'pending'})
+  assert.ok(focus.visibleNodeIds.has('t1') && !focus.visibleNodeIds.has('t2'))
+  assert.ok(!filterVisibleSubtree(layout,{focusedBranchId:'main'}).visibleNodeIds.has(entry.nodeId))
+  assert.ok(!filterVisibleSubtree(layout,{collapsedNodeIds:new Set(['b2'])}).visibleNodeIds.has(entry.nodeId))
+  assert.equal(branched.nodes.length,5)
+  assert.equal(branched.edges.length,6)
+})
+
+test('Branch actions only use completed answers on the selected source, with no implicit fallback', () => {
+  for (const status of ['active','queued','interrupted','blocked','synthesis']) {
+    assert.equal(completedAnswer({status,answerSeq:42}),null)
+  }
+  assert.equal(completedAnswer({status:'completed',userSeq:3,answerSeq:null}),null)
+  assert.deepEqual(mergeSources(branched.nodes, 'blue', [8,6,8]), [6,8])
+  for (const seqs of [[2],[9],[7],[8,99],[]]) assert.throws(()=>mergeSources(branched.nodes,'blue',seqs))
+  assert.throws(()=>mergeSources(branched.nodes,'main',[2]))
+})
+
+test('Compare only active peers in the same project, even for unassigned or hidden current sessions', () => {
+  const sessions = ['A','B','C','D','E','F'].map(sessionId=>({sessionId}))
+  const projects = new Map([['A','optics'],['C','optics'],['B','other'],['D',''],['E','']])
+  assert.deepEqual(sessionPeers(sessions, projects, 'A').map(s=>s.sessionId),['C'])
+  assert.deepEqual(sessionPeers(sessions, projects, 'D').map(s=>s.sessionId),['E'])
+  assert.deepEqual(sessionPeers(sessions, projects, 'F'),[])
+  assert.deepEqual(sessionPeers(sessions, undefined, 'A'),[])
+})
+
+test('Local branch freeze is scoped by workspace and session and treats damaged records as absent', () => {
+  assert.notEqual(branchFreezeKey('a','b:c'),branchFreezeKey('a:b','c'))
+  assert.notEqual(branchFreezeKey('a','b'),branchFreezeKey('a','d'))
+  assert.deepEqual([...readFrozenBranches('["blue",42,"blue",""]')],['blue'])
+  for (const raw of [null,'oops','{"blue":true}']) assert.equal(readFrozenBranches(raw).size,0)
+})
+
+test('A workspace snapshot excludes other session notes and drafts before indexing or drawing', () => {
+  const other = {nodeId:'foreign',sessionId:'B',nodeKind:'draft',title:'hidden'}
+  const shared = {nodeId:'shared',sessionId:null,nodeKind:'note'}
+  const own = {nodeId:'own',sessionId:'A',nodeKind:'note'}
+  const ownWire = {wireId:'1',fromNodeId:'shared',toNodeId:'own'}
+  const wires = [ownWire,{wireId:'2',fromNodeId:'foreign',toNodeId:'own'},{wireId:'3',fromNodeId:'own',toNodeId:'foreign'}]
+  const raw = {nodes:[own,other,shared],wires}
+  assert.deepEqual(sessionLayout(raw,'A'),{nodes:[own,shared],wires:[ownWire]})
+  assert.deepEqual(sessionLayout(raw,null),{nodes:[shared],wires:[]})
+  assert.equal(raw.nodes.length,3)
+})
+
+test('When inspection shrinks the stage, pan only enough to keep the selected card readable', () => {
+  const stage = {width:440,height:300}
+  const camera={x:200,y:200,zoom:.8}
+  const node={x:400,y:360,w:300,h:145}
+  const p=keepNodeInView(node,undefined,camera,stage)
+  assert.equal(p.zoom,camera.zoom)
+  assert.ok((node.x+node.w-p.x)*p.zoom<stage.width/2)
+  assert.ok((node.y+node.h-p.y)*p.zoom<stage.height/2)
+  assert.deepEqual(keepNodeInView(node,{x:55,y:140},camera,stage),camera)
+  assert.equal(keepNodeInView(node,undefined,camera,{width:155,height:180}).x,550)
+})
+
+test('Revealing a hidden branch only opens ancestors and returns to the prior filter state', () => {
+  const layout = computeGlobalLayout(branched)
+  const initial = new Set(['t1','b1','t2'])
+  const scope = restoreScope(layout,'b2','main',initial)
+  assert.deepEqual([...scope.collapsedIds],['t2'])
+  assert.equal(scope.focusedBranchId,null)
+  assert.equal(restoreScope(layout,'b2','blue',initial).focusedBranchId,'blue')
+  assert.deepEqual([...initial],['t1','b1','t2'])
+})
 
 test('RegionIndex handles 1000 nodes insert/update/delete/query and overlap detection', () => {
   const idx = new RegionIndex(1024)
@@ -185,6 +384,17 @@ test('computeGlobalLayout + filterVisibleSubtree preserve world coords and survi
   assert.equal(collapsed.visibleNodeIds.has('t3'), false)
   assert.equal(collapsed.visibleNodeIds.has('a1'), false)
   assert.equal(collapsed.hiddenDescendantCount.get('t2'), 3)
+})
+
+test('zoom buttons stop at the last detail scale and the label never reports 55% for an overview', () => {
+  const lastDetail = canvasZoomStep(canvasZoomStep(.758, -1), -1)
+  assert.equal(lastDetail, .55)
+  assert.equal(canvasZoomPercent(lastDetail), 55)
+  assert.equal(canvasZoomPercent(.549), 54)
+  assert.ok(canvasZoomStep(lastDetail, -1) < lastDetail)
+  assert.equal(canvasZoomStep(.51, 1), .55)
+  assert.equal(canvasZoomStep(.18, -1), .18)
+  assert.equal(canvasZoomStep(2.48, 1), 2.5)
 })
 
 test('selectViewportNodes enforces 80 detail / 320 overview caps and planChunkedMount honors budget', () => {

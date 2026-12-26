@@ -226,7 +226,9 @@ export function createOwnerV2CoreHandlers(ctx: OwnerV2ServerCtx) {
 
   async function handleSessionSwitch(conn: ClientConn, req: OwnerV2SessionSwitchRequest): Promise<void> {
     if (!ctx.checkEpoch(conn, req.rpcId, req.expectedEpoch)) return
-    if (!conn.visibleSessions.has(req.sessionId)) {
+    const mayResume = ctx.options.authorizeConnection === undefined
+      && ctx.options.sessionControl?.canResume?.(req.sessionId) === true
+    if (!conn.visibleSessions.has(req.sessionId) && !mayResume) {
       ctx.transport.sendError(conn, req.rpcId, 'session-not-visible', `session "${req.sessionId}" is not visible to this connection`)
       return
     }
@@ -691,11 +693,13 @@ export function createOwnerV2CoreHandlers(ctx: OwnerV2ServerCtx) {
 
   function handleApprovalAnswer(conn: ClientConn, binding: OwnerV2SessionBinding, req: OwnerV2ApprovalAnswerRequest): void {
     const dedupKey = `${binding.sessionId}:${req.requestId}`
+    const decision = req.decision ?? (req.allow ? 'allow-once' : 'deny')
     const prev = ctx.answeredApprovals.get(dedupKey)
     if (prev) {
       if (
         prev.approvalId !== req.approvalId || prev.allow !== req.allow
         || prev.turnId !== req.turnId || prev.effectId !== req.effectId
+        || (prev.decision !== undefined && prev.decision !== decision)
       ) {
         ctx.transport.sendError(conn, req.rpcId, 'request-conflict', 'requestId reused with different approval payload')
         return
@@ -714,14 +718,20 @@ export function createOwnerV2CoreHandlers(ctx: OwnerV2ServerCtx) {
         ctx.transport.sendError(conn, req.rpcId, 'stale-approval', 'approval token is stale, mismatched, or already settled')
         return
       }
-      const answered = binding.liveApproval!.answer(livePending.approvalId, req.allow)
+      const answered = binding.liveApproval!.answer(livePending.approvalId, {
+        allow: req.allow,
+        decision,
+        ...(req.ttlMs === undefined ? {} : { ttlMs: req.ttlMs }),
+        ...(req.feedback === undefined ? {} : { feedback: req.feedback }),
+        ...(req.narrowedScope === undefined ? {} : { narrowedScope: req.narrowedScope }),
+      })
       if (!answered) {
         ctx.transport.sendError(conn, req.rpcId, 'stale-approval', 'approval token is stale, mismatched, or already settled')
         return
       }
       if (!req.allow) ctx.rejectedApprovals.set(livePending.approvalId, binding.sessionId)
       ctx.answeredApprovals.set(dedupKey, {
-        approvalId: livePending.approvalId, allow: req.allow, turnId: req.turnId, effectId: req.effectId,
+        approvalId: livePending.approvalId, allow: req.allow, turnId: req.turnId, effectId: req.effectId, decision,
       })
       ctx.transport.sendOk(conn, req.rpcId, { accepted: true, allow: req.allow, turnId: req.turnId, effectId: req.effectId })
       return
@@ -737,19 +747,32 @@ export function createOwnerV2CoreHandlers(ctx: OwnerV2ServerCtx) {
     if (!req.allow) {
       ctx.rejectedApprovals.set(pending.approvalId, binding.sessionId)
       ctx.answeredApprovals.set(dedupKey, {
-        approvalId: pending.approvalId, allow: false, turnId: req.turnId, effectId: req.effectId,
+        approvalId: pending.approvalId, allow: false, turnId: req.turnId, effectId: req.effectId, decision,
       })
       ctx.transport.sendOk(conn, req.rpcId, { accepted: true, allow: false, turnId: req.turnId, effectId: req.effectId })
       return
     }
     try {
+      if (decision === 'allow-session' || decision === 'allow-grant') {
+        binding.authority.recordOwnerDecision({
+          sessionId: binding.sessionId,
+          callId: pending.callId,
+          tool: pending.tool,
+          capabilities: [...pending.capabilities],
+          outcome: 'allowed-always',
+          decision,
+          ...(req.ttlMs === undefined ? {} : { ttlMs: req.ttlMs }),
+          ...(req.feedback === undefined ? {} : { feedback: req.feedback }),
+          ...(req.narrowedScope === undefined ? {} : { narrowedScope: req.narrowedScope }),
+        })
+      }
       binding.approve(req.turnId)
     } catch (e) {
       ctx.transport.sendError(conn, req.rpcId, 'stale-approval', formatUnknownError(e))
       return
     }
     ctx.answeredApprovals.set(dedupKey, {
-      approvalId: pending.approvalId, allow: true, turnId: req.turnId, effectId: req.effectId,
+      approvalId: pending.approvalId, allow: true, turnId: req.turnId, effectId: req.effectId, decision,
     })
     binding.actor.resume(req.turnId).catch(() => {})
     ctx.transport.sendOk(conn, req.rpcId, { accepted: true, allow: true, turnId: req.turnId, effectId: req.effectId })

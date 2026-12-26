@@ -18,6 +18,8 @@ import type { RouteController } from '../runtime/providers/route-controller.ts'
 import type { ApprovalBridge } from '../runtime/start.ts'
 import type { WakeClock } from '../runtime/cognition/wake-clock.ts'
 import type { SkillStore } from '../skills/index.ts'
+import type { SessionPolicyStore } from '../runtime/guards/session-policy-store.ts'
+import type { VoidiaPermissionsConfig } from '../runtime/config/voidia-config.ts'
 
 /**
  * D2：审批通道收到的询问（只带判定所需的事实，不带 UI 语义）。
@@ -77,6 +79,11 @@ export interface ChatDeps {
   authority?: Authority
   /** E3 审批桥：按 callId 取 pre-execute 暂存的 capabilities。 */
   approvalBridge?: ApprovalBridge
+  /** 权限治理 Phase 2：/mode /policy 的会话策略运行态与配置视图（只读）。 */
+  policyStore?: SessionPolicyStore
+  permissions?: VoidiaPermissionsConfig
+  envOverrides?: readonly string[]
+  surfaceProfile?: string
   /** ADR-04 后台 Actor 池：`/dispatch --bg` 与 `/bg` 使用。 */
   backgroundActors?: BackgroundActorPool
   /** M3-3：所有者 `/undo` 命令绑定的全局工作区撤销服务。 */

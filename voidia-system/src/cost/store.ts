@@ -10,6 +10,7 @@
  * 按时间窗过滤也是索引扫描。
  */
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type {
   CostBucket, CostDailyBucket, CostRecordInput, CostStore, CostSummary, CostSummaryQuery,
 } from './types.ts'
@@ -41,9 +42,7 @@ export function openCostStore(path: string): CostStore {
   if (typeof path !== 'string' || path === '') {
     throw new TypeError(`cost: 库路径必须是非空字符串，实得 ${String(path)}`)
   }
-  const db = new DatabaseSync(path)
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
+  const db = openSqliteDb(path)
   db.exec(SCHEMA)
   let closed = false
 

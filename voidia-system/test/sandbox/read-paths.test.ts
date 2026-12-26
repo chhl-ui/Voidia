@@ -16,7 +16,7 @@ function confine(readPaths?: readonly string[]) {
     mode: 'workspace-write',
     workspaceRoot: 'C:\\ws',
     profile: 'Voidia.Test',
-    runnerPath: 'C:\\prts-system\\src\\sandbox\\runner.ts',
+    runnerPath: 'C:\\voidia-system\\src\\sandbox\\runner.ts',
     readPaths,
   })
 }

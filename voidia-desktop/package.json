@@ -8,8 +8,8 @@
   },
   "main": "out/main/index.js",
   "scripts": {
-    "test": "node --test test/projects.test.cjs test/motion.test.cjs test/pixel-ui.test.cjs test/protocol-contract.test.cjs test/owner-v2-client.test.cjs test/markdown.test.cjs test/tool-deck.test.cjs test/persona-channels-ui.test.cjs test/workspace-fs.test.cjs test/desktop-shell.test.cjs test/workbench-senses-files.test.cjs test/evolution-ui.test.cjs test/mcp-and-attachments.test.cjs test/protocol-drift.test.cjs test/ipc-validate.test.mjs test/main-pure.test.mjs test/renderer-motion.test.mjs test/whiteboard.test.mjs test/chat-text.test.mjs test/canvas-engine.test.mjs test/overview.test.mjs test/suggestions.test.mjs",
-    "test:desktop": "npm run build && node scripts/check-workspace.cjs",
+    "test": "node --test test/projects.test.cjs test/motion.test.cjs test/pixel-ui.test.cjs test/protocol-contract.test.cjs test/owner-v2-client.test.cjs test/markdown.test.cjs test/tool-deck.test.cjs test/persona-channels-ui.test.cjs test/workspace-fs.test.cjs test/desktop-shell.test.cjs test/workbench-senses-files.test.cjs test/evolution-ui.test.cjs test/mcp-and-attachments.test.cjs test/protocol-drift.test.cjs test/ipc-validate.test.mjs test/main-pure.test.mjs test/renderer-motion.test.mjs test/whiteboard.test.mjs test/chat-text.test.mjs test/canvas-engine.test.mjs test/workbench.test.mjs test/research.test.mjs test/project-history.test.mjs test/companion.test.mjs test/atlas.test.mjs test/research-lab.test.mjs test/experiments.test.mjs test/life.test.mjs test/overview.test.mjs test/suggestions.test.mjs test/policy-phase2.test.mjs test/tasks.test.mjs test/quick-jump.test.mjs test/renderer-hygiene.test.mjs test/notices.test.mjs",
+    "test:desktop": "npm run build && node scripts/check-workspace.cjs --suite",
     "prestart": "npm run build",
     "start": "electron .",
     "smoke": "node smoke.cjs",

@@ -113,6 +113,7 @@ export async function executeOwnerCleanVerify(
     return { ok: false, code: 'bad-request', message: `盲验失败：${formatUnknownError(error)}` }
   }
 
+  const submission = deps.ledger.latestSubmissionRevision(snap.id)
   const evidence = deps.ledger.evidence(snap.id)
   const artifactPaths = [...new Set(evidence.map((ev) => resolve(deps.workspace, ev.artifactPath)))]
   if (artifactPaths.length === 0) {
@@ -153,6 +154,9 @@ export async function executeOwnerCleanVerify(
 
   const messages: string[] = []
   let cur = deps.ledger.get(snap.id)
+  if (parsed.applyRuling && (cur.phase !== snap.phase || deps.ledger.latestSubmissionRevision(snap.id) !== submission)) {
+    return { ok: false, code: 'conflict', message: '盲验期间任务版本已变化，请刷新并重新核验' }
+  }
   if (cur.phase !== 'done' && cur.phase !== 'cancelled' && cur.phase !== 'stopped-by-owner') {
     const snippet = res.summary.trim() === '' ? '' : `\n${res.summary.trim().slice(0, 500)}`
     cur = deps.ledger.note(

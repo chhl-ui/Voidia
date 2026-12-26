@@ -90,6 +90,8 @@ function withScopedAuth(fn: (ctx: { a: Authority; outside: string; ws: string })
   const a = Authority.open(t.db(), {
     workspaceRoots: [realpathSync.native(ws)],
     protectedRoots: [],
+    // 回归 grant 作用域：exec:shell 在 standard 档会被沙箱策略自动放行，显式切 strict 观察 grant 通道。
+    policy: { defaultApproval: 'strict' },
   })
   try {
     fn({ a, outside: realpathSync.native(outside), ws: realpathSync.native(ws) })

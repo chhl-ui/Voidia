@@ -49,6 +49,7 @@ export interface SessionRow {
   turnCount?:number
   lastModifiedMs?:number
   live?:boolean
+  resumable?:boolean
 }
 
 // Keep the server's recency order across projects. Archived projects can hide live sessions too.
@@ -58,8 +59,9 @@ export function activeWorkspace(storage:Storage, root:string, names:string[], se
   for (const group of groups) {
     for (const row of group.sessions) projectById.set(row.sessionId,group.name)
   }
+  const projectNames:string[]=groups.map(g=>g.name).filter(Boolean)
   return {
-    projectCount:groups.filter(g=>g.name).length,
+    projectCount:projectNames.length,projectNames,
     sessions:sessions.filter(s=>projectById.has(s.sessionId)),
     projectById,
   }

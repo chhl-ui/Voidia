@@ -1,6 +1,6 @@
 # Voidia M4-3 / B1 · Zemax 薄 CLI 技能 + 真实桌面光学任务（2026-12-15）
 
-> **2026-12-15 整改后修订提示（历史报告）**：本报告的 B1 单例通过结论按原口径保留，但它验证的是已被替代的模型直调 `zemax-cli` 路径；其中 local 沙箱、宿主预启动守护、旧技能 ID 与旧 prompt 都只是当时现场，**不是当前做法**。整改后模型侧唯一入口是 owner 启用的 `zemax_readonly`，旧直调技能已 retired（新 active `sk-bc20604a-bf68-4c6e-a7fa-fb6cbb11c1f3` rev3）。当前状态、R1–R3 验收与尚未开始的 R4 见 [B1 整改实施进度](C:/prts-system/docs/guides/m4-3-b1-remediation-progress-2026-12-15.md)；本报告不再更新其后的实测数字。
+> **2026-12-15 整改后修订提示（历史报告）**：本报告的 B1 单例通过结论按原口径保留，但它验证的是已被替代的模型直调 `zemax-cli` 路径；其中 local 沙箱、宿主预启动守护、旧技能 ID 与旧 prompt 都只是当时现场，**不是当前做法**。整改后模型侧唯一入口是 owner 启用的 `zemax_readonly`，旧直调技能已 retired（新 active `sk-bc20604a-bf68-4c6e-a7fa-fb6cbb11c1f3` rev3）。当前状态、R1–R3 验收与尚未开始的 R4 见 [B1 整改实施进度](./m4-3-b1-remediation-progress-2026-12-15.md)；本报告不再更新其后的实测数字。
 
 **结论：B1 轨道 1 通过（带运行前提）。** Voidia 技能库里已有一条 active 的 `zemax-cli` 技能；真实 Electron 回合里，模型只收到一道光学任务（没有给 CLI 路径），通过技能注入自己找到并调用 `C:\prts-workspace\zemax_control\zemax-cli.cmd`，完成单透镜 EFL 双路径复核并写盘；独立验收 22 项检查全过，原始 `.zmx` 的 SHA256 未变，模型执行 `--json stop` 后守护进程、端点、OpticStudio 进程清干净。
 

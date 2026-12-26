@@ -323,9 +323,37 @@ export function decodeOwnerV2Request(raw: unknown): DecodeOwnerV2Result {
       if (
         !nonEmptyString(rec.sessionId) || !nonEmptyString(rec.requestId) || !posInt(rec.expectedEpoch)
         || !nonEmptyString(rec.approvalId) || !nonEmptyString(rec.turnId)
-        || !nonEmptyString(rec.effectId) || !nonEmptyString(rec.argsDigest) || typeof rec.allow !== 'boolean'
+        || !nonEmptyString(rec.effectId) || !nonEmptyString(rec.argsDigest)
       ) {
-        return fail(rpcId, 'approval.answer requires sessionId, requestId, expectedEpoch, approvalId, turnId, effectId, argsDigest, allow')
+        return fail(rpcId, 'approval.answer requires sessionId, requestId, expectedEpoch, approvalId, turnId, effectId, argsDigest')
+      }
+      const DECISIONS = new Set(['allow-once', 'allow-session', 'allow-grant', 'deny'])
+      const rawDecision = rec.decision
+      if (rawDecision !== undefined && (typeof rawDecision !== 'string' || !DECISIONS.has(rawDecision))) {
+        return fail(rpcId, 'decision must be allow-once | allow-session | allow-grant | deny')
+      }
+      if (rec.allow !== undefined && typeof rec.allow !== 'boolean') {
+        return fail(rpcId, 'allow must be a boolean when provided')
+      }
+      if (rawDecision === undefined && typeof rec.allow !== 'boolean') {
+        return fail(rpcId, 'approval.answer requires allow or decision')
+      }
+      const decision = typeof rawDecision === 'string'
+        ? rawDecision as 'allow-once' | 'allow-session' | 'allow-grant' | 'deny'
+        : (rec.allow === true ? 'allow-once' : 'deny')
+      const derivedAllow = decision !== 'deny'
+      if (typeof rec.allow === 'boolean' && rec.allow !== derivedAllow) {
+        // 语义冲突一律 fail-closed（如 decision:'deny' 配 allow:true）。
+        return fail(rpcId, `approval.answer decision '${decision}' conflicts with allow=${String(rec.allow)}`)
+      }
+      if (rec.ttlMs !== undefined && (typeof rec.ttlMs !== 'number' || !Number.isFinite(rec.ttlMs) || rec.ttlMs <= 0)) {
+        return fail(rpcId, 'ttlMs must be a positive number')
+      }
+      if (rec.feedback !== undefined && typeof rec.feedback !== 'string') {
+        return fail(rpcId, 'feedback must be a string')
+      }
+      if (rec.narrowedScope !== undefined && !nonEmptyString(rec.narrowedScope)) {
+        return fail(rpcId, 'narrowedScope must be a non-empty string')
       }
       return ok({
         type: 'approval.answer',
@@ -337,7 +365,11 @@ export function decodeOwnerV2Request(raw: unknown): DecodeOwnerV2Result {
         turnId: rec.turnId,
         effectId: rec.effectId,
         argsDigest: rec.argsDigest,
-        allow: rec.allow,
+        allow: derivedAllow,
+        ...(rawDecision === undefined ? {} : { decision }),
+        ...(rec.ttlMs === undefined ? {} : { ttlMs: rec.ttlMs }),
+        ...(rec.feedback === undefined ? {} : { feedback: rec.feedback }),
+        ...(rec.narrowedScope === undefined ? {} : { narrowedScope: rec.narrowedScope }),
       })
     }
     case 'task.verify': {

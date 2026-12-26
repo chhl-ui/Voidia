@@ -267,6 +267,7 @@ export async function attachNativeMcpServers(opts: AttachNativeMcpOptions): Prom
   }
   const serverMeta = new Map<string, ServerRuntimeRecord>()
   const readOnlyToolSet = new Set<string>()
+  const ownerTrustToolSet = new Set<string>()
   const readyEntries: Array<{ entry: McpServerEntry; secretEnv: Record<string, string> }> = []
 
   for (const entry of entries) {
@@ -295,6 +296,7 @@ export async function attachNativeMcpServers(opts: AttachNativeMcpOptions): Prom
 
   function refreshReadOnlyTools(): void {
     readOnlyToolSet.clear()
+    ownerTrustToolSet.clear()
     for (const [serverName, meta] of serverMeta) {
       if (meta.state !== 'connected') continue
       const prefix = `mcp__${serverName}__`
@@ -302,8 +304,12 @@ export async function attachNativeMcpServers(opts: AttachNativeMcpOptions): Prom
         const publicName = raw.startsWith(prefix) ? raw : publicMcpToolName(serverName, raw)
         readOnlyToolSet.add(publicName)
       }
+      if (meta.entry.trust === 'owner') {
+        for (const toolName of meta.toolNames) ownerTrustToolSet.add(toolName)
+      }
     }
     opts.authority.setReadOnlyMcpTools(readOnlyToolSet)
+    opts.authority.setOwnerTrustMcpResolver((name) => ownerTrustToolSet.has(name))
   }
 
   function unregisterServerTools(record: ServerRuntimeRecord): void {
@@ -680,7 +686,9 @@ export async function attachNativeMcpServers(opts: AttachNativeMcpOptions): Prom
       if (disposed) return
       disposed = true
       readOnlyToolSet.clear()
+      ownerTrustToolSet.clear()
       try { opts.authority.setReadOnlyMcpTools([]) } catch { /* ignore */ }
+      try { opts.authority.setOwnerTrustMcpResolver(undefined) } catch { /* ignore */ }
       try { offTaintHook?.() } catch { /* ignore */ }
       const records = [...serverMeta.values()]
       for (let i = records.length - 1; i >= 0; i -= 1) {

@@ -13,10 +13,12 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { verifyArtifact } from '../src/artifacts/index.ts'
 import { OpenAIGenerator } from '../src/memory/generate.ts'
 
-const FROZEN_PATH = resolve(process.env.A05_FROZEN ?? 'C:/prts-system/bench/daily-a05-frozen.json')
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const FROZEN_PATH = resolve(process.env.A05_FROZEN ?? join(REPO_ROOT, 'bench/daily-a05-frozen.json'))
 const OUT_DIR = resolve(process.env.A05_OUT_DIR ?? 'C:/prts-benchmark/daily-a05-2026-11-24')
 const BASE_URL = (process.env.A05_BASE_URL ?? 'http://127.0.0.1:18080/v1').replace(/\/+$/, '')
 const MODEL = process.env.A05_MODEL ?? 'qwen4-35b-a3b'

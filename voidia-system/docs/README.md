@@ -28,6 +28,7 @@
 - [`guides/prts-normalization-baseline-2026-12-15.md`](guides/prts-normalization-baseline-2026-12-15.md) — Voidia 规范化基线与清理队列（当前体量、重复 helper 第一批清理、文档链接/大文件/测试夹具分批原则）
 - [`guides/m5-3-research-lineage-and-living-kb-2026-12-16.md`](guides/m5-3-research-lineage-and-living-kb-2026-12-16.md) — M5-3 科研血缘阶段化/失效传播/隔离重算数值 diff 与活知识库版本演进/冲突标注/撤回传播
 - [`guides/m4-b3-trial-instrumentation-2026-12-16.md`](guides/m4-b3-trial-instrumentation-2026-12-16.md) — B3 M4 14 天试用仪表：起算标记/基线快照、任务质量/工具频次/记忆漏检/接力分叉/Charter 与 A12 只读报表
+- [`guides/m4-stage0-trial-readiness-2026-12-22.md`](guides/m4-stage0-trial-readiness-2026-12-22.md) — 第 0 阶段试用准备：截止时点回放与计数、证据定位、工具面/隔离验证、桌面交付演练与起算记录草案
 
 ## 3. 账本、挂账与归档
 

@@ -1,5 +1,7 @@
 # voidia-desktop
 
+> **历史档案**：本页是旧 `glass` 工作台 README 的冻结副本，仅用于追溯，不代表当前桌面。当前桌面是 `src/renderer/` 的 React 工作台，见 [desktop-workspace.md](./desktop-workspace.md)、[DESIGN.md](../../DESIGN.md) 与 [PRODUCT.md](../../PRODUCT.md)。
+
 空想（Voidia）桌面终端。Electron 壳，主进程经 Windows 命名管道
 连 `voidia-system` 的 `chat:serve` 所有者通道——UI 不 import 受保护核心任何内部实现，
 只依赖管道协议（契约抄在 `pipe-client.cjs` 头注释，与

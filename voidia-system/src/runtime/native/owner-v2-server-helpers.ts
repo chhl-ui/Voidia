@@ -27,6 +27,7 @@ export function domainErrorCode(code: string): OwnerV2ErrorCode {
     case 'unavailable':
     case 'conflict':
     case 'forbidden':
+    case 'session-not-visible':
     case 'internal':
       return code
     default:

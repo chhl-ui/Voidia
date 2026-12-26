@@ -33,6 +33,7 @@ import { createOwnerV2Transport } from './owner-v2-transport.ts'
 export type {
   OwnerV2DomainHandlers,
   OwnerV2LiveApprovalAdapter,
+  OwnerV2LiveApprovalAnswer,
   OwnerV2Server,
   OwnerV2ServerOptions,
   OwnerV2ServerStats,

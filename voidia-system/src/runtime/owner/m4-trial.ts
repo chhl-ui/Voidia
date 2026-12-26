@@ -14,9 +14,11 @@
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 
-import { canonicalJson, sha256hex, ZERO_HASH } from '../../chain/index.ts'
+import { jsonlChainHash, openReadOnlyDb, ZERO_HASH } from '../../chain/index.ts'
+import { NATIVE_SESSIONS_DIR, TRIAL_BASELINE_FILES, resolveDataStorePath } from '../../core/data-stores.ts'
+export { openReadOnlyDb }
 import {
   DEFERRED_TOOL_GROUPS,
   EXPLORATION_ACTIVE_TOOLS,
@@ -140,21 +142,69 @@ export interface M4TrialEventsReadResult {
   events: M4TrialEvent[]
 }
 
+export interface M4TrialStepCounts {
+  total: number
+  succeeded: number
+  failed: number
+  unknown: number
+  started: number
+}
+
+export interface M4TrialUsageAgg {
+  rounds: number
+  ms: number
+  ledgerCostUsd: number
+}
+
+export interface M4TrialTokenAgg {
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  costUsd: number
+  episodes: number
+  toolCalls: number
+  toolErrors: number
+}
+
+/** 窗口活动（事件发生在 [sinceMs, throughMs] 内）与全生命周期（截至 throughMs）分列。 */
+export interface M4TrialTaskWindowActivity {
+  eventCount: number
+  ownerActions: number
+  reworkRounds: number
+  doneClaims: number
+  evidenceAdded: number
+  steps: M4TrialStepCounts
+  usage: M4TrialUsageAgg
+  tokens: M4TrialTokenAgg | null
+  accepted: boolean
+  acceptedAtMs: number | null
+}
+
 export interface M4TrialTaskRow {
   taskId: string
   title: string
-  phase: string
-  acceptanceResult: string
-  createdAtMs: number
-  updatedAtMs: number
-  wallMs: number
+  /** 截至 throughMs 的投影阶段；无法回放（缺 task.created）时为 null。 */
+  phase: string | null
+  acceptanceResult: string | null
+  createdAtMs: number | null
+  updatedAtMs: number | null
+  wallMs: number | null
   reworkRounds: number
   doneClaims: number
-  steps: { total: number; succeeded: number; failed: number; unknown: number; started: number }
+  steps: M4TrialStepCounts
   evidenceCount: number
-  usage: { rounds: number; ms: number; ledgerCostUsd: number }
-  tokens: { inputTokens: number; outputTokens: number; cacheReadTokens: number; costUsd: number; episodes: number; toolCalls: number; toolErrors: number }
-  manualInterventions: number
+  usage: M4TrialUsageAgg
+  /** episodes.sqlite 不可读时为 null（未知，不填 0）。 */
+  tokens: M4TrialTokenAgg | null
+  /** 账本事件无法区分人工接管与正常审批；始终为 null（未知），保留博士补记入口。 */
+  manualInterventions: number | null
+  /** 所有者动作计数（除 task.created 外），仅作定位线索，不计为接管。 */
+  ownerActions: number
+  /** 创建早于试用窗口但窗口内有活动：跨窗口存量任务单列。 */
+  crossWindow: boolean
+  reconstructed: boolean
+  unknownFields: string[]
+  window: M4TrialTaskWindowActivity
   failure: {
     ownerRejections: number
     verificationFailures: number
@@ -165,6 +215,38 @@ export interface M4TrialTaskRow {
     lastRejection: string | null
   }
   failureCategories: string[]
+}
+
+export interface M4TrialWindowSummary {
+  /** 窗口内有 ledger event 的任务数（含跨窗口存量任务）。 */
+  activityTaskCount: number
+  /** 窗口内创建的任务数（试用任务数；跨窗口存量任务单列）。 */
+  createdTaskCount: number
+  crossWindowTaskCount: number
+  acceptedTaskCount: number
+  acceptedExistingTaskCount: number
+  ownerActions: number
+  reworkRounds: number
+  doneClaims: number
+  evidenceAdded: number
+  /** 窗口内步骤事件计数（begun/retried/recovered/ended 各计一次），与任务唯一步骤数口径不同。 */
+  steps: M4TrialStepCounts
+  usage: M4TrialUsageAgg
+  tokens: M4TrialTokenAgg | null
+}
+
+export interface M4TrialLifecycleSummary {
+  taskCount: number
+  acceptedTaskCount: number
+  ownerActions: number
+  reworkRounds: number
+  doneClaims: number
+  evidenceAdded: number
+  steps: M4TrialStepCounts
+  usage: M4TrialUsageAgg
+  tokens: M4TrialTokenAgg | null
+  wallMs: number
+  wallMsUnknownTasks: number
 }
 
 export interface M4TrialToolUsageRow {
@@ -230,12 +312,25 @@ export interface M4TrialPromotionRow {
 
 export interface M4CharterReceipt {
   id: string
+  /** 历史成绩单原始状态（保留原样，不因当前文件缺失而改写）。 */
   status: string
+  historicalStatus: string
   detail: string
   evidencePath: string | null
+  /** 实际命中的证据路径（原样或重定位到当前基准根）。 */
+  resolvedEvidencePath: string | null
+  evidenceResolution: 'as-is' | 'rebased-root' | 'missing' | 'not-recorded'
   evidenceExists: boolean
   evidenceBytes: number | null
   evidenceSha256: string | null
+  /** 成绩单若记录了预期摘要则比对；未记录时为 null。 */
+  expectedSha256: string | null
+  fingerprintTrust: 'match' | 'mismatch' | 'unknown'
+  /** 历史回执是否声明适用于当前版本。 */
+  applicability: 'confirmed' | 'mismatch' | 'unknown'
+  applicableToCurrentVersion: boolean | null
+  /** 是否可计入当前版本复验：历史 PASS + 回执存在 + 摘要一致 + 适用当前版本。 */
+  countsAsCurrentVerification: boolean
 }
 
 export interface M4TrialReport {
@@ -262,19 +357,29 @@ export interface M4TrialReport {
   taskQuality: {
     tasks: M4TrialTaskRow[]
     summary: {
+      /** 窗口内创建的任务数（跨窗口存量任务单列，不计入）。 */
       taskCount: number
+      /** 窗口内创建并完成验收的真实任务数（草稿/驳回不计）。 */
       acceptedTaskCount: number
+      /** 窗口内完成验收但创建早于窗口的存量任务（单列）。 */
+      acceptedExistingTaskCount: number
+      crossWindowTaskCount: number
       doneCount: number
       activeCount: number
       blockedCount: number
       cancelledCount: number
       totalReworkRounds: number
-      totalManualInterventions: number
+      /** 所有者动作计数（定位线索，不等于人工接管）。 */
+      totalOwnerActions: number
+      /** 未知：账本事件无法区分人工接管与正常审批。 */
+      totalManualInterventions: number | null
       totalWallMs: number
       totalUsageMs: number
       totalLedgerCostUsd: number
-      totalEpisodeCostUsd: number
-      tokens: { inputTokens: number; outputTokens: number; cacheReadTokens: number }
+      totalEpisodeCostUsd: number | null
+      tokens: { inputTokens: number; outputTokens: number; cacheReadTokens: number } | null
+      window: M4TrialWindowSummary
+      lifecycle: M4TrialLifecycleSummary
     }
     note: string
   }
@@ -311,9 +416,11 @@ export interface M4TrialReport {
     note: string
   }
   charter: {
+    benchmarkRoot: string
     scorecardPath: string
     scorecardExists: boolean
     scorecardGeneratedAt: string | null
+    currentVersion: string | null
     receipts: M4CharterReceipt[]
     A12: {
       status: 'not-started' | 'in-progress' | 'window-complete'
@@ -324,8 +431,15 @@ export interface M4TrialReport {
       activityDates: string[]
       taskCount: number
       acceptedTaskCount: number
+      acceptedExistingTaskCount: number
+      crossWindowTaskCount: number
       targetRealTasks: number
+      /** 按窗口内创建并完成验收的真实任务数判断；50 份草稿不满足。 */
       meetsTaskCount: boolean
+      /** 窗口结束与 A12 是否通过分开判断：null = 需人工复核，不自动宣称通过。 */
+      a12Passed: boolean | null
+      /** 未知：账本无法区分人工接管与正常审批。 */
+      manualInterventions: number | null
       manualReviewRequired: boolean
       note: string
     }
@@ -335,6 +449,13 @@ export interface M4TrialReport {
 export interface M4TrialReportOptions {
   nowMs?: number
   scorecardPath?: string
+  /** 基准根覆层；默认走 resolveBenchmarkRoot()。 */
+  benchmarkRoot?: string
+  /** 历史基准根别名；用于把旧根回执路径重定位到当前根。 */
+  legacyBenchmarkRoots?: readonly string[]
+  /** 当前系统版本标识；用于判断历史回执是否适用于当前版本。 */
+  currentVersion?: string
+  env?: Readonly<Record<string, string | undefined>>
 }
 
 export interface StartM4TrialOptions {
@@ -383,15 +504,6 @@ export function localDayIndex(ms: number): number {
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000)
 }
 
-export function openReadOnlyDb(dbPath: string): DatabaseSync | undefined {
-  if (!existsSync(dbPath)) return undefined
-  try {
-    const db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 3000')
-    return db
-  } catch { return undefined }
-}
-
 export function hasTable(db: DatabaseSync, table: string): boolean {
   const row = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { x: number } | undefined
   return row !== undefined
@@ -414,17 +526,13 @@ function sumExpr(db: DatabaseSync, table: string, expr: string): number {
 }
 
 function withDb<T>(dataRoot: string, file: string, fn: (db: DatabaseSync) => T, fallback: T): T {
-  const db = openReadOnlyDb(join(dataRoot, file))
+  const db = openReadOnlyDb(resolveDataStorePath(dataRoot, file))
   if (db === undefined) return fallback
   try { return fn(db) } finally { db.close() }
 }
 
 export function m4TrialEventsPath(dataRoot: string): string {
   return join(dataRoot, M4_TRIAL_EVENTS_FILE)
-}
-
-function eventHash(prevHash: string, body: Record<string, unknown>): string {
-  return sha256hex(`${prevHash}\n${canonicalJson(body)}`)
 }
 
 /** 读取并验证只追加事件链。文件缺失 = 合法空链；损坏/篡改 = valid:false（events 保留已验前缀）。 */
@@ -454,7 +562,7 @@ export function readM4TrialEvents(dataRoot: string): M4TrialEventsReadResult {
     if (typeof prevHash !== 'string' || prevHash !== expectedPrev) {
       return { path, exists: true, valid: false, error: `line ${i + 1}: prevHash chain mismatch`, events }
     }
-    if (typeof hash !== 'string' || hash !== eventHash(prevHash, body)) {
+    if (typeof hash !== 'string' || hash !== jsonlChainHash(prevHash, body)) {
       return { path, exists: true, valid: false, error: `line ${i + 1}: hash mismatch`, events }
     }
     events.push(raw as unknown as M4TrialEvent)
@@ -468,15 +576,10 @@ function appendTrialEvent(dataRoot: string, fields: Record<string, unknown>): M4
   const seq = read.events.length + 1
   const prevHash = read.events.length === 0 ? ZERO_HASH : (read.events[read.events.length - 1] as M4TrialEvent).hash
   const body: Record<string, unknown> = { schema: M4_TRIAL_SCHEMA, seq, ...fields }
-  const event = { ...body, prevHash, hash: eventHash(prevHash, body) } as unknown as M4TrialEvent
+  const event = { ...body, prevHash, hash: jsonlChainHash(prevHash, body) } as unknown as M4TrialEvent
   appendFileSync(m4TrialEventsPath(dataRoot), `${JSON.stringify(event)}\n`, 'utf8')
   return event
 }
-
-const BASELINE_DATA_FILES = [
-  'core.sqlite', 'memory.sqlite', 'cost.sqlite', 'exploration.sqlite',
-  'episodes.sqlite', 'proactive.sqlite', 'kb.sqlite', 'skills.sqlite',
-]
 
 export function collectM4TrialBaseline(dataRoot: string, atMs = Date.now()): M4TrialBaseline {
   const counts: M4TrialCounts = {
@@ -525,11 +628,11 @@ export function collectM4TrialBaseline(dataRoot: string, atMs = Date.now()): M4T
     counts.kbRelations = countRows(db, 'kb_relations')
   }, undefined)
   try {
-    counts.nativeSessionFiles = readdirSync(join(dataRoot, 'native-sessions'))
+    counts.nativeSessionFiles = readdirSync(join(dataRoot, NATIVE_SESSIONS_DIR))
       .filter((name) => name.endsWith('.sqlite')).length
   } catch { /* no native sessions dir */ }
-  const dataFiles: M4TrialDataFile[] = BASELINE_DATA_FILES.map((name) => {
-    const file = join(dataRoot, name)
+  const dataFiles: M4TrialDataFile[] = TRIAL_BASELINE_FILES.map((name) => {
+    const file = resolveDataStorePath(dataRoot, name)
     try {
       const st = statSync(file)
       return { name, exists: st.isFile(), bytes: st.isFile() ? st.size : null }

@@ -106,14 +106,14 @@ test('DB4 全 8 库统一设置 PRAGMA busy_timeout = 5000', () => {
       }
     }
 
-    // 辅助库 store 不对外暴露裸 DatabaseSync，采用源码守卫核对其打开逻辑
+    // 辅助库 store 不对外暴露裸 DatabaseSync，统一经 openSqliteDb（默认 busy_timeout=5000）
     for (const rel of [
       'src/proactive/store.ts',
       'src/reminders/store.ts',
       'src/cost/store.ts',
     ]) {
       const src = readFileSync(join(REPO_ROOT, rel), 'utf8')
-      assert.match(src, /PRAGMA busy_timeout = 5000/, `${rel} 必须设置 PRAGMA busy_timeout = 5000`)
+      assert.match(src, /openSqliteDb\(/, `${rel} 必须经 openSqliteDb 打开（默认 PRAGMA busy_timeout = 5000）`)
     }
   } finally {
     t.cleanup()

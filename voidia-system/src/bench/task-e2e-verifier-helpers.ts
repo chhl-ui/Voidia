@@ -4,15 +4,12 @@
  */
 import { formatUnknownError } from '../core/error-text.ts'
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { sha256File } from '../chain/index.ts'
 import type { Ledger, TaskId } from '../ledger/index.ts'
 import type { CheckResult } from './task-e2e-verifier-types.ts'
-
-export function sha256File(filePath: string): string {
-  return createHash('sha256').update(readFileSync(filePath)).digest('hex')
-}
+export { sha256File }
 
 // ── 通用辅助判定 ─────────────────────────────────────────────────────────
 

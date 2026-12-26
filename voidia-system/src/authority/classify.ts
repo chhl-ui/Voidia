@@ -1,5 +1,7 @@
 import { isAbsolute, resolve } from 'node:path'
 import { canonicalJson, sha256hex } from '../chain/canonical.ts'
+import { parseApplyPatchOps } from '../execution/apply-patch-ops.ts'
+export { parseApplyPatchOps, type ApplyPatchOp } from '../execution/apply-patch-ops.ts'
 import { academicSources, WEB_HOSTS } from './web-routes.ts'
 import { raise } from './errors.ts'
 import { cap } from './capability.ts'
@@ -75,59 +77,6 @@ function netHost(args: unknown): string {
  * DSH rc.2 工具参数名（已核实，见 PR/AGENTS 报告）：
  * read/read_image/write/edit → file_path；pwsh → command；working_directory → 可选 cd。
  */
-export interface ApplyPatchOp {
-  kind: 'add' | 'update' | 'delete'
-  path: string
-  moveTo?: string
-}
-
-/**
- * 解析 Codex `apply_patch` 的全部操作目标路径（Stage 2 工具补齐 3）。
- * 任何畸形/空路径/缺定界符/无操作补丁一律抛 INVALID_INPUT（fail-closed）。
- */
-export function parseApplyPatchOps(input: string): ApplyPatchOp[] {
-  if (typeof input !== 'string' || input.trim() === '') {
-    raise('INVALID_INPUT', 'apply_patch: input must be a non-empty string')
-  }
-  const lines = input.split(/\r?\n/)
-  const beginIdx = lines.findIndex((l) => l.trim() === '*** Begin Patch')
-  const endIdx = lines.findIndex((l, i) => i > beginIdx && l.trim() === '*** End Patch')
-  if (beginIdx < 0 || endIdx < 0) {
-    raise('INVALID_INPUT', 'apply_patch: missing *** Begin Patch / *** End Patch markers')
-  }
-  const ops: ApplyPatchOp[] = []
-  for (let i = beginIdx + 1; i < endIdx; i += 1) {
-    const line = lines[i]!
-    if (line.startsWith('*** Add File:')) {
-      const p = line.slice('*** Add File:'.length).trim()
-      if (p === '') raise('INVALID_INPUT', 'apply_patch: empty Add File path')
-      ops.push({ kind: 'add', path: p })
-    } else if (line.startsWith('*** Update File:')) {
-      const p = line.slice('*** Update File:'.length).trim()
-      if (p === '') raise('INVALID_INPUT', 'apply_patch: empty Update File path')
-      const op: ApplyPatchOp = { kind: 'update', path: p }
-      const next = lines[i + 1]
-      if (next !== undefined && next.startsWith('*** Move to:')) {
-        const dest = next.slice('*** Move to:'.length).trim()
-        if (dest === '') raise('INVALID_INPUT', 'apply_patch: empty Move to path')
-        op.moveTo = dest
-        i += 1
-      }
-      ops.push(op)
-    } else if (line.startsWith('*** Delete File:')) {
-      const p = line.slice('*** Delete File:'.length).trim()
-      if (p === '') raise('INVALID_INPUT', 'apply_patch: empty Delete File path')
-      ops.push({ kind: 'delete', path: p })
-    } else if (line.startsWith('*** Move to:')) {
-      raise('INVALID_INPUT', 'apply_patch: *** Move to: must immediately follow *** Update File:')
-    }
-  }
-  if (ops.length === 0) {
-    raise('INVALID_INPUT', 'apply_patch: patch contains no file operations')
-  }
-  return ops
-}
-
 function resolvePatchPath(rawPath: string, cwd: string | undefined): string {
   const target = isAbsolute(rawPath)
     ? rawPath
@@ -139,6 +88,10 @@ export interface ClassifyOptions {
   cwd?: string
   /** 由所有者显式声明为只读无副作用的 MCP 工具判定回调（无 URL 参数时避免被 NET_TOOL 词根误归为 net:*）。 */
   isReadOnlyMcpTool?: (toolName: string) => boolean
+  /** 当前会话执行边界：full-host 下 shell 归类为脱沙箱 exec:host-shell（R4）。 */
+  executionScope?: 'readonly' | 'workspace' | 'full-host'
+  /** OS 沙箱是否生效；显式 false 时 shell 同样归为 exec:host-shell。 */
+  sandboxActive?: boolean
 }
 
 export function classify(tool: string, args: unknown, opts?: ClassifyOptions): Capability[] {
@@ -147,6 +100,14 @@ export function classify(tool: string, args: unknown, opts?: ClassifyOptions): C
       const method = (args as { method?: unknown } | null)?.method
       if (typeof method !== 'string' || !/^[a-zA-Z]{1,32}$/.test(method)) raise('INVALID_INPUT', 'invalid CUA method')
       return [cap.system(`computer-use:${method}:${sha256hex(canonicalJson(args))}`)]
+    }
+    case 'zemax_design': {
+      const op = (args as { op?: unknown } | null)?.op
+      // op=run executes unsandboxed Python inside the trusted host STA daemon;
+      // isolate it under a dedicated system capability so approving status/inspect/
+      // set_surface never silently authorizes arbitrary Python execution.
+      if (op === 'run') return [cap.system('zemax-design:run')]
+      return [cap.tool(tool)]
     }
     case 'read':
     case 'read_image':
@@ -183,7 +144,17 @@ export function classify(tool: string, args: unknown, opts?: ClassifyOptions): C
         || (args as { command: string }).command.trim() === '') {
         raise('INVALID_INPUT', 'pwsh: command must be a non-empty string')
       }
+      if (opts?.executionScope === 'full-host' || opts?.sandboxActive === false) {
+        return [cap.execHostShell()]
+      }
       return [cap.execShell()]
+    case 'voidia_web_fetch': {
+      // 代理 host 与目标 host 双能力分账：Firecrawl 白名单不能替代目标站授权。
+      const targetHost = netHost(args)
+      const firecrawl = cap.net(WEB_HOSTS.firecrawl)
+      const target = cap.net(targetHost)
+      return target === firecrawl ? [firecrawl] : [firecrawl, target]
+    }
     case 'working_directory':
       // 只改变会话 cwd 状态，不产生文件系统副作用（可切任意已存在目录，见报告说明）
       return []

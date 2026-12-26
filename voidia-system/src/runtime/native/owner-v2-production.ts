@@ -49,6 +49,7 @@ import {
 import {
   createOwnerV2Server,
   type OwnerV2LiveApprovalAdapter,
+  type OwnerV2LiveApprovalAnswer,
   type OwnerV2DomainHandlers,
   type OwnerV2SessionControlHandlers,
   type OwnerV2Server,
@@ -123,6 +124,7 @@ interface PendingLiveSlot {
   resolve: (allow: boolean) => void
   settled: boolean
   recorded: boolean
+  feedback?: string
   cleanup?: () => void
 }
 
@@ -159,6 +161,9 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
   const pendingBySession = new Map<string, Map<string, PendingLiveSlot>>()
   const driftTracker = createWorkspaceDriftStateTracker()
   const draftReadonlyTracker = createDraftReadonlyTracker()
+  // 草案只读锁接入策略快照：draft.propose 进入只读叠压后，PolicyEngine 第 2 层硬拒写删/命令/扩展，
+  // 同时 owner policy.effective 与桌面胶囊可见 draft-readonly 徽标。
+  app.setDraftReadonlyProvider?.((sessionId, branchId) => draftReadonlyTracker.isActive(sessionId, branchId))
   let closed = false
   const submitDigests = new Map<string, Map<string, string>>()
 
@@ -281,16 +286,21 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
     }
   }
 
-  function settleSlot(sessionId: string, approvalId: string, allow: boolean): boolean {
+  function settleSlot(sessionId: string, approvalId: string, input: boolean | OwnerV2LiveApprovalAnswer): boolean {
+    const opts: OwnerV2LiveApprovalAnswer = typeof input === 'boolean' ? { allow: input } : input
+    const decision = opts.decision ?? (opts.allow ? 'allow-once' : 'deny')
     const map = pendingBySession.get(sessionId)
     const slot = map?.get(approvalId)
     if (!slot || slot.settled) return false
     slot.settled = true
     map!.delete(approvalId)
     if (map!.size === 0) pendingBySession.delete(sessionId)
+    if (decision === 'deny' && typeof opts.feedback === 'string' && opts.feedback !== '') {
+      slot.feedback = opts.feedback
+    }
     try { slot.cleanup?.() } catch { /* ignore */ }
 
-    let finalAllow = allow
+    let finalAllow = decision !== 'deny'
     let persisted = true
     try {
       app.authority.recordOwnerDecision({
@@ -298,7 +308,11 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
         callId: slot.pending.callId,
         tool: slot.pending.tool,
         capabilities: [...slot.pending.capabilities],
-        outcome: allow ? 'allowed-once' : 'denied',
+        outcome: finalAllow ? 'allowed-once' : 'denied',
+        decision,
+        ...(opts.ttlMs === undefined ? {} : { ttlMs: opts.ttlMs }),
+        ...(opts.feedback === undefined ? {} : { feedback: opts.feedback }),
+        ...(opts.narrowedScope === undefined ? {} : { narrowedScope: opts.narrowedScope }),
       })
       slot.recorded = true
     } catch {
@@ -334,8 +348,8 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
         if (!slot || slot.settled || slot.desc.turnId !== turnId) return undefined
         return slot.desc
       },
-      answer(approvalId: string, allow: boolean): boolean {
-        return settleSlot(sessionId, approvalId, allow)
+      answer(approvalId: string, answer: boolean | OwnerV2LiveApprovalAnswer): boolean {
+        return settleSlot(sessionId, approvalId, answer)
       },
       onNoObserver(): void {
         // Once Owner v2 has claimed a pending approval from ApprovalBridge, external v1 was never
@@ -513,8 +527,12 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
       argsDigest,
       capabilities: [...pending.capabilities],
       reason,
+      ...(pending.riskTier === undefined ? {} : { riskTier: pending.riskTier }),
+      ...(pending.grantable === undefined ? {} : { grantable: pending.grantable }),
+      ...(pending.narrowedScope === undefined ? {} : { narrowedScope: pending.narrowedScope }),
     }
 
+    let activeSlot: PendingLiveSlot | undefined
     const allow = await new Promise<boolean>((resolve) => {
       const slot: PendingLiveSlot = {
         desc,
@@ -528,6 +546,7 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
         settled: false,
         recorded: false,
       }
+      activeSlot = slot
       let map = pendingBySession.get(sid)
       if (!map) {
         map = new Map<string, PendingLiveSlot>()
@@ -549,7 +568,9 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
       bus.recordPendingApproval(sid, branchId, desc)
     })
 
-    return allow ? 'allowed-once' : 'rejected'
+    if (allow) return 'allowed-once'
+    const feedback = activeSlot?.feedback
+    return feedback !== undefined && feedback !== '' ? { approved: false, feedback } : 'rejected'
   }, { prepend: true })
 
   // A2: tool-call start for Owner v2. This is the same point as v1 attachToolFeed
@@ -634,6 +655,7 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
       offApproval?.()
       offToolCall?.()
       app.setSharedBranchDriftChecker?.(undefined)
+      app.setDraftReadonlyProvider?.(undefined)
       server.close()
       bus.close()
       throw err
@@ -668,6 +690,7 @@ export function startOwnerV2Production(options: OwnerV2ProductionOptions): Owner
       try { offApproval?.() } catch { /* ignore */ }
       try { offToolCall?.() } catch { /* ignore */ }
       try { app.setSharedBranchDriftChecker?.(undefined) } catch { /* ignore */ }
+      try { app.setDraftReadonlyProvider?.(undefined) } catch { /* ignore */ }
       for (const sid of [...pendingBySession.keys()]) {
         rejectAllForSession(sid)
       }

@@ -35,9 +35,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { AuditLog } from '../audit/index.ts'
-import { verifyChainRows } from '../chain/index.ts'
+import { openSqliteDb, verifyChainRows } from '../chain/index.ts'
 import { initCoreDb } from '../core/init.ts'
 import { resolveVoidiaDir } from '../core/env-compat.ts'
 import { createCostArbiter, resolveActiveModelPrice } from '../cost/index.ts'
@@ -424,7 +423,7 @@ async function status(args: string[], dataRoot: string): Promise<number> {
     gate?: string
   }> = []
   if (existsSync(assetsDbPath)) {
-    const db = new DatabaseSync(assetsDbPath, { readOnly: true })
+    const db = openSqliteDb(assetsDbPath, { readOnly: true })
     try {
       const hasTable = db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='meta_assets'").get()
       if (hasTable !== undefined) {
@@ -466,7 +465,7 @@ async function status(args: string[], dataRoot: string): Promise<number> {
 
   let episodesSummary = { total: 0, nonPrivate: 0 }
   if (existsSync(episodesDbPath)) {
-    const db = new DatabaseSync(episodesDbPath, { readOnly: true })
+    const db = openSqliteDb(episodesDbPath, { readOnly: true })
     try {
       const hasTable = db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='episodes'").get()
       if (hasTable !== undefined) {
@@ -496,7 +495,7 @@ async function importAsset(args: string[], dataRoot: string): Promise<number> {
     return 1
   }
 
-  const srcDb = new DatabaseSync(fromDb, { readOnly: true })
+  const srcDb = openSqliteDb(fromDb, { readOnly: true })
   let srcRow: {
     asset_id: string
     kind: AssetKind
@@ -899,7 +898,7 @@ async function auditAssets(args: string[], dataRoot: string): Promise<number> {
 
   const assets: MetaAssetSnapshot[] = []
   if (existsSync(assetsDbPath)) {
-    const db = new DatabaseSync(assetsDbPath, { readOnly: true })
+    const db = openSqliteDb(assetsDbPath, { readOnly: true })
     try {
       const hasTable = db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='meta_assets'").get()
       if (hasTable !== undefined) {
@@ -936,7 +935,7 @@ async function auditAssets(args: string[], dataRoot: string): Promise<number> {
 
   let eps: ReturnType<EpisodeStore['list']> = []
   if (existsSync(episodesDbPath)) {
-    const db = new DatabaseSync(episodesDbPath, { readOnly: true })
+    const db = openSqliteDb(episodesDbPath, { readOnly: true })
     let hasTable = false
     try {
       hasTable = db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='episodes'").get() !== undefined

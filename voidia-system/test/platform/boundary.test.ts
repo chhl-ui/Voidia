@@ -39,5 +39,6 @@ test('AB9 native Win32 bindings, shell templates and frozen legacy exceptions', 
   assert.deepEqual(actual, {
     'sandbox/appcontainer.ts': 4, 'memory/session-purge.ts': 2, 'sandbox/pwsh-bin.ts': 4,
     'runtime/guards/secret-store.ts': 1, 'runtime/execution/pwsh-pipe-fallback.ts': 1, 'sandbox/workspace-acl.ts': 2,
+    'runtime/tools/zemax-host-exec.ts': 2,
   })
 })

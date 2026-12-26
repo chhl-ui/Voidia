@@ -50,6 +50,32 @@ async function fixture(run: (open: () => Promise<Context>, root: string, cwd: st
   }
 }
 
+test('Native 盲验只发送给定题面，不注入工作区、工具和历史，不复用已有会话', async () => {
+  await fixture(async (open, _root, cwd) => {
+    const ctx = await open()
+    const requests: Request[] = []
+    ctx.llm.setTestResponder(async function* (req) {
+      requests.push(req)
+      yield delta('{"checks":[]}')
+      yield finish
+    })
+    const options = {
+      agents: ctx.agents, cwd, sessionId: 'subtask-fanout-v-fresh', parentSessionId: sid,
+      provider: 'stub', model: 'fixture', profile: 'verifier' as const, blindFanout: true,
+      env: { VOIDIA_SUBTASK_TOOLS: 'off' },
+    }
+    const h = await createWorkerAgent(options)
+    try {
+      await h.agent.followup({ id: 'q', role: 'user', content: [{ type: 'text', text: 'recompute [3,4]' }] })
+      await idle(h.agent)
+      assert.equal(requests.length, 1)
+      assert.deepEqual(requests[0]?.tools, [])
+      assert.deepEqual(requests[0]?.messages, [{role:'user',content:'recompute [3,4]'}])
+    } finally { await h.dispose() }
+    await assert.rejects(createWorkerAgent(options), /fresh verifier/)
+  })
+})
+
 test('U1 production uses AgentActor, records batches, deduplicates requests and restores projected history', async () => {
   await fixture(async (open, root) => {
     const ctx = await open()

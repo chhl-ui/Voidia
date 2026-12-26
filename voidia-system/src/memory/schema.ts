@@ -1,5 +1,6 @@
 /** 记忆模块：库结构与打开入口。DDL 对应 `docs/design-memory-v1.md` §6.2。 */
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 
 /**
  * 七张表。`memory_events` 是事实来源（只追加哈希链），其余是投影。
@@ -369,10 +370,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS mem_fts_observations USING fts5(body, tokeniz
 
 /** 打开（或创建）记忆库。`secure_delete` 是设计稿 §八 第 15 条的硬要求。 */
 export function openMemoryDb(path: string): DatabaseSync {
-  const db = new DatabaseSync(path)
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
-  db.exec('PRAGMA secure_delete = ON')
+  const db = openSqliteDb(path, { secureDelete: true })
   db.exec(SCHEMA)
   ensureFactIdentityColumn(db)
   ensureFactAccessColumns(db)

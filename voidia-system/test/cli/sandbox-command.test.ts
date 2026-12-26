@@ -3,7 +3,7 @@
  *
  * 档位即上游 `dsh-sandbox-policy` 的三个 SandboxMode：
  *   view/read-only、edit/workspace-write、full/danger-full-access。
- * 切换写 `sandbox/mode` 会话事件（setSandboxMode）；有活 PTY 时必须先 kill——
+ * 切换写 `policyMode` 会话事件（scope + persist）；有活 PTY 时必须先 kill——
  * 上游 sandboxModeFence 在有持久终端时会拒绝 mode 事件，且旧 shell 本来就
  * 带着旧 confine 在跑，不切 shell 档位不会生效。
  */
@@ -103,7 +103,7 @@ test('SB1 无参 /sandbox：显示当前档位', async () => {
   } finally { t.cleanup() }
 })
 
-test('SB2 /sandbox view：追加 sandbox/mode read-only；活 PTY 先被 kill', async () => {
+test('SB2 /sandbox view：追加 policyMode readonly；活 PTY 先被 kill', async () => {
   const t = makeTmp('voidia-sb-2-')
   try {
     const appended: Appended[] = []
@@ -118,8 +118,8 @@ test('SB2 /sandbox view：追加 sandbox/mode read-only；活 PTY 先被 kill', 
       dataRoot: join(t.dir, 'data'),
       sessionId: 'sess-a',
     })
-    assert.deepEqual(appended, [{ type: 'sandbox/mode', data: { mode: 'read-only' } }],
-      `应追加一条 mode 事件，实际：${JSON.stringify(appended)}`)
+    assert.deepEqual(appended, [{ type: 'policyMode', data: { scope: 'readonly', persist: true } }],
+      `应追加一条 policyMode 事件，实际：${JSON.stringify(appended)}`)
     assert.deepEqual(killed, ['pty-1'], '活 PTY 必须先被杀')
     assert.ok(calls.indexOf('kill:pty-1') >= 0, 'kill 必须发生')
     const text = printed.join('')
@@ -142,7 +142,7 @@ test('SB3 /sandbox full：danger-full-access，输出含全放警示', async () 
       dataRoot: join(t.dir, 'data'),
       sessionId: 'sess-a',
     })
-    assert.deepEqual(appended, [{ type: 'sandbox/mode', data: { mode: 'danger-full-access' } }])
+    assert.deepEqual(appended, [{ type: 'policyMode', data: { scope: 'full-host', persist: false } }])
     assert.match(printed.join(''), /完全权限|不受限|密钥/, '全放必须有警示')
   } finally { t.cleanup() }
 })
@@ -161,7 +161,7 @@ test('SB4 /sandbox edit：workspace-write', async () => {
       dataRoot: join(t.dir, 'data'),
       sessionId: 'sess-a',
     })
-    assert.deepEqual(appended, [{ type: 'sandbox/mode', data: { mode: 'workspace-write' } }])
+    assert.deepEqual(appended, [{ type: 'policyMode', data: { scope: 'workspace', persist: true } }])
   } finally { t.cleanup() }
 })
 

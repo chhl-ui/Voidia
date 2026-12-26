@@ -80,6 +80,7 @@ npm run verify:e10:native  # 原生 local 四臂，另跑 verify:e10 核对旧�
 
 - 先写失败测试，再实现；测试使用 `os.tmpdir()` 下独立临时目录，结束清理。
 - 符号名与 `grep` 才是权威锚点，文档中的行号仅作历史快照参考。
+- **GitHub 推送纪律**：**仅桌面目录 `C:\Users\Administrator\Desktop\Voidia` 允许推送至 GitHub（`https://github.com/chhl-ui/Voidia`）**；工作区仓库（`C:\voidia-system`、`C:\voidia-desktop`）**严禁直接 `git push`**，任何对外发布须先同步至 `Desktop\Voidia`（并保持 `docs/persona/priestess/*.txt` 为占位模板、排除 `.rivet*`/`.agents`/`docs/TODO.md`/`docs/handoffs/` 等私有文件）。
 - 会话收尾遵循 `.agents/skills/voidia-session-closeout/SKILL.md`（基线验证、同步 `README.md` / `docs/TODO.md`、写本地 handoff 至 `docs/handoffs/`、环境清场、代码与文档分提交）。
 
 ---

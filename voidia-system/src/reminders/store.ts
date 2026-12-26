@@ -11,6 +11,7 @@
  *    留痕库不该替它选择「提醒发不出去」还是「重复提醒」。
  */
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type {
   ReminderListQuery, ReminderRecordInput, ReminderRow, ReminderStore,
 } from './types.ts'
@@ -98,9 +99,7 @@ export function openReminderStore(path: string): ReminderStore {
     throw new TypeError(`reminders: 库路径必须是非空字符串，实得 ${String(path)}`)
   }
   // `:memory:` 与普通文件一视同仁——WAL 对内存库是空操作，不额外分支。
-  const db = new DatabaseSync(path)
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
+  const db = openSqliteDb(path)
   db.exec(SCHEMA)
   migrateSessionColumn(db)
   let closed = false

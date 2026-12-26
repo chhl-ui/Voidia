@@ -6,7 +6,7 @@
  *   包含主工作区且排除 `protectedRoots` 与 `dataRoot`）；
  * - `researcher` 强制只读（`cwd = workspace`，工具白名单不含任何写/命令工具）；
  * - `coder` / `analyst` 写目录强制收敛在 `.voidia-subtask/fanout-<id>/` 隔离目录，绝不写入主工作区；
- * - `verifier` 走 `registerVerifierSession` 源码读隔离；只允许读上下文、上游产物与自己的 workDir。
+ * - `verifier` 走 `registerVerifierSession` 源码读隔离；只传入数值快照，禁用工具和上游交接。
  *
  * 编排与协作（2026-12-19）：
  * - 每个批次落一个持久 team run（`team-*`）与成员/黑板，供 `voidia_board_post/read` 共享发现与死胡同；
@@ -43,6 +43,10 @@ import {
   resolveWorkerProfile,
   type WorkerProfileId,
 } from '../workers/worker-profiles.ts'
+import {
+  blindMaterials, blindPrompt, captureCandidate, inputKey, inputSnapshots, verificationCoverage,
+  type Candidate, type FanoutVerification,
+} from './fanout-verification.ts'
 import type { WorkerRouteRequest, WorkerRouteResolver } from '../workers/worker-routing.ts'
 
 export type FanoutMode = 'parallel' | 'race'
@@ -53,6 +57,8 @@ export interface FanoutTaskSpec {
   profile: WorkerProfileId
   objective: string
   contextFiles?: readonly string[]
+  independent?: boolean
+  resultFile?: string
   route?: WorkerRouteRequest
   /** 上游任务 id 列表（仅 parallel 模式）；全部 completed 后本任务才会创建。 */
   dependsOn?: readonly string[]
@@ -84,6 +90,7 @@ export interface FanoutBatchResult {
   tainted: boolean
   boardCount: number
   boardEntries: BoardEntry[]
+  verification: FanoutVerification[]
   verificationGap?: string
   results: FanoutItemResult[]
 }
@@ -140,7 +147,8 @@ interface ParsedFanoutTask {
   id: string
   profile: WorkerProfileId
   objective: string
-  contextFiles: string[]
+  independent: boolean
+  resultFile?: string
   resolvedContextFiles: string[]
   route?: WorkerRouteRequest
   dependsOn: string[]
@@ -197,6 +205,7 @@ function normalizeFanoutTasks(
   rawTasks: unknown[],
   mode: FanoutMode,
   resolveContextFiles: (paths: readonly string[]) => string[],
+  versions: (paths: string[]) => string | undefined,
 ): FanoutPlan {
   if (rawTasks.length === 0) throw new Error('prts: tasks 必须是非空数组（1..4 项）')
   if (rawTasks.length > MAX_FANOUT_TASKS) {
@@ -214,12 +223,19 @@ function normalizeFanoutTasks(
     const id = sanitizeTaskId(raw.id, i)
     if (seenIds.has(id)) throw new Error(`prts: fanout 任务 id 重复：'${id}'（id 必须唯一且只含字母数字/_-）`)
     seenIds.add(id)
-    const contextFiles = Array.isArray(raw.contextFiles)
-      ? raw.contextFiles.filter((f): f is string => typeof f === 'string' && f.trim() !== '')
-      : []
+    const contextFiles = raw.contextFiles ?? []
+    if (!Array.isArray(contextFiles) || contextFiles.some(f => typeof f !== 'string' || !f.trim())) {
+      throw Error('fanout contextFiles 必须是非空路径数组')
+    }
     const resolvedContextFiles = resolveContextFiles(contextFiles)
-    const route: WorkerRouteRequest | undefined =
-      raw.route === 'local' || raw.route === 'cloud' || raw.route === 'auto' ? raw.route : undefined
+    if (raw.independent !== undefined && typeof raw.independent !== 'boolean') throw Error('invalid independent')
+    const resultFile = raw.resultFile
+    if (resultFile !== undefined && ((profileRaw !== 'coder' && profileRaw !== 'analyst') ||
+      typeof resultFile !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,114}\.json$/i.test(resultFile))) {
+      throw Error('resultFile 必须是产出成员工作目录下的单个 JSON 文件名')
+    }
+    const route = raw.route
+    if (route !== undefined && route !== 'local' && route !== 'cloud' && route !== 'auto') throw Error('invalid route')
     const dependsRaw = raw.dependsOn
     if (dependsRaw !== undefined && !Array.isArray(dependsRaw)) {
       throw new Error(`prts: tasks[${i}].dependsOn 必须是任务 id 字符串数组`)
@@ -237,7 +253,8 @@ function normalizeFanoutTasks(
       id,
       profile: profileRaw as WorkerProfileId,
       objective,
-      contextFiles,
+      independent: raw.independent === true,
+      ...(resultFile === undefined ? {} : { resultFile }),
       resolvedContextFiles,
       ...(route === undefined ? {} : { route }),
       dependsOn,
@@ -249,17 +266,16 @@ function normalizeFanoutTasks(
   const alias = new Map<string, string>()
   let dedupedCount = 0
   for (const task of parsed) {
-    const key = `${task.profile}::${task.objective.toLowerCase().replace(/\s+/g, ' ')}`
+    // 路径和内容版本同时相同才可复用。保留顺序、大小写、显式路由及独立尝试。
+    const input = versions(task.resolvedContextFiles)
+    const unique = mode === 'race' || task.independent || task.profile === 'verifier' || input === undefined
+    const key = JSON.stringify([task.profile, task.objective, task.route, task.resultFile,
+      task.resolvedContextFiles, input, task.dependsOn])
     const previous = byKey.get(key)
-    if (previous === undefined) {
-      byKey.set(key, task)
+    if (unique || !previous) {
+      if (!unique) byKey.set(key, task)
       kept.push(task)
       continue
-    }
-    const sameDeps = previous.dependsOn.length === task.dependsOn.length
-      && previous.dependsOn.every((d, i) => d === task.dependsOn[i])
-    if (!sameDeps) {
-      throw new Error(`prts: 重复任务 ${task.id} 与 ${previous.id} 的 dependsOn 不一致，无法安全去重`)
     }
     alias.set(task.id, previous.id)
     dedupedCount += 1
@@ -383,22 +399,6 @@ function resolveBatchStatus(results: readonly FanoutItemResult[], mode: FanoutMo
   return 'failed'
 }
 
-function dependsOnAnyResult(
-  result: FanoutItemResult,
-  targetIds: ReadonlySet<string>,
-  byId: ReadonlyMap<string, FanoutItemResult>,
-  seen: Set<string> = new Set(),
-): boolean {
-  if (seen.has(result.id)) return false
-  seen.add(result.id)
-  for (const dep of result.dependsOn) {
-    if (targetIds.has(dep)) return true
-    const upstream = byId.get(dep)
-    if (upstream !== undefined && dependsOnAnyResult(upstream, targetIds, byId, seen)) return true
-  }
-  return false
-}
-
 export function createFanoutTools(
   tools: FanoutToolRegistry,
   deps: FanoutToolsDeps,
@@ -442,7 +442,7 @@ export function createFanoutTools(
         },
         tasks: {
           type: 'array',
-          description: '1..4 个子任务；id 缺省为 f1..fN，重复 profile+objective 自动去重',
+          description: '1..4 个子任务；id 缺省为 f1..fN，相同职责、目标、输入版本、依赖与路由才去重。盲验仅接收显式纯数值 JSON 或无表头 CSV/TSV/TXT，直接依赖产出成员',
           items: {
             type: 'object',
             properties: {
@@ -450,6 +450,8 @@ export function createFanoutTools(
               profile: { type: 'string', enum: ['researcher', 'coder', 'analyst', 'verifier'] },
               objective: { type: 'string' },
               contextFiles: { type: 'array', items: { type: 'string' } },
+              independent: { type: 'boolean', description: '保留独立执行次数，不复用同项结果' },
+              resultFile: { type: 'string', description: 'coder/analyst 数值交付文件名，如 value.json。与同输入的 verifier 独立结果精确比较' },
               route: { type: 'string', enum: ['auto', 'local', 'cloud'] },
               dependsOn: { type: 'array', items: { type: 'string' } },
             },
@@ -474,13 +476,21 @@ export function createFanoutTools(
         throw new Error('prts: tasks 必须是非空数组（1..4 项）')
       }
       const mode: FanoutMode = a.mode === 'race' ? 'race' : 'parallel'
-      const protectedRoots = deps.authority.protectedRootPaths()
+      const protectedRoots = [...deps.authority.protectedRootPaths(), deps.dataRoot]
       const plan = normalizeFanoutTasks(a.tasks, mode, (paths) => paths.map((p) => resolveWorkspacePath(p, {
         workspace: deps.workspace,
         protectedRoots,
         paramName: 'contextFiles',
         label: 'fanout 参考文件',
-      })))
+      })), paths => {
+        const files = inputSnapshots(deps, parentSid, paths)
+        return files && inputKey(files)
+      })
+      for (const spec of plan.tasks) {
+        if (spec.profile === 'verifier') blindMaterials(deps, inputSnapshots(deps, parentSid, spec.resolvedContextFiles))
+      }
+      const candidates = new Map<string, Candidate>()
+      const blindInputs = new Map<string, string>()
 
       const agents = deps.ctx.get('agents') as WorkerAgentsService | undefined
       if (agents === undefined) {
@@ -594,24 +604,12 @@ export function createFanoutTools(
             ensureSubtaskDir(planTask)
           }
 
-          const upstreamArtifacts: string[] = []
-          for (const path of upstream.flatMap((u) => u.artifacts)) {
-            try {
-              upstreamArtifacts.push(resolveWorkspacePath(path, {
-                workspace: deps.workspace,
-                protectedRoots,
-                paramName: 'upstream.artifacts',
-                label: '上游产物',
-              }))
-            } catch { /* 越界或已消失的上游产物不进入白名单 */ }
-          }
-          if (spec.profile === 'verifier') {
-            const allowReadPaths = [...new Set([...spec.resolvedContextFiles, ...upstreamArtifacts])]
+          const blind = spec.profile === 'verifier'
+          if (blind) {
             deps.authority.registerVerifierSession(planTask.sessionId, {
               workDir: planTask.dir,
-              // 空 allowlist 在 Authority 中表示「不限读」；至少锚定 workDir，保持 Clean-Room 读隔离。
-              allowReadPaths: allowReadPaths.length > 0 ? allowReadPaths : [planTask.dir],
-              denyReadPaths: [],
+              allowReadPaths: [planTask.dir],
+              denyReadPaths: upstream.flatMap(item => item.workDir ? [item.workDir] : []),
               parentSession: parentSid,
             })
           } else {
@@ -661,7 +659,15 @@ export function createFanoutTools(
             return done({ status: 'cancelled', error: 'fanout batch aborted' })
           }
 
-          const allowedTools = resolveProfileAllowedTools(profileDef, deps.allowedTools)
+          const inputs = (blind || spec.resultFile) ? inputSnapshots(deps, parentSid, spec.resolvedContextFiles) : undefined
+          const materials = blind ? blindMaterials(deps, inputs) : undefined
+          if (deps.authority.isSessionLocalOnly(parentSid) || deps.authority.isTaskLocalOnly(parentTaskId)) {
+            deps.authority.markSessionLocalOnly(planTask.sessionId, { source: 'fanout-parent' })
+          }
+          if (deps.authority.isSessionLocalOnly(planTask.sessionId) && !resolvedRoute.isLocal) {
+            return done({status: 'failed', error: 'local-only: 需要本机执行'})
+          }
+          const allowedTools = blind ? [] : resolveProfileAllowedTools(profileDef, deps.allowedTools)
           handle = await createWorkerAgent({
             agents,
             sessionId: planTask.sessionId,
@@ -670,18 +676,20 @@ export function createFanoutTools(
             provider: resolvedRoute.provider,
             model: resolvedRoute.model,
             allowedTools,
+            ...(blind ? { blindFanout: true } : {}),
             role: roleForRouting,
             profile: spec.profile,
             ...(resolvedRoute.reasoningEffort === undefined ? {} : { reasoningEffort: resolvedRoute.reasoningEffort }),
             ...(deps.onSessionRoute === undefined ? {} : { onSessionRoute: deps.onSessionRoute }),
           })
 
-          const prompt = buildFanoutPrompt({
+          const prompt = materials !== undefined ? blindPrompt(spec.objective, spec.dependsOn, materials) : buildFanoutPrompt({
             workspace: deps.workspace,
             workDir: planTask.dir,
             profileId: spec.profile,
             guidance: profileDef.systemGuidance,
-            objective: spec.objective,
+            objective: spec.objective + (spec.resultFile
+              ? '\n将独立核对的数值或数值数组以纯 JSON 写入工作目录的 ' + spec.resultFile : ''),
             contextFiles: spec.resolvedContextFiles,
             timeoutMs: Math.max(5_000, wallDeadlineMs - Date.now()),
             teamId,
@@ -745,6 +753,13 @@ export function createFanoutTools(
           }
 
           const artifacts = spec.profile === 'researcher' ? [] : collectDirArtifacts(planTask.dir)
+          if (spec.resultFile) {
+            const candidate = captureCandidate(deps, parentSid, planTask.dir, spec.resultFile, artifacts, inputs)
+            if (candidate) candidates.set(spec.id, candidate)
+          }
+          if (blind && inputs && receipt?.status === 'completed' && receipt.text?.trim() === summary) {
+            blindInputs.set(spec.id, inputKey(inputs))
+          }
           if (mode === 'race' && !raceWinnerSettled) {
             raceWinnerSettled = true
             batchAbort.abort(new Error(`race-winner:${spec.id}`))
@@ -861,17 +876,14 @@ export function createFanoutTools(
           } catch { /* 黑板读取失败不抹掉已完成的子任务回执 */ }
         }
 
-        const writeIds = new Set(results
-          .filter((r) => r.status === 'completed' && (r.profile === 'coder' || r.profile === 'analyst'))
-          .map((r) => r.id))
-        const hasVerifier = results.some((r) => r.status === 'completed'
-          && r.profile === 'verifier'
-          && dependsOnAnyResult(r, writeIds, resultsById))
-        const verificationGap = writeIds.size > 0 && !hasVerifier
-          ? '本批包含写/分析专才产出但无已完成的 verifier 盲验；重要交付前请调用独立核验，不得仅凭子任务自述直接采信。'
+        const verification = verificationCoverage(deps, parentSid, results, candidates, blindInputs)
+        const gaps = verification.filter(item => item.status !== 'passed')
+        const verificationGap = gaps.length
+          ? 'verifier 核验缺口：' + gaps.map(g => g.id + ' [' + g.status + '] ' + g.reason).join('，')
           : undefined
 
         const response: FanoutBatchResult = {
+          verification,
           teamId,
           mode,
           total: results.length,

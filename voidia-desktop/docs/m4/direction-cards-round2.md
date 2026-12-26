@@ -1,5 +1,7 @@
 # M4 视觉方向 · Round 2（像素点阵）
 
+> **历史档案**：2026-12-14 的视觉方向探索记录，不是实现指引或当前界面说明。当前桌面见 [desktop-workspace.md](./desktop-workspace.md) 与 [DESIGN.md](../../DESIGN.md)。
+
 回应博士反馈：「排版有点太刻板，来点炫酷的，可以尝试一下像素点阵风格」。本轮保留 Round 1 作为历史候选，不覆盖；新增两个 1440×900 方向稿。
 
 主视口 1440×900，演示数据与 Round 1 一致：任务「整理本周光学仿真数据并出摘要」待验收；证据为 A-107 三组扫描、pytest 6 passed / 0 failed、三件交付产物；$4.94 / $5.00；Voidia · DeepSeek 1M · HIGH · 22:44。产品事实见 `PRODUCT.md`。

@@ -58,6 +58,9 @@ export function buildApprovalDecisionSummary(info: {
   argsDigest: string
   stepNo: number
   taskRevision: number
+  riskTier?: string
+  grantable?: boolean
+  narrowedScope?: string
 }): OwnerV2ApprovalDecisionSummary {
   const flat = info.reason.replace(/\s+/g, ' ').trim()
   return {
@@ -69,5 +72,8 @@ export function buildApprovalDecisionSummary(info: {
     digestShort: info.argsDigest.slice(0, 16),
     stepNo: info.stepNo,
     taskRevision: info.taskRevision,
+    ...(info.riskTier === undefined ? {} : { riskTier: info.riskTier }),
+    ...(info.grantable === undefined ? {} : { grantable: info.grantable }),
+    ...(info.narrowedScope === undefined ? {} : { narrowedScope: info.narrowedScope }),
   }
 }

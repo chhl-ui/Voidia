@@ -11,16 +11,21 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { openReadOnlyDb } from '../../chain/sqlite-util.ts'
+import { sanitizeFileSlug } from '../native/session-slug.ts'
 
 export interface SessionEntry {
   sessionId: string
   /** 进程内有活 agent。 */
   live: boolean
-  /** 磁盘上有 session.v4.jsonl。 */
+  /** 磁盘上有 session.v4.jsonl 或原生会话 .sqlite。 */
   onDisk: boolean
+  /** 原生主会话 .sqlite 在磁盘上且作用域与当前 workspace 一致，重启后可直接 resume。 */
+  resumable?: boolean
   /** 磁盘会话文件的 mtime（live 且无盘为 null）。 */
   lastModifiedMs: number | null
-  /** `session.v4.jsonl` 的字节数（无盘为 0）。保留策略统计用。 */
+  /** 会话文件的字节数（无盘为 0）。保留策略统计用。 */
   bytes: number
 }
 
@@ -256,6 +261,106 @@ export function listSessions(deps: SessionTableDeps): SessionEntry[] {
   return [...map.values()].sort((a, b) => (
     (b.lastModifiedMs ?? 0) - (a.lastModifiedMs ?? 0) || a.sessionId.localeCompare(b.sessionId)
   ))
+}
+
+export interface ResumableNativeSessionEntry {
+  sessionId: string
+  lastModifiedMs: number | null
+  bytes: number
+}
+
+interface NativeSessionScopeRecord {
+  sessionId?: unknown
+  cwd?: unknown
+  worker?: unknown
+  parent?: unknown
+}
+
+function readNativeSessionScope(file: string): NativeSessionScopeRecord | null {
+  let db: DatabaseSync | undefined
+  try {
+    // 活跃会话日志由写者独占锁定；这里只做能力探测，等锁会同步阻塞事件循环数秒，必须快速失败。
+    db = openReadOnlyDb(file, { busyTimeoutMs: 0 })
+    if (db === undefined) return null
+    const row = db.prepare(
+      "SELECT p.payload AS payload FROM session_events e JOIN payloads p ON p.seq = e.seq WHERE e.kind = 'sessionScope' ORDER BY e.seq DESC LIMIT 1",
+    ).get() as { payload?: unknown } | undefined
+    if (typeof row?.payload !== 'string') return null
+    const parsed = JSON.parse(row.payload) as unknown
+    return (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed))
+      ? parsed as NativeSessionScopeRecord
+      : null
+  } catch {
+    return null
+  } finally {
+    try { db?.close() } catch { /* ignore */ }
+  }
+}
+
+function isPrimaryScopeForWorkspace(
+  scope: NativeSessionScopeRecord | null,
+  expectedSessionId: string,
+  workspace: string,
+): boolean {
+  if (scope === null) return false
+  if (typeof scope.sessionId !== 'string' || scope.sessionId !== expectedSessionId) return false
+  if (isSyntheticSessionId(scope.sessionId)) return false
+  if (scope.worker === true) return false
+  if (scope.parent !== undefined && scope.parent !== null && scope.parent !== '') return false
+  return typeof scope.cwd === 'string' && scope.cwd === workspace
+}
+
+/**
+ * Read-only check: returns true only when `<dataRoot>/native-sessions/<slug>.sqlite`
+ * exists and its latest `sessionScope` belongs to a primary session matching `workspace`.
+ */
+export function isResumableNativeSession(
+  dataRoot: string,
+  sessionId: string,
+  workspace: string,
+): boolean {
+  const sid = sessionId.trim()
+  if (sid === '' || isSyntheticSessionId(sid)) return false
+  const file = join(dataRoot, 'native-sessions', sanitizeFileSlug(sid) + '.sqlite')
+  if (!existsSync(file)) return false
+  return isPrimaryScopeForWorkspace(readNativeSessionScope(file), sid, workspace)
+}
+
+/**
+ * Read-only scan of `<dataRoot>/native-sessions/*.sqlite` returning primary sessions
+ * whose recorded `sessionScope.cwd` matches `workspace` (eligible for `agents.resume`).
+ */
+export function listResumableNativeSessions(
+  dataRoot: string,
+  workspace: string,
+): ResumableNativeSessionEntry[] {
+  const dir = join(dataRoot, 'native-sessions')
+  if (!existsSync(dir)) return []
+  let files: string[] = []
+  try {
+    files = readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isFile() && d.name.endsWith('.sqlite'))
+      .map((d) => d.name)
+  } catch {
+    return []
+  }
+  const out: ResumableNativeSessionEntry[] = []
+  for (const name of files) {
+    const file = join(dir, name)
+    const scope = readNativeSessionScope(file)
+    const sid = typeof scope?.sessionId === 'string' ? scope.sessionId : ''
+    if (sid === '' || sanitizeFileSlug(sid) + '.sqlite' !== name) continue
+    if (!isPrimaryScopeForWorkspace(scope, sid, workspace)) continue
+    let lastModifiedMs: number | null = null
+    let bytes = 0
+    try {
+      const st = statSync(file)
+      lastModifiedMs = st.mtimeMs
+      bytes = st.size
+    } catch { /* ignore */ }
+    out.push({ sessionId: sid, lastModifiedMs, bytes })
+  }
+  return out
 }
 
 /** `/sessions` 的一行文本：`<id>  <live|disk>  <子会话标记>  <最近修改>。 */

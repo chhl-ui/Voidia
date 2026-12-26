@@ -3,7 +3,8 @@
   display:flex; flex-direction:column; height:100%; min-height:400px; max-width:none;
   padding:clamp(16px,3.2cqw,29px); padding-bottom:clamp(14px,2.6cqw,24px)
 }
-.files-content .page-title { margin-bottom:16px }
+.files-content .page-title { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px }
+.files-content .page-title h1 { white-space:nowrap }
 .files-content .search { width:clamp(175px,36cqw,305px); font-size:13px; padding:7px 11px }
 .files-content input::-webkit-search-cancel-button { appearance:none }
 .desk-tools, .desk-tabs, .desk-tabs button, .desk-sort, .desk-path, .desk-path span, .desk-status {
@@ -239,3 +240,17 @@ aside.drop-attachment .composer::before { content:"松开添加到草稿"; color
 .reader-find .icon-btn { width:27px; height:27px }
 .file-look header [aria-pressed=true] { background:var(--accent-soft); color:var(--accent) }
 .office-view[hidden] { display:none }
+.file-context-menu {
+  position:fixed; z-index:40; min-width:196px; max-width:250px; padding:5px;
+  background:white; border:1px solid var(--line); border-radius:11px;
+  box-shadow:0 10px 30px #152e2524; display:flex; flex-direction:column; gap:1px; font-size:13px
+}
+.file-context-menu button {
+  display:flex; align-items:center; gap:9px; width:100%; padding:7px 10px;
+  border-radius:7px; text-align:left; color:var(--ink-2)
+}
+.file-context-menu button:hover:not(:disabled),
+.file-context-menu button:focus-visible { background:var(--accent-faint); color:var(--accent); outline:none }
+.file-context-menu button span { flex:1; min-width:0 }
+.file-context-menu button kbd { font:11px var(--ff-sans); color:var(--ink-3); border:1px solid var(--line); border-radius:4px; padding:0 4px }
+.file-context-menu hr { border:0; border-top:1px solid var(--line); margin:4px 6px }

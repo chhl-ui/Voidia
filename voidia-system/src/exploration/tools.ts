@@ -616,7 +616,7 @@ export function createExplorationTools(
         title: { type: 'string' },
         content: { type: 'string' },
         evidenceRefs: { type: 'array', items: { type: 'string' } },
-        requestId: { type: 'string', description: '可选幂等键（≤120 字符）：同一黑板内重试返回首条，不重复追加' },
+        requestId: { type: 'string', description: '可选幂等键（≤120 字符），同一黑板内相同载荷重试返回首条，成员或载荷不同则报冲突' },
       },
       required: ['kind', 'title', 'content'],
       additionalProperties: false,

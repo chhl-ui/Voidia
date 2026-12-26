@@ -1,30 +1,40 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useBoardLibrary } from '../lib/boardStore'
 import { historyFor, type History } from '../lib/whiteboard'
-import type { CommsPhase, DriftBlockState } from '../lib/useComms'
+import type { CommsPhase, DriftBlockState, useComms } from '../lib/useComms'
 import type { SemanticTier, StarMapFilter } from '../lib/semanticZoom'
+import type { LocatorOrigin } from '../lib/neuralView'
+import type { CanvasView, Scene } from '../lib/workbench'
+import type { SessionGraphLike } from '../lib/canvasLayout'
+import type { SessionRow } from '../lib/projects'
 import { BoardCanvas } from './BoardCanvas'
 import { SynapseCanvas } from './SynapseCanvas'
 import './whiteboard.css'
+import './neural.css'
+import './branches.css'
 
-export interface WhiteboardSynapseProps {
+export interface WhiteboardSynapseProps extends Pick<ReturnType<typeof useComms>, 'frozenBranches' | 'setBranchFrozen'> {
   workspaceKey: string
   sessionId?: string | null
   link: 'up' | 'down' | 'retry'
   canvasLayoutSupported: boolean
-  graph: any | null
+  graph: SessionGraphLike | null
   branchId: string
   phase: CommsPhase
   selectedNodeId: string | null
+  revealSource?: import('../lib/research').Turn
+  consumeSource?:()=>void
   onSelectNode: (nodeId: string | null) => void
   onJumpToLinear: (branchId: string) => void
   onSteer: (text: string) => Promise<unknown>
-  onFork: (params: { atSeq: number; sourceBranch: string; initialPrompt?: string; mode?: 'readonly-think' | 'workspace-write' }) => Promise<unknown>
-  onSynthesize: (summary: string, sourceSeqs?: number[]) => Promise<unknown>
+  onFork: ReturnType<typeof useComms>['forkFrom']
+  onSynthesize: ReturnType<typeof useComms>['synthesizeToMain']
+  projectById?: ReadonlyMap<string,string>
+  branchBusy: boolean
   onNotify?: (msg: string) => void
   runs?: any[]
   teams?: any[]
-  sessions?: any[]
+  sessions?: SessionRow[]
   tasks?: any[]
   kb?: any
   proactive?: any
@@ -50,7 +60,11 @@ export const WhiteboardPanel = memo(function WhiteboardPanel({
   subMode,
   onModeChange,
   tierRequest,
+  viewRef,
+  scene,
 }: {
+  viewRef?:React.RefObject<CanvasView>
+  scene?:Scene
   active: boolean
   synapse?: WhiteboardSynapseProps
   subMode: 'synapse' | 'freeboard'
@@ -61,17 +75,21 @@ export const WhiteboardPanel = memo(function WhiteboardPanel({
   // Lifted Synapse state survives Micro round-trips even though SynapseCanvas unmounts when hidden (U6 zero-DOM invariant).
   const [semanticTier, setSemanticTier] = useState<SemanticTier>('meso')
   const [mesoCamera, setMesoCameraState] = useState({ x: 240, y: 180, zoom: 0.9 })
+  const [locatorOrigin, setLocatorOrigin] = useState<LocatorOrigin | null>(null)
   const [focusedBranchId, setFocusedBranchId] = useState<string | null>(null)
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
   const [macroFilter, setMacroFilter] = useState<StarMapFilter>('all')
+  const [compact, setCompact] = useState(false)
   const cameraTouchedRef = useRef(false)
   const hydratedScopeRef = useRef('')
   const prevScopeRef = useRef('')
   const scopeKey = `${synapse?.workspaceKey ?? ''}\0${synapse?.sessionId ?? ''}`
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (prevScopeRef.current && prevScopeRef.current !== scopeKey) {
       cameraTouchedRef.current = false
       hydratedScopeRef.current = ''
+      setLocatorOrigin(null)
+      setMesoCameraState({ x:240, y:180, zoom:.9 })
       setFocusedBranchId(null)
       setCollapsedIds(new Set())
       setSemanticTier('meso')
@@ -92,6 +110,36 @@ export const WhiteboardPanel = memo(function WhiteboardPanel({
   const effectiveMode: 'synapse' | 'freeboard' = canSynapse ? subMode : 'freeboard'
   const library = useBoardLibrary(active && effectiveMode === 'freeboard')
   const {boards,status} = library
+  const restoredBoard=useRef<Scene>(null)
+  useLayoutEffect(()=>{
+    const c=scene?.canvas
+    if(!c || scene.session!==synapse?.sessionId) return
+    cameraTouchedRef.current=true
+    hydratedScopeRef.current=scopeKey
+    setMesoCameraState(c.camera)
+    setSemanticTier(c.tier)
+    setCompact(c.compact)
+    setFocusedBranchId(c.focus)
+    setCollapsedIds(new Set(c.folds))
+    setLocatorOrigin(null)
+  },[scene])
+  useEffect(()=>{
+    const bookmark=scene?.canvas?.board
+    if(!bookmark || !boards.length || restoredBoard.current===scene || scene.session!==synapse?.sessionId) return
+    restoredBoard.current=scene
+    const found=boards.find(b=>b.id===bookmark.id)
+    if(!found) {synapse?.onNotify?.('现场所用白板已不存在，保留当前白板');return}
+    library.setBoards(list=>{
+      const board=list.find(b=>b.id===bookmark.id)
+      return board?[{...board,view:bookmark.view},...list.filter(b=>b!==board)]:list
+    })
+  },[scene,boards])
+  useLayoutEffect(()=>{
+    if(!viewRef) return
+    viewRef.current={camera:mesoCamera,focus:focusedBranchId,folds:[...collapsedIds],compact,
+      tier:semanticTier==='macro'?'macro':'meso',
+      ...(effectiveMode==='freeboard' && boards[0]?{board:{id:boards[0].id,view:boards[0].view}}:{})}
+  },[mesoCamera,focusedBranchId,collapsedIds,compact,semanticTier,boards,effectiveMode,viewRef])
   // Undo belongs to a board, not the tab or the current chat session.
   const histories = useRef(new Map<string,{current:History}>())
   useEffect(()=>{
@@ -106,44 +154,17 @@ export const WhiteboardPanel = memo(function WhiteboardPanel({
       <section className="wb" aria-label="神经画布">
         {warning}
         <SynapseCanvas
+          key={scopeKey}
           active={active}
-          workspaceKey={synapse.workspaceKey}
-          sessionId={synapse.sessionId}
-          link={synapse.link}
-          graph={synapse.graph}
-          branchId={synapse.branchId}
-          phase={synapse.phase}
-          selectedNodeId={synapse.selectedNodeId}
-          onSelectNode={synapse.onSelectNode}
-          onJumpToLinear={synapse.onJumpToLinear}
-          onSteer={synapse.onSteer}
-          onFork={synapse.onFork}
-          onSynthesize={synapse.onSynthesize}
+          compact={compact}
+          setCompact={setCompact}
+          {...synapse}
           onSwitchToFreeboard={() => onModeChange('freeboard')}
-          onNotify={synapse.onNotify}
-          runs={synapse.runs}
-          teams={synapse.teams}
-          sessions={synapse.sessions}
-          tasks={synapse.tasks}
-          kb={synapse.kb}
-          proactive={synapse.proactive}
-          continuity={synapse.continuity}
-          view={synapse.view}
-          featureFlags={synapse.featureFlags}
-          onOpenArtifactMicro={synapse.onOpenArtifactMicro}
-          onSelectClusterSession={synapse.onSelectClusterSession}
-          mutate={synapse.mutate}
-          driftBlock={synapse.driftBlock}
-          onResolveDrift={synapse.onResolveDrift}
-          onDismissDrift={synapse.onDismissDrift}
-          onRetryDrift={synapse.onRetryDrift}
-          onUpgradeBranch={synapse.onUpgradeBranch}
-          onCleanupWorktree={synapse.onCleanupWorktree}
-          readonlyBlocked={synapse.readonlyBlocked}
-          onClearReadonlyBlocked={synapse.onClearReadonlyBlocked}
           semanticTier={semanticTier}
           onSetSemanticTier={setSemanticTier}
           camera={mesoCamera}
+          locatorOrigin={locatorOrigin}
+          onSetLocatorOrigin={setLocatorOrigin}
           onSetCamera={setMesoCamera}
           cameraTouchedRef={cameraTouchedRef}
           hydratedScopeRef={hydratedScopeRef}

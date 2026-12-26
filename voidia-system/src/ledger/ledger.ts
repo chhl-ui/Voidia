@@ -1,11 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { closeSync, existsSync, openSync, readSync } from 'node:fs'
-import { createHash, randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
-import { appendChained, canonicalJson } from '../chain/index.ts'
+import { appendChained, canonicalJson, sha256File } from '../chain/index.ts'
 import { openSqliteDb, runImmediateTx } from '../chain/sqlite-util.ts'
-import { blockingArtifactProblems, isStructuredDeliverablePath, verifyArtifact } from '../artifacts/index.ts'
 import { raise } from './errors.ts'
 import { applyEvent, usageExceeded } from './fold.ts'
 import {
@@ -20,7 +19,6 @@ import type {
   Actor,
   BeginStepResult,
   Budget,
-  CheckSpec,
   EvidenceRecord,
   IrreversibleActionRecord,
   LedgerExportDoc,
@@ -102,7 +100,7 @@ import {
   type LedgerStepContext,
 } from './ledger-steps.ts'
 import { validateImportEvents } from './ledger-import.ts'
-import { runCheck } from './ledger-checks.ts'
+import { checkEvidence, finalEvidenceProblem, runCheck } from './ledger-checks.ts'
 
 export {
   SCHEMA,
@@ -114,23 +112,6 @@ export {
   computeCheckpointProgressSignature,
   validateTaskReviewBrief,
 } from './ledger-validate.ts'
-
-const HASH_CHUNK_BYTES = 1 << 20
-
-/** 证据可能很大；按块哈希，避免整文件缓冲，也不额外持有第二份内容。 */
-function sha256File(path: string): string {
-  const hash = createHash('sha256')
-  const chunk = Buffer.allocUnsafe(HASH_CHUNK_BYTES)
-  const fd = openSync(path, 'r')
-  try {
-    for (;;) {
-      const read = readSync(fd, chunk, 0, chunk.length, null)
-      if (read <= 0) break
-      hash.update(chunk.subarray(0, read))
-    }
-  } finally { closeSync(fd) }
-  return hash.digest('hex')
-}
 
 export class Ledger {
   private readonly db: DatabaseSync
@@ -280,16 +261,22 @@ export class Ledger {
   }
 
   /** 构筑科研血缘图 DAG（传 taskId 取单任务子图，省略取全账本跨任务图）。 */
-  lineageGraph(taskId?: TaskId): ResearchLineageDag {
-    return buildLineageDag(taskId === undefined ? this.allEvidence() : this.evidence(taskId))
+  lineageGraph(taskId?: TaskId, workspaceRoot?: string): ResearchLineageDag {
+    return buildLineageDag(taskId === undefined ? this.allEvidence() : this.evidence(taskId), workspaceRoot)
   }
 
   lineageImpact({ taskId, ...evalOptions }: LineageImpactOptions & { taskId?: TaskId } = {}): LineageImpact {
-    return evaluateLineageImpact(this.lineageGraph(taskId), evalOptions)
+    return evaluateLineageImpact(this.lineageGraph(taskId, evalOptions.workspaceRoot), evalOptions)
   }
 
   latestCheckpoint(taskId: TaskId): TaskCheckpoint | undefined {
     return latestCheckpointView(this.db, taskId)
+  }
+
+  /** 盲验期间允许用量与备注入账，但禁止套用另一轮送审的结果。 */
+  latestSubmissionRevision(id: TaskId): number | undefined {
+    const row = this.db.prepare("SELECT revision FROM ledger_events WHERE task_id=? AND kind IN ('task.done-claimed','evidence.added') ORDER BY revision DESC LIMIT 1").get(id)
+    return row ? Number(row.revision) : undefined
   }
 
   getCheckpoint(checkpointId: string): TaskCheckpoint | undefined {
@@ -582,20 +569,8 @@ export class Ledger {
         }
       }
       if (opts?.verifyArtifacts) {
-        const latest = new Map(records.map((ev) => [ev.artifactPath, ev.sha256]))
-        for (const [p, digest] of latest) {
-          if (!existsSync(p)) raise('EVIDENCE_MISSING', `claimDone: missing evidence (${p})`)
-          if (isStructuredDeliverablePath(p)) {
-            const blocking = blockingArtifactProblems(verifyArtifact(p))
-            if (blocking.length) {
-              const detail = blocking.slice(0, 5).map((pr) => `[${pr.code}] ${pr.detail}`).join('; ')
-              raise('ARTIFACT_INVALID', `claimDone: structured deliverable failed validation (${p}): ${detail}`)
-            }
-          }
-          if (sha256File(p) !== digest) {
-            raise('ARTIFACT_INVALID', `ARTIFACT_STALE: ${p} 已变化。核对后重新调用 voidia_task_add_evidence。`)
-          }
-        }
+        const issue = checkEvidence(records, true)
+        if (issue) raise(issue.code, 'claimDone: ' + issue.detail)
       }
       this.appendEvent(row.task_id, row.revision + 1, 'task.done-claimed', actor, payload)
       return this.snapshot(row.task_id)
@@ -697,22 +672,18 @@ export class Ledger {
 
   async verify(ref: TaskRef): Promise<TaskSnapshot> {
     if (this.readOnly) raise('READ_ONLY', 'ledger opened read-only')
-    const pre = this.mustTask(ref.id)
-    if (pre.phase !== 'verifying') {
-      raise('INVALID_TRANSITION', `verify: task ${ref.id} is '${pre.phase}', not 'verifying'`)
-    }
-    const acceptance = JSON.parse(pre.acceptance_json) as AcceptanceSpec
-    if (acceptance.kind !== 'checks') {
-      raise('INVALID_TRANSITION', `verify: task ${ref.id} acceptance is '${acceptance.kind}', needs owner ruling`)
-    }
-    const results = (acceptance as { checks: CheckSpec[] }).checks.map((check) => runCheck(check))
-    const ok = results.every((r) => r.ok)
-    const rejection = ok ? null : results.filter((r) => !r.ok).map((r) => r.detail).join('; ')
     return this.tx(() => {
       const row = this.mustTask(ref.id)
-      if (row.phase !== 'verifying') {
-        raise('INVALID_TRANSITION', `verify: task ${ref.id} left 'verifying' before commit`)
-      }
+      this.checkRevision(row, ref)
+      this.checkPhase(row, ['verifying'], 'verify')
+      const acceptance = JSON.parse(row.acceptance_json) as AcceptanceSpec
+      if (acceptance.kind !== 'checks') raise('INVALID_TRANSITION', `verify: task ${ref.id} needs owner ruling`)
+      const results = acceptance.checks.map(runCheck)
+      const failures = results.filter(r => !r.ok).map(r => r.detail)
+      const issue = finalEvidenceProblem(this.db, ref.id, this.evidence(ref.id))
+      if (issue) failures.push(issue.detail)
+      const ok = failures.length === 0
+      const rejection = ok ? null : failures.join('; ')
       this.appendEvent(row.task_id, row.revision + 1, 'task.verified', VERIFIER, { ok, results, rejection })
       return this.snapshot(row.task_id)
     })
@@ -721,7 +692,10 @@ export class Ledger {
   ownerAccept(ref: TaskRef): TaskSnapshot {
     return this.tx(() => {
       const row = this.mustTask(ref.id)
+      this.checkRevision(row, ref)
       this.checkPhase(row, ['verifying'], 'ownerAccept')
+      const issue = finalEvidenceProblem(this.db, ref.id, this.evidence(ref.id))
+      if (issue) raise(issue.code, 'ownerAccept: ' + issue.detail + ' 请驳回后重新提交。')
       this.appendEvent(row.task_id, row.revision + 1, 'task.owner-accepted', OWNER, {})
       return this.snapshot(row.task_id)
     })
@@ -731,6 +705,7 @@ export class Ledger {
     nonEmpty(reason, 'reason')
     return this.tx(() => {
       const row = this.mustTask(ref.id)
+      this.checkRevision(row, ref)
       this.checkPhase(row, ['verifying'], 'ownerReject')
       this.appendEvent(row.task_id, row.revision + 1, 'task.owner-rejected', OWNER, { reason })
       return this.snapshot(row.task_id)

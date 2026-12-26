@@ -2,9 +2,11 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { canonicalJson, sha256hex, ZERO_HASH } from './canonical.ts'
 
-export { canonicalJson, sha256hex, ZERO_HASH } from './canonical.ts'
+export { canonicalJson, jsonlChainHash, sha256File, sha256hex, ZERO_HASH } from './canonical.ts'
 export { eventHash } from './canonical.ts'
 export type { HashableEvent } from './canonical.ts'
+export { enableWal, openReadOnlyDb, openSqliteDb, runImmediateTx, ensureColumn } from './sqlite-util.ts'
+export type { OpenSqliteOptions } from './sqlite-util.ts'
 
 export function chainHash(prevHash: string, fields: Record<string, unknown>): string {
   return sha256hex(prevHash + canonicalJson(fields))

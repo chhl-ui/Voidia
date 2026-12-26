@@ -11,7 +11,7 @@
  */
 export { Authority } from './authority.ts'
 export { AuthorityError } from './errors.ts'
-export { cap, parseCapability, capabilityKey } from './capability.ts'
+export { cap, parseCapability, capabilityKey, isCapabilityGrantable } from './capability.ts'
 export { normalizePath, realpathBestEffort, isWithin, resolveWorkspacePath } from './paths.ts'
 export type { WorkspacePathBounds } from './paths.ts'
 export { classify, parseApplyPatchOps, type ApplyPatchOp, type ClassifyOptions } from './classify.ts'
@@ -28,10 +28,47 @@ export {
 } from './taint-matrix.ts'
 export { DEFAULT_READ_ONLY_SUBPATHS } from './types.ts'
 export type { AuthorityErrorCode } from './errors.ts'
+export { PolicyEngine } from './policy-engine.ts'
+export type { PolicyContext, PolicyEngineOptions, PolicyLayerDecision } from './policy-engine.ts'
+export {
+  ToolCatalog,
+  DEFAULT_TOOL_CATALOG,
+  isExtensionToolName,
+  isMcpToolName,
+  isHighPrivilegeTool,
+} from './tool-catalog.ts'
+export {
+  POLICY_MODE_TABLE,
+  policyForMode,
+  modeForScopeApproval,
+  isPermissionMode,
+  isExecutionScope,
+  isApprovalPolicy,
+  isSurfaceProfile,
+  narrowerScope,
+  narrowerApproval,
+} from './policy-types.ts'
+export type {
+  ApprovalPolicy,
+  CapabilityScopeNarrowing,
+  ClassifyContext,
+  ExecutionScope,
+  PermissionMode,
+  ResolvedSessionPolicy,
+  SessionPolicySnapshot,
+  SurfaceProfile,
+  ToolContextKind,
+  ToolDescriptor,
+  ToolOrigin,
+  ToolRiskTier,
+  ToolTaintBehavior,
+} from './policy-types.ts'
 export type {
   AuthorityConfig,
+  AuthorityPolicyConfig,
   Capability,
   Decision,
+  GrantOrigin,
   GrantView,
   LocalOnlyRecord,
   SensitivityLevel,

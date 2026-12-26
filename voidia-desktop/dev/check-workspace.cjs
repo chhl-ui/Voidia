@@ -15,6 +15,11 @@ fs.mkdirSync(path.join(workspace, '光学实验'), { recursive: true })
 const folders = process.argv.includes('--files') ? ['文献资料','仿真结果','实验日志'] : ['另一个项目','已归档项目','已删除项目']
 for (const name of folders) fs.mkdirSync(path.join(workspace,name))
 fs.writeFileSync(file, '日程安排与记录')
+if (process.argv.includes('--drill')) {
+  for (const [name, content] of Object.entries(require('./drill-checks.cjs').files)) {
+    fs.writeFileSync(path.join(workspace, name), content)
+  }
+}
 fs.writeFileSync(path.join(workspace, '样品标定与测量记录_'+ '2026-12-18_'.repeat(7)+'.txt'),'长文件名')
 for (const name of ['data','profile']) fs.mkdirSync(path.join(root,name))
 app.setPath('userData', path.join(root,'profile'))
@@ -28,6 +33,14 @@ let active = 'prts', sid = 'session-1', socket, seq = 0
 const builtinModels = {cloud:'deepseek-flash',local:'qwen4-35b-a3b-ud-q4_k_xl'}
 const models = new Map(), providers = []
 const efforts = new Map(), tasks = new Map(), relays = []
+let policyMode = 'standard'
+let policyReadonlyLayers = []
+let policyTainted = false
+let policyLocalOnly = false
+let policyPermissions = { defaultMode: 'standard', net: { allowHosts: ['api.firecrawl.dev', 'export.arxiv.org', 'api.crossref.org'], allowPublicReadInAuto: false, taintOnWebHit: false }, rules: [] }
+let policyTools = { surface: 'auto', disabledGroups: [], computerUse: { enabled: false }, hostBridges: { zemaxReadonly: { legacyConfigFallback: true }, zemaxDesign: { legacyConfigFallback: true, allowRun: true } } }
+let grantsList = [{ grantId: 'grant-existing', capability: 'net:api.firecrawl.dev', origin: 'owner-manual', sessionId: null, expiresAt: null }]
+let draftTask = null
 const calls = [], errors = []
 const held = new Map()
 function hold(key) {
@@ -42,6 +55,8 @@ const now = Date.now()
 const tomorrow = new Date(now)
 tomorrow.setDate(tomorrow.getDate()+1)
 const checkDesk = process.argv.includes('--desk')
+const drill = process.argv.includes('--drill')
+const ledger = drill ? require('./drill-checks.cjs').fixture(now) : process.argv.includes('--tasks') ? require('./task-checks.cjs').fixture(now) : null
 const deskHandoff = {
   isCrossDay:true, absenceLabel:'离开了 12 小时',
   openTasks:[{id:'a',title:'确认镜片偏心量的采样范围',phase:'blocked',updatedAt:now-1800000}],
@@ -67,7 +82,33 @@ const builtins = [kbPlugin,
   {id:'firecrawl', title:'Firecrawl 联网', state:'unavailable', enabledNextBoot:true, reason:'未配置 Firecrawl 密钥', tools:[]},
   {id:'subtask', title:'子任务', state:'disabled', enabledNextBoot:false, tools:[]}]
 function data(what, args) {
+  if (ledger && what==='tasks') return ledger.snapshot(sid)
+  if (ledger && what==='provenance') return ledger.sources(args?.taskId)
   return ({
+    'policy.effective': {
+      sessionId: sid, mode: policyMode,
+      executionScope: policyMode === 'plan' ? 'readonly' : policyMode === 'host-full' ? 'full-host' : 'workspace',
+      approvalPolicy: policyMode === 'auto' ? 'autonomous' : policyMode === 'host-full' ? 'strict' : 'balanced',
+      surfaceProfile: policyTools.surface, readonlyLayers: policyReadonlyLayers, context: 'primary',
+      sandboxActive: policyMode !== 'host-full',
+      securityLocks: { localOnly: policyLocalOnly, tainted: policyTainted, localOnlyRoots: ['C:\\voidia-data\\secrets'] },
+      defaultMode: policyPermissions.defaultMode, permissions: policyPermissions, tools: policyTools, envOverrides: [],
+    },
+    grants: { grants: grantsList },
+    'tools.catalog': {
+      sessionId: sid, mode: policyMode, total: 5,
+      grouped: {
+        'L0-core': [
+          { name: 'read', origin: 'L0-core', group: 'fs', lifecycle: 'core', riskTier: 'R0', taintBehavior: 'none', visible: true },
+          { name: 'pwsh', origin: 'L0-core', group: 'shell', lifecycle: 'core', riskTier: 'R2', taintBehavior: 'none', visible: true },
+        ],
+        'L1-builtin': [{ name: 'voidia_web_search', origin: 'L1-builtin', group: 'web', lifecycle: 'boot', riskTier: 'R2', taintBehavior: 'none', visible: true }],
+        'L2-bridge': [{ name: 'zemax_design', origin: 'L2-bridge', group: 'host', lifecycle: 'boot', riskTier: 'R3', taintBehavior: 'none', visible: true }],
+        'L3-extension': [],
+        'L4-mcp': [{ name: 'mcp__existing__run', origin: 'L4-mcp', group: 'mcp', lifecycle: 'hot', riskTier: 'R3', taintBehavior: 'none', visible: true }],
+      },
+    },
+    tasks: { currentSessionId: sid, boundTaskId: null, ...(draftTask ? { draftTaskId: draftTask.id, draftTask } : {}), tasks: draftTask ? [draftTask] : [] },
     sessions: { sessions, currentSessionId: sid },
     model: { sessionId:sid, builtinModels, providers, efforts:['off','low','high','max'], reasoningEffort:efforts.get(sid)||'high',
       ...(models.get(sid) || {model:builtinModels.cloud,routing:{activeTarget:'cloud'}}) },
@@ -76,11 +117,15 @@ function data(what, args) {
     persona: { active, currentSessionId: sid },
     transcript: { sessionId: args?.sessionId, turns: args?.sessionId !== 'session-2' ? [] : [{role:'user',text:'另一频道记录'}] },
     memory: {hits:[{id: 'm1',kind: 'fact',text:args?.query}]}, kb:{docs:[],hits:[]}, intents:{intents:[]},
-    plugins:{builtins, managed, packages},
+    plugins:{builtins, managed, packages, hostBridges:[
+      {id:'zemax-readonly', title:'Zemax 只读桥接', toolName:'zemax_readonly', state:'active', configFile:'zemax-readonly.config.json'},
+      {id:'zemax-design', title:'Zemax 光学设计', toolName:'zemax_design', state:'active', configFile:'zemax-design.config.json', allowRun: policyTools.hostBridges.zemaxDesign?.allowRun !== false},
+    ]},
     mcp:{servers:[{serverName:'existing',enabled:true,tools:['mcp__existing__run'],state:'connected',transport:'stdio'}],presets:[]},
     devices:{devices:[]},
     proactive:{silenceBudget:{dayCount:0,dailyCap:8,unanswered:0,focusSilent:false},pendingHint:null,notes:[],activePersona:active,unlockedNotes:[],returnHandoff:null},
-    continuity:checkDesk ? {currentSessionId:sid, returnHandoff:deskHandoff,
+    continuity:drill ? {currentSessionId:sid, returnHandoff:{isCrossDay:true, absenceLabel:'离开了 12 小时', openTasks:ledger.openTasks(), dueIntents:[], recentBgOrRuns:[]}}
+      : checkDesk || ledger ? {currentSessionId:sid, returnHandoff:deskHandoff,
       openTasks:[{id:'a',resume:{next:'补充小于 0.01 mm 的采样间隔'},blockedReason:{message:'等待确认测量范围'}}]} : {returnHandoff:null},
     assets:{assets:[]}, runs:{runs:[]},
     background:args?.sessionId ? {sessionId:sid,boundTask:tasks.get(sid)||null,jobs:relays.filter(j=>j.parentSessionId===sid)} : {jobs:relays},
@@ -107,6 +152,7 @@ const server = net.createServer(s => {
       else if (r.type === 'snapshot') ok({epoch:1,cursorSeq:seq,sessions:[]})
       else if (r.type === 'subscribe') { ok({}); send({type:'synced',scannedSeq:seq}) }
       else if (r.type === 'domain.query') ok({data:data(r.what,r.args)})
+      else if (ledger && r.op?.startsWith('task.')) ok({data:ledger.mutate(r,sid)})
       else if (r.op === 'plugins.toggle') {
         assert.equal(r.args.pluginId,'kb')
         kbPlugin.enabledNextBoot = r.args.enabled
@@ -185,6 +231,40 @@ const server = net.createServer(s => {
       else if (r.type === 'session.new') { sid = 'session-3'; ok({sessionId:sid}) }
       else if (r.type === 'session.switch') { sid = r.sessionId; ok({sessionId:sid,switched:true}) }
       else if (r.type === 'turn.submit') { ok({}); emit('input.accepted',{text:r.text}); emit('turn.completed',{text:'收到研究笔记'}) }
+      else if (r.op === 'policy.mode') {
+        assert.ok(['plan', 'standard', 'auto', 'host-full'].includes(r.args?.mode))
+        policyMode = r.args.mode
+        if (policyMode !== 'plan') policyReadonlyLayers = []
+        ok({ data: { sessionId: sid, mode: policyMode }, receipt: `会话 ${sid} 权限模式已切到 ${policyMode}` })
+        emit('state.patch', { domain: 'security', op: 'policy.mode', patch: { mode: policyMode }, receipt: '', ts: Date.now() })
+      }
+      else if (r.op === 'taint.clear') { policyTainted = false; ok({ data: { sessionId: sid, cleared: 1, remaining: 0, tainted: false }, receipt: '已清除外部污点' }) }
+      else if (r.op === 'grant.revoke') {
+        grantsList = grantsList.filter(g => g.grantId !== r.args?.grantId)
+        ok({ data: { grantId: r.args?.grantId, reason: 'owner-revoked' }, receipt: `已吊销授权 ${r.args?.grantId}` })
+      }
+      else if (r.op === 'permissions.update') {
+        if (r.args?.permissions) {
+          if (r.args.permissions.defaultMode) policyPermissions.defaultMode = r.args.permissions.defaultMode
+          if (r.args.permissions.net) policyPermissions.net = { ...policyPermissions.net, ...r.args.permissions.net }
+        }
+        if (r.args?.tools) {
+          if (r.args.tools.surface) policyTools.surface = r.args.tools.surface
+          if (r.args.tools.computerUse) policyTools.computerUse = { ...policyTools.computerUse, ...r.args.tools.computerUse }
+          if (r.args.tools.hostBridges) {
+            for (const [k, v] of Object.entries(r.args.tools.hostBridges)) {
+              policyTools.hostBridges[k] = { ...(policyTools.hostBridges[k] || {}), ...v }
+            }
+          }
+        }
+        ok({ data: { needsRestart: true }, receipt: '权限配置已更新（重启后生效）' })
+      }
+      else if (r.op === 'task.approve') {
+        const approved = { ...(draftTask || { id: 'task-draft', title: '草案任务', revision: 1 }), phase: 'active', revision: (draftTask?.revision ?? 1) + 1 }
+        draftTask = null
+        ok({ data: { task: approved, sessionId: sid }, receipt: `已批准任务 ${approved.id}` })
+        emit('state.patch', { domain: 'tasks', op: 'task.approve', patch: { task: approved, sessionId: sid }, receipt: '', ts: Date.now() })
+      }
       else ok({})
       }
       const queue = held.get(r.op || r.type)
@@ -202,6 +282,9 @@ app.once('browser-window-created', (_, win) => {
   wc.on('console-message', (_, d) => { if (d.level === 'error') errors.push(d.message) })
   wc.once('did-finish-load', async () => {
     try {
+      // A covered test window can suspend thumbnail intersection callbacks
+      // and resize updates. Keep this disposable renderer drawing offscreen.
+      wc.setBackgroundThrottling(false)
       const js = code => wc.executeJavaScript(code)
       const wait = async code => {
         for (let i=0; i<100; i++) { if (await js(code)) return; await delay(40) }
@@ -216,6 +299,18 @@ app.once('browser-window-created', (_, win) => {
         fs.writeFileSync(path.join(dir,name+'.png'),(await wc.capturePage()).toPNG())
       }
       await wait("!!document.querySelector('main h1')")
+      const reload = async () => {
+        const loaded = new Promise(resolve => wc.once('did-finish-load', resolve))
+        wc.reload()
+        await loaded
+        await wait("!!document.querySelector('main h1') && !!document.querySelector('nav [data-page=overview]')")
+      }
+      if (ledger) {
+        if (drill) await require('./drill-checks.cjs').check({js,wait,click,wc,win,shot,calls,emit,delay,ledger,hold,file,workspace,reload})
+        else await require('./task-checks.cjs').check({js,wait,click,wc,win,shot,calls,emit,delay,ledger,hold,file})
+        assert.deepEqual(errors,[])
+        return finish(0)
+      }
       if (checkDesk) {
         await require('./desk-checks.cjs')({js,wait,click,wc,win,shot,calls,emit,delay})
         assert.deepEqual(errors,[])
@@ -323,6 +418,23 @@ app.once('browser-window-created', (_, win) => {
         assert.deepEqual(errors,[])
         return finish(0)
       }
+      if (process.argv.includes('--policy')) {
+        const ui = (payload,sessionId=sid) => socket.write(JSON.stringify({type:'ephemeral',kind:'ui',payload,sessionId,turnId:'t1'})+'\n')
+        await require('./policy-checks.cjs')({
+          js, wait, click, shot, win, calls, hold, emit, ui, delay,
+          setPolicy: (patch) => {
+            if (patch.mode !== undefined) policyMode = patch.mode
+            if (patch.readonlyLayers !== undefined) policyReadonlyLayers = patch.readonlyLayers
+            if (patch.tainted !== undefined) policyTainted = patch.tainted
+            if (patch.localOnly !== undefined) policyLocalOnly = patch.localOnly
+          },
+          setDraft: (task) => { draftTask = task },
+          dropLink: () => { socket?.destroy() },
+          disconnectPermanently: () => { server.close(); socket?.destroy() },
+        })
+        assert.deepEqual(errors,[])
+        return finish(0)
+      }
       if (process.argv.includes('--board')) {
         await require('./whiteboard-checks.cjs')({js,wait,click,shot,win,calls,reload:true})
         assert.deepEqual(errors,[])
@@ -334,7 +446,7 @@ app.once('browser-window-created', (_, win) => {
         return finish(0)
       }
       assert.deepEqual(await js("Array.from(document.querySelectorAll('nav [data-page]'),el=>el.dataset.page)"),
-        ['overview','projects','files','whiteboard','memory','explore','sentinel'])
+        ['overview','projects','files','whiteboard','life','memory','explore','sentinel'])
       await wait("document.querySelector('.focus-copy h2')?.textContent==='光学系统参数与公差分析'")
       assert.doesNotMatch(await js("document.querySelector('main').innerText"),/任务|待验收/)
       await wait("document.querySelectorAll('.recent').length === 3")
@@ -402,13 +514,24 @@ app.once('browser-window-created', (_, win) => {
       await shot('projects')
       await js("Array.from(document.querySelectorAll('.project-heading')).find(b=>b.textContent.includes('光学实验')).click()")
       await wait("document.body.innerText.includes('初始化 Git')")
+      await js("Array.from(document.querySelectorAll('.project-tools button')).find(b=>b.textContent.includes('初始化 Git')).click()")
+      await wait("document.querySelector('dialog.confirm-dialog[open]')?.innerText.includes('初始化本地 Git 仓库')")
+      await click('dialog.confirm-dialog [aria-label="关闭"]')
+      await wait("!document.querySelector('dialog.confirm-dialog[open]')")
+      await js("Array.from(document.querySelectorAll('.project-tools button')).find(b=>b.textContent==='删除项目').click()")
+      await wait("document.querySelector('dialog.confirm-dialog[open]')?.innerText.includes('移入本机回收站') && document.activeElement?.textContent==='取消'")
+      await click('dialog.confirm-dialog [aria-label="关闭"]')
+      await wait("!document.querySelector('dialog.confirm-dialog[open]')")
       await click('.row-title')
       await wait("!!document.querySelector('dialog[open]')")
       await click('dialog [aria-label="关闭"]')
       await js("const cat = document.querySelector('select[aria-label=会话归类]'); cat.value='光学实验';cat.dispatchEvent(new Event('change',{bubbles:true}))")
       await wait("document.querySelector('.project .row-title')?.innerText.includes('光学系统')")
       await wait("document.querySelector('[aria-label=选择项目]').textContent.includes('光学实验')")
-      await click('nav [data-page="files"]')
+      await click('nav [data-page="overview"]')
+      await wait("document.querySelector('.focus-copy .eyebrow-link')?.textContent.includes('光学实验') && !!document.querySelector('.focus-copy [aria-label=打开项目全景]') && !!document.querySelector('.focus-copy [aria-label=打开项目文件]')")
+      await click('.focus-copy [aria-label="打开项目文件"]')
+      await wait("document.querySelector('nav [data-page=files]')?.getAttribute('aria-current')==='page'")
       await click('nav [data-page="projects"]')
       await wait("document.querySelector('.project .row-title')?.innerText.includes('光学系统')")
       await click('[aria-label="添加附件"]')
@@ -447,7 +570,7 @@ app.once('browser-window-created', (_, win) => {
       await click('[aria-label="收起对话"]')
       await click('nav [data-page="memory"]')
       await shot('memory')
-      await js("const mem=document.querySelector('main input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(mem,'关键词测试');mem.dispatchEvent(new Event('input',{bubbles:true}))")
+      await js("const mem=document.querySelector('main form.search input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(mem,'关键词测试');mem.dispatchEvent(new Event('input',{bubbles:true}))")
       await click('main form button')
       await wait("document.querySelector('main').innerText.includes('关键词测试')")
       await click('[aria-label="显示对话"]')
@@ -458,7 +581,7 @@ app.once('browser-window-created', (_, win) => {
       emit('approval.pending',{approvalId:'check-approval',callId:'check-call',tool:'read',effectId:'effect',argsDigest:'hash'})
       await wait("!!document.querySelector('aside [role=alertdialog]') && !!document.querySelector('aside').offsetWidth")
       assert.ok(await js("document.querySelector('[aria-label=选择项目]').disabled && document.querySelector('[aria-label=选择模型]').disabled"))
-      await js("document.querySelector('main input').dispatchEvent(new KeyboardEvent('keydown',{key:'y',bubbles:true}))")
+      await js("document.querySelector('main form.search input').dispatchEvent(new KeyboardEvent('keydown',{key:'y',bubbles:true}))")
       await delay(70)
       assert.ok(!calls.some(c=>c.type==='approval.answer'),'Typing triggered an approval')
       await js("document.querySelector('[role=alertdialog] button').click()")
@@ -510,6 +633,33 @@ app.once('browser-window-created', (_, win) => {
       await click('nav [data-page=whiteboard]')
       await wait("document.querySelector('.wb').innerText.includes('离线笔记')")
       console.log('PASS • Offline editing and navigation preserve the whiteboard')
+      await click('[aria-label=工作台布局与现场]')
+      await wait("!!document.querySelector('.desk-manager [data-preset=create]')")
+      await click('[data-preset=create]')
+      await wait("!!document.querySelector('[aria-label=项目笔记]')")
+      await click('[aria-label=思考暂存区]')
+      await wait("!!document.querySelector('.clip-compose textarea')")
+      await js(`{
+        const t=document.querySelector('.clip-compose textarea')
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,'离线临时想法')
+        t.dispatchEvent(new Event('input',{bubbles:true}))
+      }`)
+      await click('[aria-label=收下想法]')
+      await wait("document.querySelector('.clip-card')?.innerText.includes('离线临时想法')")
+      await click('[aria-label=选择全部暂存项]')
+      assert.ok(await js("document.querySelector('[aria-label=加入当前草稿]').disabled"))
+      await click('[aria-label=收起暂存区]')
+      await click('[aria-label=工作台布局与现场]')
+      await click('[aria-label=保存工作现场]')
+      await click('[data-scene-save]')
+      await wait("!!document.querySelector('[data-scene-restore]')")
+      await click('.desk-manager [aria-label=关闭]')
+      await click('.wb [aria-label=新建白板]')
+      await wait("!!document.querySelector('.wb-empty')")
+      await click('[aria-label=工作台布局与现场]')
+      await click('[data-scene-restore]')
+      await wait("document.querySelector('.wb')?.innerText.includes('离线笔记')")
+      console.log('PASS • Offline workstation, local tray and saved board identity without a chat session')
       assert.ok(!calls.some(r=>r.what==='tasks'), 'Page changes and reconnects must not query the task ledger')
       assert.deepEqual(errors,[])
       console.log('PASS • Desktop workspace')

@@ -1,5 +1,7 @@
 /** K4 审计日志类型。 */
 
+export type GrantOrigin = 'foreground-approval' | 'background-relay' | 'owner-manual'
+
 export type AuditActor =
   | { kind: 'owner' }
   | { kind: 'model'; sessionId: string }
@@ -26,12 +28,20 @@ export interface PackageEvent {
 export type AuditEvent =
   | PackageEvent
   /** sessionId 缺省 = 全局授予（旧数据与所有者显式发的全局授权）；非空 = 只对该会话生效。 */
-  | { kind: 'grant.issued'; grantId: string; subject: string; capability: Capability; expiresAt: number | null; sessionId?: string }
+  | {
+      kind: 'grant.issued'
+      grantId: string
+      subject: string
+      capability: Capability
+      expiresAt: number | null
+      sessionId?: string
+      origin?: GrantOrigin
+    }
   | { kind: 'grant.revoked'; grantId: string; reason: string }
   | { kind: 'tool.denied'; sessionId: string; tool: string; reason: string }
   /** 工具循环检测：同一会话连续 N 次同工具同参。落链是为了攒误报率样本。 */
   | { kind: 'tool.loop.suspected'; sessionId: string; tool: string; count: number; fingerprint: string }
-  | { kind: 'approval.decided'; sessionId: string; callId: string; tool: string; capabilities: string[]; outcome: 'allowed-once' | 'allowed-always' | 'denied' | 'cancelled' | 'unavailable'; grantId?: string }
+  | { kind: 'approval.decided'; sessionId: string; callId: string; tool: string; capabilities: string[]; outcome: 'allowed-once' | 'allowed-always' | 'denied' | 'cancelled' | 'unavailable'; grantId?: string; feedback?: string }
   | { kind: 'approval.consumed'; callId: string }
   | { kind: 'stop.requested'; level: 'S0' | 'S1' | 'S2' | 'S3' }
   | { kind: 'stop.completed'; level: 'S0' | 'S1' | 'S2' | 'S3'; durationMs: number; escalatedTo?: 'S3' }

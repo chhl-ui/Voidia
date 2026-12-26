@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
-export type SearchProps = {find:boolean;closeFind:()=>void}
+export type SearchProps = {find:boolean;closeFind:()=>void;initialPage?:number}
 
 type Search = {
   search:(query:string,signal:AbortSignal)=>Promise<number>

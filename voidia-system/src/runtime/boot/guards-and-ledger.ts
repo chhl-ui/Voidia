@@ -5,7 +5,7 @@
  * - Windows 平台 `attachPwshErrorGuard`。
  */
 import type { CanvasLayoutStore } from '../../canvas/index.ts'
-import type { Authority } from '../../authority/index.ts'
+import { isWithin, realpathBestEffort, type Authority } from '../../authority/index.ts'
 import { priceOf, type CostStore, type PriceTable } from '../../cost/index.ts'
 import type { ExplorationRunner } from '../../exploration/index.ts'
 import type { Ledger } from '../../ledger/index.ts'
@@ -174,6 +174,15 @@ export function wireGuardsAndLedger(input: WireGuardsAndLedgerInput): GuardsAndL
       return getFanoutTools()?.hasActiveTask(taskId) === true
     },
   })
+  // Phase 1：apply_patch 工作区内删除免 Ask 的同步前置条件（工作区内 ∧ 已绑定 active 任务 ∧ workspaceUndo 已启用）。
+  authority.setDeleteSnapshotGuard((sessionId, absPath) => {
+    const task = ledger.taskForSession(sessionId)
+    if (task === undefined || task.phase !== 'active') return false
+    if (workspaceUndo === undefined) return false
+    const rp = realpathBestEffort(absPath)
+    return isWithin(rp, realpathBestEffort(workspace))
+  })
+  disposables.add('hooks', () => authority.setDeleteSnapshotGuard(undefined), 'deleteSnapshotGuard')
   const lastCacheReadBySession = new Map<string, number>()
   const lastLoopAbortNoticeBySession = new Map<string, string>()
   const sessionMeter = createSessionMeterTracker()

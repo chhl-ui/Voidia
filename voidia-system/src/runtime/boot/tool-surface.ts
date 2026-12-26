@@ -40,7 +40,6 @@ import {
   ON_DEMAND_TOOL_NAME,
   createOnDemandController,
   createProfiledToolRegistry,
-  resolveToolProfileMode,
   type OnDemandController,
   type SessionToolProfileState,
   type ToolProfileMode,
@@ -88,6 +87,10 @@ export function wireBaseToolSurface(input: {
   getFanoutTools?: () => FanoutTools | undefined
   stepAllocator: ReturnType<typeof createStepAllocator>
   harnessTier?: HarnessTier
+  /** 统一工具面档位（`tools.surface`，环境变量 VOIDIA_TOOL_PROFILE 已由配置层覆写合并）。 */
+  surface?: 'auto' | 'guided' | 'lean' | 'full' | 'ondemand'
+  /** 联网命中后是否给会话打 external 污点（`permissions.net.taintOnWebHit`）。 */
+  taintOnWebHit?: boolean
   plugins: ToolPlugins
   disposables: DisposeRegistry
 }): BaseToolSurfaceResult {
@@ -109,7 +112,8 @@ export function wireBaseToolSurface(input: {
     disposables,
   } = input
 
-  const toolProfileMode = resolveToolProfileMode(readVoidiaEnv(process.env, 'VOIDIA_TOOL_PROFILE'))
+  const surface = input.surface ?? 'auto'
+  const toolProfileMode: ToolProfileMode = surface === 'full' ? 'full' : surface === 'ondemand' ? 'ondemand' : 'adaptive'
   const toolProfileStateFor = (sid: string): SessionToolProfileState => {
     const bound = ledger.taskForSession(sid)
     const hasBoundTask = bound !== undefined && bound.phase !== 'done' && bound.phase !== 'cancelled'
@@ -285,9 +289,16 @@ export function wireBaseToolSurface(input: {
   const webTools = input.plugins.install('firecrawl', () => {
     let apiKey = ''
     try { apiKey = readFileSync(join(dataRoot, 'secrets', 'firecrawl.key'), 'utf8').trim() } catch { return }
-    return apiKey ? createWebTools(profiledTools, { apiKey }) : undefined
+    return apiKey ? createWebTools(profiledTools, {
+      apiKey,
+      authority,
+      taintOnHit: input.taintOnWebHit === true,
+    }) : undefined
   })
-  const academicTools = input.plugins.install('academic', () => createAcademicTools(profiledTools, { authority }))
+  const academicTools = input.plugins.install('academic', () => createAcademicTools(profiledTools, {
+    authority,
+    taintOnHit: input.taintOnWebHit === true,
+  }))
 
   const computer = input.computerUse
   if (computer) {

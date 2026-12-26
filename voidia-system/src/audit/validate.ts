@@ -23,6 +23,10 @@ export function validateEvent(e: AuditEvent): void {
       if (e.expiresAt !== null) num(e.expiresAt, 'expiresAt')
       // sessionId 缺省 = 全局授予；给了就必须是非空串（空串会被读成「没有归属」的歧义）
       if (e.sessionId !== undefined) nonEmpty(e.sessionId, 'sessionId')
+      if (e.origin !== undefined && e.origin !== 'foreground-approval'
+        && e.origin !== 'background-relay' && e.origin !== 'owner-manual') {
+        raise('INVALID_INPUT', `bad grant origin ${String(e.origin)}`)
+      }
       return
     case 'grant.revoked':
       nonEmpty(e.grantId, 'grantId'); nonEmpty(e.reason, 'reason'); return
@@ -35,6 +39,7 @@ export function validateEvent(e: AuditEvent): void {
         raise('INVALID_INPUT', 'capabilities must be an array of non-empty strings')
       }
       if (e.grantId !== undefined) nonEmpty(e.grantId, 'grantId')
+      if (e.feedback !== undefined && typeof e.feedback !== 'string') raise('INVALID_INPUT', 'feedback must be a string')
       return
     case 'approval.consumed':
       nonEmpty(e.callId, 'callId'); return

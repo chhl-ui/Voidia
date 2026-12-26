@@ -89,7 +89,7 @@ function showLineage(flags: Flags): number {
   let ledger: Ledger | undefined
   try {
     ledger = Ledger.open(db, { readOnly: true })
-    const dag = ledger.lineageGraph(flags.task !== undefined && flags.task !== '' ? flags.task as TaskId : undefined)
+    const dag = ledger.lineageGraph(flags.task !== undefined && flags.task !== '' ? flags.task as TaskId : undefined, flags.workspace)
     const impact: LineageImpact = evaluateLineageImpact(dag, {
       ...(flags.workspace === undefined || flags.workspace === '' ? {} : { workspaceRoot: resolve(flags.workspace) }),
       ...(flags.params === undefined ? {} : { currentParams: readCurrentParams(flags.params) }),
@@ -106,7 +106,7 @@ function showLineage(flags: Flags): number {
     }
     console.log(`科研血缘：${dag.nodes.length} 节点 / ${dag.edges.length} 边；stale=${impact.stale.length}；cycle=${String(dag.hasCycle)}；incomplete=${dag.incompleteEvidence.length}`)
     for (const node of dag.nodes) {
-      const state = impact.states.get(node.sha256)
+      const state = impact.states.get(node.id)
       const mark = state?.stale === true ? 'STALE' : (state?.freshness ?? 'unverified').toUpperCase()
       const role = node.stage ?? node.kind
       const p = node.paths.slice(0, 2).join(' | ')
@@ -130,7 +130,7 @@ async function recomputeLineage(flags: Flags): Promise<number> {
   let ledger: Ledger | undefined
   try {
     ledger = Ledger.open(db, { readOnly: true })
-    const dag = ledger.lineageGraph(flags.task !== undefined && flags.task !== '' ? flags.task as TaskId : undefined)
+    const dag = ledger.lineageGraph(flags.task !== undefined && flags.task !== '' ? flags.task as TaskId : undefined, flags.workspace)
     const result = await recomputeLineageArtifactIsolated({
       workspaceRoot: workspace,
       dag,

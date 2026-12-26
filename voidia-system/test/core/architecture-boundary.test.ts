@@ -63,14 +63,10 @@ const EXPLORATION_RUNNER_MAX_LINES = 900
 const SRC_FILE_MAX_LINES = 1000
 
 /**
- * AB10 存量超限文件冻结台账（相对 `src/`）：预算 = 2026-12-20 实测行数。
- * 只许降不许涨；拆到 1000 行以内（或文件删除）后必须把条目从这里删掉，否则 AB10 会红。
+ * AB10 存量超限文件冻结台账（相对 `src/`）：2026-12-26 存量超限已全部清零。
+ * 只许降不许涨；保持空表，确保 `src/**\/*.ts` 全仓 <= 1000 行。
  */
-const SRC_LINE_DEBT: Readonly<Record<string, number>> = {
-  'runtime/execution/workspace-undo.ts': 1103,
-  'canvas/layout-store.ts': 1099,
-  'runtime/owner/owner-mutate.ts': 1050,
-}
+const SRC_LINE_DEBT: Readonly<Record<string, number>> = {}
 
 const RUNTIME_ROOT_ENTRY_FILES = new Set([
   'start.ts',

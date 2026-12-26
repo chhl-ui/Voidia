@@ -12,6 +12,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { AuditLog } from '../src/audit/index.ts'
 import { Authority } from '../src/authority/index.ts'
 import { sha256hex } from '../src/chain/index.ts'
@@ -20,7 +21,8 @@ import { loadApiKey } from '../src/cli/secret.ts'
 import { Ledger } from '../src/ledger/index.ts'
 import { buildCleanRoomBrief, parseCleanRoomVerdict } from '../src/runtime/workers/clean-room-verifier.ts'
 
-const FROZEN_PATH = resolve(process.env.A04_FROZEN ?? 'C:/prts-system/bench/research-a04-frozen.json')
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const FROZEN_PATH = resolve(process.env.A04_FROZEN ?? join(REPO_ROOT, 'bench/research-a04-frozen.json'))
 const OUT_DIR = resolve(process.env.A04_OUT_DIR ?? 'C:/prts-benchmark/research-a04-2026-11-24')
 const USE_LOCAL = process.env.A04_LOCAL === '1'
 const BASE_URL = (

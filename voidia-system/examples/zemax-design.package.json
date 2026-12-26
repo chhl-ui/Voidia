@@ -1,0 +1,22 @@
+{
+  "format": "voidia-package/1",
+  "id": "zemax-design",
+  "name": "Zemax 光学设计",
+  "version": "1.0.0",
+  "description": "使用所有者已启用的 zemax_design 宿主桥接创建、修改、分析、优化并保存工作区内的 .zmx 镜头。此包不安装或启动 OpticStudio。",
+  "requiresTools": [
+    "zemax_design"
+  ],
+  "skills": [
+    {
+      "name": "zemax-design",
+      "triggers": [
+        "Zemax 设计",
+        "设计镜头",
+        "优化镜头",
+        "zemax_design"
+      ],
+      "markdown": "# Zemax 光学设计\n使用宿主工具 `zemax_design`（与只读 `zemax_readonly` 分离）。\n1. 先调用 `{\"op\":\"status\"}`，确认 `enabled:true` 且 `closed:false`。\n2. 仅在工作区内读写 `.zmx`（或 `.py`），严禁引用 Samples/Program Files 作为保存目标。\n3. 常用步骤：`new` / `open` → `set_surface`（0 基行号，支持 `radius`/`thickness`/`conic`/`comment`/`glass`/`semiDiameter`/`vars`，清空玻璃传 `glass:\"\"`）→ `inspect`（`summary`/`lde`/`mfe`/`all`）→ 若 `allowRun:true`，可用 `run` 在热 STA 会话执行分析/优化脚本（注入 `conn`/`system`/`zemax_control`/`args`/`result`/`keep_tool`，大矩阵写工作区并在 `result` 返回路径与摘要）→ `save`。\n4. 结束时务必调用 `{\"op\":\"release\"}` 释放本会话的 OpticStudio 后台实例，绝不 taskkill `OpticStudio.exe`。\n5. ZOS-API v261 实测契约：`system` 是 `ZemaxSystem`（原生 `IOpticalSystem` 为 `system.system`），`ZOSAPI`/`System` 需显式导入；`CurrentTool` 单槽位，本轮新开的工具结束后会自动 `Cancel()`+`Close()`，跨调用轮询须显式设 `keep_tool=True`（或 `args:{\"keep_tool\":true}`）；异步工具关闭前务必先 `Cancel()`；`StandardSpot` 走 `SpotData`/`RayData`/`GetTextFile`（无 `DataSeries(0)`）；`IGlobalOptimization.CurrentMeritFunction(N)` 是方法（优先读 `CurrentMeritFunction01`）；`ILocalOptimization.CurrentMeritFunction` 是只读浮点属性；`IComputeRMSSpotSize` 需用 `SetMethodGaussianQuadrature`/`SetMethodRectangularArray`；`MaxCores` 只读；`ITolerancing` 用 `GetCriterionAt(idx)`（无 `ListOfCriteria*`）；pythonnet 3.0 禁止 `int` 隐式转 Enum。"
+    }
+  ]
+}

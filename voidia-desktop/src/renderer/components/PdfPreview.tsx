@@ -7,7 +7,7 @@ import { ReaderBar } from './ReaderBar'
 const assets = new URL(import.meta.env.PDF_ASSETS, document.baseURI).href
 
 /** Render one page at a time to a bounded canvas. No embedded document, links or scripts. */
-export default function PdfPreview({bytes,find,closeFind}:SearchProps & {bytes:Uint8Array}) {
+export default function PdfPreview({bytes,find,closeFind,initialPage}:SearchProps & {bytes:Uint8Array}) {
   const [doc,setDoc] = useState<PDFDocumentProxy>()
   const [zoom,setZoom] = useState(100)
   const [page,setPage] = useState(1)
@@ -25,7 +25,9 @@ export default function PdfPreview({bytes,find,closeFind}:SearchProps & {bytes:U
       cMapUrl:assets+'cmaps/', standardFontDataUrl:assets+'standard_fonts/',
     })
     port.onerror = ()=>{ if(active) setError(true) }
-    loading.promise.then(result=>{if(active) setDoc(result)}).catch(()=>{if(active) setError(true)})
+    loading.promise.then(result=>{
+      if(active) {setPage(Math.min(result.numPages,initialPage || 1));setDoc(result)}
+    }).catch(()=>{if(active) setError(true)})
     return ()=>{
       active = false
       void loading.destroy().finally(()=>{worker.destroy(); port.terminate()})

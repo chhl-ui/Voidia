@@ -51,7 +51,7 @@ module.exports = async function checkWorkspaceFlows({js,wait,click,calls,hold,em
   assert.equal(creating.count,1,'New session submitted twice')
   assert.ok(await js("document.querySelector('aside [aria-label=新建会话]').disabled"))
   creating.release('暂时不能新建会话')
-  await wait("document.querySelector('.notice')?.textContent.includes('暂时不能新建会话')")
+  await wait("document.querySelector('.notice[data-tone=error]')?.textContent.includes('暂时不能新建会话')")
   assert.equal(await js("document.querySelector('.chat-head .truncate')?.title"),oldSession)
 
   assert.ok(await js("!!document.querySelector('[aria-label=显示对话]')"),'Failed creation changed the layout')

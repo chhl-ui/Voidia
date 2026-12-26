@@ -11,7 +11,9 @@ module.exports = async function checkSessionNavigation({js,wait,click,calls,page
   }`)
   const draft = () => js("document.querySelector('.composer textarea').value")
   const activePage = page => wait(`document.querySelector('nav [aria-current=page]')?.dataset.page==='${page}'`)
-  for (const [i,page] of pages.filter(p=>p!=='whiteboard').entries()) {
+  const numbered=['overview','projects','files','memory','explore','sentinel','life']
+  assert.deepEqual([...pages.filter(p=>p!=='whiteboard')].sort(),[...numbered].sort())
+  for (const [i,page] of numbered.entries()) {
     await key(String(i+1),{ctrlKey:true})
     await activePage(page)
   }

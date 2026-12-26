@@ -24,8 +24,8 @@ def main():
     lde = system.lde
     print(f"\n镜头面数: {lde.number_of_rows}")
 
-    # 显示前几个表面的信息
-    for i in range(1, min(5, lde.number_of_rows + 1)):
+    # 显示前几个表面的信息（ZOS 行号为 0 基）
+    for i in range(0, min(5, lde.number_of_rows)):
         try:
             surf = lde.get_surface_at(i)
             print(f"  面 {i}: 曲率半径={surf['radius']}, 厚度={surf['thickness']}, 玻璃={surf['glass']}")

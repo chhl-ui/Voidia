@@ -42,7 +42,15 @@ const koffi = require('koffi') as any
 export interface AppContainerOptions {
   /** profile 名。同名会复用已有 profile（幂等）。 */
   name: string
-  /** 需要读写的工作区，授予 (OI)(CI)(RX,W)；`writable: false` 时只授 (OI)(CI)(RX)。 */
+  /**
+   * 需要读写的工作区，授予 (OI)(CI)(M)（Modify = RX,W,D，含 DELETE，可移动/删除）；
+   * `writable: false` 时只授 (OI)(CI)(RX)。
+   *
+   * 不能只授 `(OI)(CI)(RX,W)`：`W` 不含 DELETE，容器内连自己新建的文件也
+   * 删不掉、移不动（Delete/Move 都报 Access denied），只能退回复制并留下原件
+   * （2026-12-22 现场）。只给 DELETE、不给 FILE_DELETE_CHILD，父目录本身与
+   * 断继承保护的 `.git` 仍不可写不可删。
+   */
   workspace: string
   /** 额外需要的只读目录（如 shell 可执行文件所在目录）。 */
   extraReadPaths?: readonly string[]
@@ -414,7 +422,7 @@ export async function createAppContainer(opts: AppContainerOptions): Promise<App
       granted.push(target)
     }
 
-    await grant(opts.workspace, opts.writable === false ? '(OI)(CI)(RX)' : '(OI)(CI)(RX,W)')
+    await grant(opts.workspace, opts.writable === false ? '(OI)(CI)(RX)' : '(OI)(CI)(M)')
     for (const p of opts.extraReadPaths ?? []) {
       // 额外读权限是增强，不是容器创建的前置。目录可能还不存在（从未 spill 过），
       // 那时 icacls 会以 exit 2「系统找不到指定的文件」失败。让这种情况把整个容器

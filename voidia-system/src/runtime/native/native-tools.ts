@@ -18,7 +18,7 @@
  */
 import { formatUnknownError } from '../../core/error-text.ts'
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs'
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { isWithin, realpathBestEffort, resolveWorkspacePath } from '../../authority/index.ts'
 import {
   atomicWriteFile,
@@ -41,7 +41,18 @@ import {
 import { fetchPublicDocument } from '../tools/web-fetch.ts'
 import { resultLimit } from '../tools/web-http.ts'
 import type { WebSearchProvider } from '../tools/web-search-free.ts'
-import { createZemaxReadonlyTool, readZemaxReadonlyConfig } from './zemax-readonly.ts'
+import { createZemaxReadonlyTool, readZemaxReadonlyConfig, ZEMAX_READONLY_CONFIG_FILE } from './zemax-readonly.ts'
+import { createZemaxDesignTool, readZemaxDesignConfig, ZEMAX_DESIGN_CONFIG_FILE } from './zemax-design.ts'
+
+export interface HostBridgeStatus {
+  id: string
+  title: string
+  toolName: string
+  state: 'active' | 'disabled' | 'unavailable'
+  configFile: string
+  allowRun?: boolean
+  reason?: string
+}
 
 const DEFAULT_PWSH_TIMEOUT_MS = 60_000
 const MAX_PWSH_TIMEOUT_MS = 300_000
@@ -98,6 +109,11 @@ export interface BuiltinNativeToolsDeps {
   /** M3 复检：local-only 根命中时打锁；读写/扫描工具共用同一判定。 */
   isLocalOnlyPath?: (absPath: string) => boolean
   markSessionLocalOnly?: (sessionId: string, source: string) => void
+  /** voidia.config.json tools.hostBridges：启用开关与 allowRun 覆层（重启生效）。 */
+  hostBridgeConfig?: {
+    zemaxReadonly?: { enabled?: boolean; legacyConfigFallback?: boolean }
+    zemaxDesign?: { enabled?: boolean; legacyConfigFallback?: boolean; allowRun?: boolean }
+  }
 }
 
 function resolveSafePath(
@@ -166,7 +182,9 @@ function parseGrepLinePath(line: string, fallbackFile: string, rootIsFile: boole
 
 export function createBuiltinNativeTools(deps: BuiltinNativeToolsDeps): {
   tools: NativeToolDefinition[]
+  hostBridges: HostBridgeStatus[]
   clearSession: (sessionId: string) => Promise<void>
+  stopShell: (sessionId: string) => Promise<void>
   dispose: () => Promise<void>
 } {
   const shells = new Map<string, ReturnType<typeof shell>>()
@@ -643,11 +661,27 @@ export function createBuiltinNativeTools(deps: BuiltinNativeToolsDeps): {
 
   // R1: only an owner-created dataRoot config file can add this tool. Invalid
   // or disabled config fails closed (tool absent), not a half-open entry.
+  const hostBridges: HostBridgeStatus[] = []
+  const readonlyBridgeConfig = deps.hostBridgeConfig?.zemaxReadonly
+  const designBridgeConfig = deps.hostBridgeConfig?.zemaxDesign
   let zemaxReadonly: ReturnType<typeof createZemaxReadonlyTool> | undefined
   if (deps.dataRoot !== undefined) {
+    const cfgPath = join(deps.dataRoot, ZEMAX_READONLY_CONFIG_FILE)
+    if (readonlyBridgeConfig?.enabled === false) {
+      hostBridges.push({
+        id: 'zemax-readonly', title: 'Zemax 只读桥接', toolName: 'zemax_readonly',
+        state: 'disabled', configFile: ZEMAX_READONLY_CONFIG_FILE,
+        reason: '所有者配置已停用（tools.hostBridges.zemaxReadonly.enabled=false）',
+      })
+    } else {
     const loaded = readZemaxReadonlyConfig(deps.dataRoot)
-    if (loaded.error !== undefined) console.warn(`[voidia] zemax_readonly disabled (owner config invalid): ${loaded.error}`)
-    if (loaded.config !== undefined) {
+    if (loaded.error !== undefined) {
+      console.warn(`[voidia] zemax_readonly disabled (owner config invalid): ${loaded.error}`)
+      hostBridges.push({
+        id: 'zemax-readonly', title: 'Zemax 只读桥接', toolName: 'zemax_readonly',
+        state: 'unavailable', configFile: ZEMAX_READONLY_CONFIG_FILE, reason: loaded.error,
+      })
+    } else if (loaded.config !== undefined) {
       try {
         zemaxReadonly = createZemaxReadonlyTool({
           dataRoot: deps.dataRoot,
@@ -656,25 +690,115 @@ export function createBuiltinNativeTools(deps: BuiltinNativeToolsDeps): {
           config: loaded.config,
         })
         tools.push(zemaxReadonly.tool)
+        hostBridges.push({
+          id: 'zemax-readonly', title: 'Zemax 只读桥接', toolName: 'zemax_readonly',
+          state: 'active', configFile: ZEMAX_READONLY_CONFIG_FILE,
+        })
       } catch (err) {
-        console.warn(`[voidia] zemax_readonly disabled (config rejected): ${formatUnknownError(err)}`)
+        const reason = formatUnknownError(err)
+        console.warn(`[voidia] zemax_readonly disabled (config rejected): ${reason}`)
+        hostBridges.push({
+          id: 'zemax-readonly', title: 'Zemax 只读桥接', toolName: 'zemax_readonly',
+          state: 'unavailable', configFile: ZEMAX_READONLY_CONFIG_FILE, reason,
+        })
       }
+    } else {
+      hostBridges.push({
+        id: 'zemax-readonly', title: 'Zemax 只读桥接', toolName: 'zemax_readonly',
+        state: 'disabled', configFile: ZEMAX_READONLY_CONFIG_FILE,
+        reason: existsSync(cfgPath) ? '配置文件已禁用' : `未配置 ${ZEMAX_READONLY_CONFIG_FILE}`,
+      })
+    }
+    }
+  }
+
+  let zemaxDesign: ReturnType<typeof createZemaxDesignTool> | undefined
+  if (deps.dataRoot !== undefined) {
+    const cfgPath = join(deps.dataRoot, ZEMAX_DESIGN_CONFIG_FILE)
+    if (designBridgeConfig?.enabled === false) {
+      hostBridges.push({
+        id: 'zemax-design', title: 'Zemax 光学设计', toolName: 'zemax_design',
+        state: 'disabled', configFile: ZEMAX_DESIGN_CONFIG_FILE,
+        reason: '所有者配置已停用（tools.hostBridges.zemaxDesign.enabled=false）',
+      })
+    } else {
+    const loadedDesign = readZemaxDesignConfig(deps.dataRoot)
+    if (loadedDesign.error !== undefined) {
+      console.warn(`[voidia] zemax_design disabled (owner config invalid): ${loadedDesign.error}`)
+      hostBridges.push({
+        id: 'zemax-design', title: 'Zemax 光学设计', toolName: 'zemax_design',
+        state: 'unavailable', configFile: ZEMAX_DESIGN_CONFIG_FILE, reason: loadedDesign.error,
+      })
+    } else if (loadedDesign.config !== undefined) {
+      const effectiveAllowRun = designBridgeConfig?.allowRun ?? loadedDesign.config.allowRun
+      try {
+        zemaxDesign = createZemaxDesignTool({
+          dataRoot: deps.dataRoot,
+          workspace: deps.workspace,
+          protectedRoots: deps.protectedRoots,
+          config: { ...loadedDesign.config, allowRun: effectiveAllowRun },
+        })
+        tools.push(zemaxDesign.tool)
+        hostBridges.push({
+          id: 'zemax-design', title: 'Zemax 光学设计', toolName: 'zemax_design',
+          state: 'active', configFile: ZEMAX_DESIGN_CONFIG_FILE, allowRun: effectiveAllowRun,
+        })
+      } catch (err) {
+        const reason = formatUnknownError(err)
+        console.warn(`[voidia] zemax_design disabled (config rejected): ${reason}`)
+        hostBridges.push({
+          id: 'zemax-design', title: 'Zemax 光学设计', toolName: 'zemax_design',
+          state: 'unavailable', configFile: ZEMAX_DESIGN_CONFIG_FILE, reason,
+        })
+      }
+    } else {
+      hostBridges.push({
+        id: 'zemax-design', title: 'Zemax 光学设计', toolName: 'zemax_design',
+        state: 'disabled', configFile: ZEMAX_DESIGN_CONFIG_FILE,
+        reason: existsSync(cfgPath) ? '配置文件已禁用' : `未配置 ${ZEMAX_DESIGN_CONFIG_FILE}`,
+      })
+    }
     }
   }
 
   return {
     tools,
+    hostBridges,
     async clearSession(sessionId: string) {
       observedBySession.delete(sessionId)
-      if (zemaxReadonly !== undefined) await zemaxReadonly.clearSession(sessionId).catch(() => undefined)
+      if (zemaxReadonly !== undefined) {
+        await zemaxReadonly.clearSession(sessionId).catch((err) => {
+          console.warn(`[voidia] zemax_readonly clearSession failed (${sessionId}): ${formatUnknownError(err)}`)
+        })
+      }
+      if (zemaxDesign !== undefined) {
+        await zemaxDesign.clearSession(sessionId).catch((err) => {
+          console.warn(`[voidia] zemax_design clearSession failed (${sessionId}): ${formatUnknownError(err)}`)
+        })
+      }
       const s = shells.get(sessionId)
       if (s !== undefined) {
         shells.delete(sessionId)
         try { await s.stop() } catch { /* ignore */ }
       }
     },
+    async stopShell(sessionId: string) {
+      const s = shells.get(sessionId)
+      if (s !== undefined) {
+        try { await s.stop() } catch { /* ignore */ }
+      }
+    },
     async dispose() {
-      if (zemaxReadonly !== undefined) await zemaxReadonly.dispose().catch(() => undefined)
+      if (zemaxReadonly !== undefined) {
+        await zemaxReadonly.dispose().catch((err) => {
+          console.warn(`[voidia] zemax_readonly dispose failed: ${formatUnknownError(err)}`)
+        })
+      }
+      if (zemaxDesign !== undefined) {
+        await zemaxDesign.dispose().catch((err) => {
+          console.warn(`[voidia] zemax_design dispose failed: ${formatUnknownError(err)}`)
+        })
+      }
       observedBySession.clear()
       for (const s of shells.values()) {
         try { await s.stop() } catch { /* ignore */ }

@@ -28,6 +28,8 @@ export interface ChoiceProps {
   mutate: Mutate
   dismissPalette: () => void
   focusInput: () => void
+  modelMenuSignal?: number
+  onModelMenuChange?: (open: boolean) => void
 }
 
 export function modelRoute(model:ModelState | undefined, sessionId:string) {
@@ -40,13 +42,14 @@ export function modelRoute(model:ModelState | undefined, sessionId:string) {
   return {current,active,url,local,label}
 }
 
-export function ComposerChoices({ sessionId, model, catalog, refreshProjects, disabled, mutate, dismissPalette, focusInput }: ChoiceProps) {
+export function ComposerChoices({ sessionId, model, catalog, refreshProjects, disabled, mutate, dismissPalette, focusInput, modelMenuSignal = 0, onModelMenuChange }: ChoiceProps) {
   const [menu, setMenu] = useState<Menu>()
   const [dialog, setDialog] = useState<Provider | 'new'>()
   const [filter, setFilter] = useState('')
   const [error, setError] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const popup = useRef<HTMLDivElement>(null)
+  const lastModelSignal = useRef(modelMenuSignal)
   const {current,active,url,local} = modelRoute(model,sessionId)
   const effort = current?.reasoningEffort
   const levels = (current?.efforts || []).filter(e=>Object.hasOwn(effortNames,e))
@@ -63,19 +66,44 @@ export function ComposerChoices({ sessionId, model, catalog, refreshProjects, di
   const filtered = query ? names.filter(n=>(n || '未归类').toLowerCase().includes(query)) : names
 
   useEffect(()=>{
+    onModelMenuChange?.(menu==='model')
+  },[menu,onModelMenuChange])
+  useEffect(()=>{
+    if (modelMenuSignal === lastModelSignal.current) return
+    lastModelSignal.current = modelMenuSignal
+    if (disabled) return
+    dismissPalette()
+    setFilter('')
+    setError('')
+    setMenu(m => m === 'model' ? undefined : 'model')
+  },[modelMenuSignal,disabled,dismissPalette])
+  useEffect(()=>{
     if (!menu) return
     const dismiss = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) setMenu(undefined)
+      const target = e.target as Element | null
+      if (!root.current?.contains(target) && !target?.closest?.('.route-label')) setMenu(undefined)
+    }
+    const onEscape = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+      const target = e.target as Element | null
+      if (target?.closest?.('.route-label')) {
+        e.preventDefault()
+        setMenu(undefined)
+        setDialog(undefined)
+        focusInput()
+      }
     }
     document.addEventListener('pointerdown',dismiss)
     document.addEventListener('focusin',dismiss)
+    document.addEventListener('keydown',onEscape)
     const first = popup.current?.querySelector<HTMLElement>('input, [aria-pressed=true]') ?? popup.current?.querySelector('button')
     first?.focus()
     return ()=>{
       document.removeEventListener('pointerdown',dismiss)
       document.removeEventListener('focusin',dismiss)
+      document.removeEventListener('keydown',onEscape)
     }
-  },[menu])
+  },[menu,focusInput])
   function toggle(next: Menu) {
     dismissPalette()
     setFilter('')

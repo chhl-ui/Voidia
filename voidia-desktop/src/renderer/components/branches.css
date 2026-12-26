@@ -1,0 +1,178 @@
+/* Session and branch navigation stays in screen space. */
+.syn-branch-bar, .syn-branch-list, .syn-branch-bar button, .syn-action-row, .syn-action-row button,
+.syn-branch-info, .syn-turn-links button, .syn-compare-title, .syn-track-meta, .syn-merge-path {
+  display:flex; align-items:center; min-width:0; gap:6px
+}
+.syn-branch-bar {
+  flex:none; padding:5px 12px; font-size:12px; background:var(--surface); color:var(--ink-2);
+  border-bottom:1px solid var(--line); gap:10px
+}
+.syn-branch-bar button { flex:none; border-radius:6px; min-height:27px; padding:3px 8px; white-space:nowrap }
+.syn-branch-bar button:hover, .syn-density[aria-pressed=true], .syn-turn-links button:hover {
+  color:var(--accent); background:var(--accent-faint)
+}
+.syn-branch-bar b { font-weight:550 }
+.syn-branch-bar svg, .syn-action-row svg { flex:none }
+.syn-branch-bar .syn-compare-trigger { max-width:32%; padding-left:4px; color:var(--accent) }
+.syn-compare-trigger span { color:var(--ink-2); font-variant-numeric:tabular-nums }
+.syn-compare-trigger .syn-session-title { border-left:1px solid var(--line-strong); padding-left:8px }
+.syn-compare-trigger:has(.syn-session-title) b { flex:none; max-width:34% }
+.syn-branch-access { margin-bottom:12px; font-size:12px }
+.syn-branch-access summary { cursor:pointer; color:var(--ink-2); margin-bottom:6px }
+.syn-empty {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:12px; color:var(--ink-3); font-size:14px
+}
+.syn-empty svg { color:var(--accent) }
+.syn-legend, .syn-legend span { display:flex; gap:6px; align-items:center }
+.syn-legend {
+  position:absolute; left:15px; bottom:19px; gap:14px; font-size:12px; color:var(--ink-2); pointer-events:none;
+  background:#ffffffeb; padding:4px 9px; border-radius:6px
+}
+.syn-legend i { width:17px; border-top:2px solid #8ba59b }
+.syn-legend span:nth-child(2) i { height:7px; border-top:0; border-bottom:2px solid #3868aa; border-left:2px solid #3868aa; border-radius:0 0 0 5px }
+.syn-legend span:last-child:nth-child(3) i { border-top:2px dashed #8554a2 }
+.syn-branch-list { flex:1; overflow-x:auto; gap:4px; scrollbar-width:thin; padding-left:9px; border-left:1px solid var(--line) }
+.syn-branch-list button { max-width:185px; border:1px solid transparent; color:var(--tone) }
+.syn-branch-list button[aria-pressed=true], .syn-branch-list button:hover {
+  background:color-mix(in srgb,var(--tone) 8%,white); border-color:color-mix(in srgb,var(--tone) 25%,white); color:var(--tone)
+}
+.syn-branch-list i {
+  flex:none; width:8px; height:8px; border-radius:50%; background:var(--tone);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--tone) 10%,transparent)
+}
+.syn-branch-list span { opacity:.85; font-variant-numeric:tabular-nums; font-size:11px }
+.syn-branch-bar .syn-density { border:1px solid var(--line) }
+.syn-stage { min-width:0; min-height:0; background-size:22px 22px; background-image:radial-gradient(circle,#ccdad4 .85px, transparent 1px) }
+.syn-card[data-lane] {
+  border-color:color-mix(in srgb,var(--tone) 32%,white); border-left:4px solid var(--tone);
+  box-shadow:0 3px 8px #18342d0a
+}
+.syn-card[data-lane] .syn-card-head { background:color-mix(in srgb,var(--tone) 7%,white); border-bottom-color:color-mix(in srgb,var(--tone) 14%,white) }
+.syn-card[data-lane] .syn-card-head :is(svg,b), .syn-from { color:var(--tone) }
+.syn-card-head .syn-from { max-width:48%; font-size:clamp(12px,11px / var(--syn-zoom),16px) }
+.syn-card-head button.syn-badge { min-width:22px; min-height:20px; font-size:12px; background:white; border:1px solid var(--line); color:var(--tone) }
+.syn-card-head button.syn-badge:hover { background:var(--tone); color:white }
+.syn-card[data-frozen=true] { --tone:#536983 !important; background:#f4f8fc }
+.syn-card[data-frozen=true] .syn-badge { background:#e3ebf5; color:var(--tone) }
+.syn-card[data-node-kind=branch_start] { border-style:dashed; border-width:1.5px; cursor:pointer }
+.syn-card[data-node-kind=branch_start] :is(.syn-card-head,.syn-card-body) { cursor:pointer }
+.syn-card[data-lane][data-selected=true] { opacity:1; box-shadow:0 0 0 2px var(--tone),0 7px 18px #28433f1a; z-index:4 }
+.syn-card[data-halo=dim] { opacity:.54 }
+.syn-card[data-halo=active]:not([data-selected=true]) { box-shadow:0 0 0 1px #0d948850 }
+.syn-root[data-compact=true] .syn-card[data-node-kind=turn] .q, .syn-card[data-node-kind=branch_start] .q {
+  margin:0; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3
+}
+.syn-root[data-compact=true] .syn-card[data-node-kind=turn] .syn-card-body { padding-block:4px; overflow:hidden }
+.syn-root[data-compact=true] .syn-card[data-node-kind=turn] .syn-card-head { padding-block:4px }
+.syn-root[data-compact=true] .syn-card[data-node-kind=turn] .q { font-size:clamp(13px,12px / var(--syn-zoom),17px); line-height:1.25 }
+.syn-edge-trunk { stroke:#8ba59b }
+.syn-edge-fork { stroke-width:2.5; stroke-dasharray:none }
+.syn-edge-synthesis { stroke:#8554a2; stroke-width:2.5; stroke-dasharray:6 4 }
+.syn-edge-synthesis.syn-edge-halo { stroke:#8554a2 !important }
+.syn-edge-trunk, .syn-edge-synthesis, .syn-edge-fork { fill:none; stroke-linecap:round }
+.syn-inspector-head { font-size:13px; padding:10px 13px; color:var(--ink) }
+.syn-inspector-head button { color:var(--ink-2); font-size:12px }
+.syn-inspector-body { font-size:13px; padding:12px 14px; line-height:1.65 }
+.syn-branch-info { font-size:12px; color:var(--accent); margin-bottom:10px; flex-wrap:wrap }
+.syn-branch-info span { background:var(--accent-faint); padding:1px 7px; border-radius:4px }
+.syn-branch-info button { margin-left:auto; font-size:12px }
+.syn-turn-links { padding-bottom:9px; margin-bottom:11px; border-bottom:1px solid var(--line) }
+.syn-turn-links button { width:100%; padding:4px 6px; border-radius:5px; font-size:12px }
+.syn-turn-links span { color:var(--ink-3); min-width:3.5em; text-align:left }
+.syn-turn-links b { font-weight:550; margin-right:auto }
+.syn-turn-links svg { flex:none; color:var(--ink-3) }
+.syn-inspector-actions { background:white; gap:6px; padding:10px 12px }
+.syn-inspector-actions small { font-size:12px; color:var(--ink-2) }
+.syn-action-row { flex-wrap:wrap; gap:5px }
+.syn-action-row input { flex:1; font-size:12px }
+.syn-action-row button {
+  flex:1; font-size:12px; border:1px solid var(--line); border-radius:6px; gap:4px; white-space:nowrap;
+  color:var(--ink-2); padding:6px; min-height:31px; justify-content:center
+}
+.syn-action-row button:hover, .syn-action-row button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:var(--accent-faint) }
+.syn-action-row .syn-emphasis { background:var(--accent); color:white; border-color:var(--accent) }
+
+/* Modal branch operations keep the currently selected sources in view. */
+dialog.syn-operation, dialog.syn-compare { font-size:13px; max-height:92vh; box-shadow:0 14px 60px #153e3424 }
+dialog.syn-operation { width:min(455px,92vw); overflow:auto; padding:22px }
+.syn-operation form { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.syn-operation header,.syn-compare>header { justify-content:start; gap:9px }
+.syn-operation h2,.syn-compare h2 { font-size:17px; font-weight:600 }
+.syn-operation header>svg,.syn-compare>header>svg { color:var(--accent); flex:none }
+.syn-operation header button,.syn-compare header button:last-child { margin-left:auto }
+.syn-operation input[type=text], .syn-operation input[name=branch], .syn-operation textarea {
+  display:block; width:100%; margin-top:7px; font-size:14px; padding:9px 10px;
+  border:1px solid var(--line-strong); border-radius:7px; resize:vertical
+}
+.syn-operation small { font-size:12px; font-weight:400; color:var(--ink-3) }
+.syn-operation .syn-tier-switch { justify-self:start }
+.syn-operation .syn-tier-switch button { font-size:13px; padding:6px 13px }
+.syn-operation footer { gap:8px }
+.syn-source { background:var(--surface-2); padding:12px; border-radius:8px }
+.syn-source p { margin-top:4px }
+.syn-merge-path b { color:var(--accent); font-weight:600 }
+.syn-merge-path :is(span,svg,b:last-of-type) { flex:none }
+.syn-merge-path span { margin-left:auto; color:var(--ink-3) }
+.syn-merge-answers { display:grid; max-height:28vh; overflow:auto; gap:6px }
+.syn-merge-answers label {
+  display:flex; gap:10px; padding:10px 12px; align-items:baseline; border:1px solid var(--line); border-radius:8px; cursor:pointer
+}
+.syn-merge-answers input { flex:none; accent-color:var(--accent) }
+.syn-merge-answers label:has(input:checked) { border-color:#9bc3b4; background:var(--accent-faint) }
+.syn-merge-answers small { display:block; margin-top:3px; color:var(--ink-2) }
+
+/* Separate scroll surfaces avoid any shared selection, wires or editing. */
+dialog.syn-compare { padding:0; width:min(1040px,94vw) }
+.syn-compare>header { padding:13px 20px; border-bottom:1px solid var(--line) }
+.syn-compare>header span { padding-left:10px; border-left:1px solid var(--line); color:var(--ink-2); white-space:nowrap }
+.syn-compare-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); height:min(70vh,642px); background:var(--line); gap:1px }
+.syn-compare-grid>section { display:flex; flex-direction:column; background:white; min-height:0; padding:16px 18px 0 }
+.syn-compare-title { min-height:34px; gap:10px; white-space:nowrap }
+.syn-compare-title span { padding:3px 7px; border-radius:5px; font-size:12px; color:var(--accent); background:var(--accent-faint) }
+.syn-compare-title b { font-size:15px }
+.syn-compare-title select { flex:1; padding:5px 8px; font-weight:550 }
+.syn-track-meta { justify-content:space-between; font-size:12px; color:var(--ink-3); padding:7px 0 13px; border-bottom:1px solid var(--line) }
+.syn-track-meta button { margin-left:8px; color:var(--accent) }
+.syn-track-scroll, .syn-past-turns { overflow:auto; overscroll-behavior:contain; flex:1; min-height:0 }
+.syn-track { position:relative; margin-top:8px }
+.syn-track svg { position:absolute; top:0; left:0 }
+.syn-track button { width:100%; padding:8px 12px; text-align:left; border-radius:8px; height:100px; display:grid; align-content:center; gap:4px }
+.syn-track button:is(:hover,[aria-expanded=true]) { background:color-mix(in srgb,var(--tone) 6%,white) }
+.syn-track :is(b,span,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.syn-track small { font-size:12px; color:var(--tone); font-weight:600 }
+.syn-track span { color:var(--ink-2) }
+.syn-track b { font-size:14px; font-weight:600 }
+.syn-track-detail { border-top:1px solid var(--line); padding:9px 0 15px; max-height:36%; overflow:auto; overflow-wrap:anywhere }
+.syn-track-detail header { margin-bottom:5px; color:var(--accent); flex-wrap:wrap }
+.syn-past-turns section { padding:12px 0; border-bottom:1px solid var(--line) }
+.syn-past-turns p, .syn-track-detail p { white-space:pre-wrap; margin-top:5px; overflow-wrap:anywhere }
+.syn-compare-status { color:var(--ink-3); text-align:center; padding:46px 8px }
+@container (width < 820px) {
+  .syn-session-title, .syn-body:has(.syn-inspector) .syn-legend { display:none }
+  .syn-compare-trigger:has(.syn-session-title) b { flex:initial; max-width:none }
+  .syn-branch-bar { padding:4px 8px; gap:5px }
+  .syn-branch-bar button { padding-inline:6px }
+  .syn-branch-list { padding-left:5px }
+  .syn-compare-trigger>svg:last-child { display:none }
+  .syn-token-bar { max-width:100%; flex-wrap:wrap; gap:3px; font-size:11px }
+  .syn-token-bar .dropped { max-width:100%; overflow-wrap:anywhere }
+}
+@container (width < 640px) {
+  .syn-legend { display:none }
+  .syn-inspector { height:46% }
+  .syn-inspector-actions { padding:6px 9px; align-items:center }
+  .syn-action-row { flex:1 0 auto }
+  .syn-action-row button { padding:4px 6px }
+  .syn-action-row svg { display:none }
+  .syn-inspector-head { padding:6px 10px }
+  .syn-inspector-body { padding:6px 10px }
+  .syn-branch-list button { max-width:min(150px,90%) }
+  .syn-branch-bar .syn-compare-trigger { max-width:36% }
+  .syn-draw-tools { flex-wrap:nowrap; max-width:100%; overflow:auto; scrollbar-width:thin; white-space:nowrap }
+  .syn-draw-tools button { flex:none }
+}
+@container (width < 430px) {
+  .syn-branch-bar .syn-compare-trigger b { display:none }
+  .syn-token-bar:not(:has(.dropped)) { display:none }
+}

@@ -1,5 +1,7 @@
 # M4 · FIELD GRID 冷灰白点阵重构 — 实现与验证记录
 
+> **历史档案（2026-12-16）**：本页记录已冻结的 `renderer/pixel/` FIELD GRID 点阵工作台，不是当前桌面。当前默认入口是 `src/renderer/` 的 React 工作台，现行设计见 [DESIGN.md](../../DESIGN.md)，操作说明见 [desktop-workspace.md](./desktop-workspace.md)，旧设计稿见 [legacy-field-grid-DESIGN.md](./legacy-field-grid-DESIGN.md)。
+
 日期：2026-12-16。分支：`m4/design-context`（工作树改动，未提交）。本轮按博士的六项动效与视觉要求重构默认桌面 `renderer/pixel/`；旧 `renderer/workbench/` 和旧主题仍保留为冻结入口。
 
 ## 1. 设计落点

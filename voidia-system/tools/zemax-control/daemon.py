@@ -4,7 +4,7 @@
 1. 所有 ZOS-API / .NET 调用严格在创建连接的同一主线程串行执行，杜绝跨线程崩溃；
 2. 仅绑定 127.0.0.1 随机空闲端口 + 32 字节一次性 Bearer Token，listen 成功后原子发布端点；
 3. 退出严格逆序：先删端点 -> 停 HTTP -> 释放 ZOS 句柄；绝不 taskkill 用户既有 OpticStudio GUI；
-4. 写路径收敛在允许工作目录（默认 C:\\prts-workspace 与临时目录），严禁覆盖 Samples 或安装目录。
+4. 写路径收敛在允许工作目录（默认 C:\\voidia-workspace 与临时目录；显式传入 --allow-write-root 时仅限传入目录），严禁覆盖 Samples 或安装目录。
 """
 
 from __future__ import annotations
@@ -29,9 +29,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
-DEFAULT_WORKSPACE = r"C:\prts-workspace"
+DEFAULT_WORKSPACE = r"C:\voidia-workspace"
 DEFAULT_ENDPOINT_PATH = os.path.join(DEFAULT_WORKSPACE, ".zemax-daemon.endpoint.json")
 MAX_CAPTURE_CHARS = 64 * 1024
+MAX_REQUEST_BODY_BYTES = 1024 * 1024
+MAX_ERROR_CHARS = 16 * 1024
 
 FORBIDDEN_WRITE_SUBSTRINGS = (
     os.path.normcase(r"\Zemax\Samples"),
@@ -153,13 +155,114 @@ class ZemaxDaemonState:
             raise RuntimeError("当前没有打开的光学系统，请先执行 open 或 new")
         return self.system
 
+    @staticmethod
+    def _tool_type_name(tool: Any) -> str:
+        if tool is None:
+            return ""
+        try:
+            return str(tool.GetType().Name)
+        except Exception:
+            return type(tool).__name__
+
+    @staticmethod
+    def _same_tool(a: Any, b: Any) -> bool:
+        if a is b:
+            return True
+        if a is None or b is None:
+            return False
+        # pythonnet wraps the same .NET ISystemTool in a fresh Python proxy on each property read;
+        # `is` returns False even when both wrap the identical COM/Remoting instance.
+        try:
+            if hasattr(a, "Equals"):
+                return bool(a.Equals(b))
+        except Exception:
+            pass
+        try:
+            return bool(a == b)
+        except Exception:
+            return False
+
+    @staticmethod
+    def _current_tool_of(sys_obj: Any) -> Any:
+        if sys_obj is None:
+            return None
+        try:
+            tools = getattr(sys_obj, "tools", None)
+            if tools is None:
+                return None
+            return getattr(tools, "CurrentTool", None)
+        except Exception:
+            return None
+
+    @classmethod
+    def _describe_current_tool(cls, sys_obj: Any) -> dict[str, Any] | None:
+        tool = cls._current_tool_of(sys_obj)
+        if tool is None:
+            return None
+        info: dict[str, Any] = {"type": cls._tool_type_name(tool)}
+        for attr, key in (("IsRunning", "is_running"), ("CanCancel", "can_cancel"), ("Progress", "progress")):
+            try:
+                info[key] = getattr(tool, attr)
+            except Exception:
+                pass
+        return info
+
+    @classmethod
+    def _close_tool(cls, tool: Any) -> dict[str, Any]:
+        cancelled = False
+        closed = False
+        err: str | None = None
+        try:
+            is_running = bool(getattr(tool, "IsRunning", False))
+        except Exception:
+            is_running = False
+        if is_running:
+            try:
+                can_cancel = bool(getattr(tool, "CanCancel", True))
+            except Exception:
+                can_cancel = True
+            if can_cancel and hasattr(tool, "Cancel"):
+                try:
+                    tool.Cancel()
+                    cancelled = True
+                    deadline = time.time() + 5.0
+                    while time.time() < deadline:
+                        try:
+                            if not bool(getattr(tool, "IsRunning", False)):
+                                break
+                        except Exception:
+                            break
+                        time.sleep(0.05)
+                except Exception as exc:
+                    err = f"cancel failed: {exc}"
+        if hasattr(tool, "Close"):
+            try:
+                res = tool.Close()
+                closed = True if res is None else bool(res)
+            except Exception as exc:
+                err = f"{err}; close failed: {exc}" if err else f"close failed: {exc}"
+        out: dict[str, Any] = {"type": cls._tool_type_name(tool), "cancelled": cancelled, "closed": closed}
+        if err:
+            out["error"] = err
+        return out
+
+    def close_current_tool(self) -> dict[str, Any]:
+        sys_obj = self._require_system()
+        tool = self._current_tool_of(sys_obj)
+        if tool is None:
+            return {"ok": True, "had_tool": False}
+        info = self._close_tool(tool)
+        return _sanitize_json({"ok": bool(info.get("closed")), "had_tool": True, **info})
+
     def health(self) -> dict[str, Any]:
         sys_info = None
+        current_tool = None
         if self.system is not None:
             try:
                 sys_info = self.system.get_info()
             except Exception as exc:
                 sys_info = {"error": str(exc)}
+            current_tool = self._describe_current_tool(self.system)
         return _sanitize_json({
             "ok": True,
             "connected": bool(self.conn is not None and self.conn.is_connected()),
@@ -171,6 +274,7 @@ class ZemaxDaemonState:
             "requests": self.request_count,
             "connection": self.connect_info,
             "system": sys_info,
+            "current_tool": current_tool,
         })
 
     def open_file(self, path: str) -> dict[str, Any]:
@@ -191,6 +295,9 @@ class ZemaxDaemonState:
         if sys_mode not in ("Sequential", "NonSequential"):
             raise ValueError("sys_mode 仅允许 Sequential 或 NonSequential")
         if self.mode == "extension" and self.system is not None and hasattr(self.system.system, "New"):
+            cur_mode = str(getattr(self.system, "mode", "") or "")
+            if cur_mode and sys_mode not in cur_mode:
+                raise ValueError(f"extension 模式无法把当前 {cur_mode} 主系统直接新建为 {sys_mode}，请先在 GUI 切换模式")
             self.system.system.New(False)
         else:
             self.system = self.conn.create_new_system(sys_mode)
@@ -201,8 +308,9 @@ class ZemaxDaemonState:
             return {"ok": True, "closed": False, "note": "no active system"}
         if save:
             cur_file = str(getattr(self.system, "system_file", "") or "")
-            if cur_file:
-                self.path_policy.check_write(cur_file)
+            if not cur_file:
+                raise ValueError("当前系统尚未命名，请先执行 save <path.zmx> 或使用 save=False 关闭")
+            self.path_policy.check_write(cur_file)
         if self.mode == "extension":
             if save:
                 self.system.save()
@@ -245,11 +353,13 @@ class ZemaxDaemonState:
         row = int(payload["row"])
         lde = sys_obj.lde
         kwargs: dict[str, Any] = {}
-        for key in ("radius", "thickness", "semi_diameter"):
+        for key in ("radius", "thickness", "semi_diameter", "conic"):
             if payload.get(key) is not None:
                 kwargs[key] = float(payload[key])
         if payload.get("glass") is not None:
             kwargs["glass"] = str(payload["glass"])
+        if payload.get("comment") is not None:
+            kwargs["comment"] = str(payload["comment"])
         if kwargs:
             lde.set_surface(row, **kwargs)
         vars_map = payload.get("vars")
@@ -284,6 +394,7 @@ class ZemaxDaemonState:
 
         import zemax_control  # 延迟导入供热脚本直接使用 12 个模块
 
+        tool_before = self._current_tool_of(self.system)
         result_box: dict[str, Any] = {}
         env: dict[str, Any] = {
             "__name__": "__zemax_run__",
@@ -293,12 +404,14 @@ class ZemaxDaemonState:
             "zemax_control": zemax_control,
             "args": dict(args),
             "result": result_box,
+            "keep_tool": bool(args.get("keep_tool", False)),
         }
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
         t0 = time.perf_counter()
         ok = True
         error_text: str | None = None
+        auto_closed_tool: dict[str, Any] | None = None
         try:
             compiled = compile(source, filename, "exec")
             with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
@@ -308,7 +421,17 @@ class ZemaxDaemonState:
                 self.system = env["system"]
         except Exception:
             ok = False
-            error_text = traceback.format_exc()
+            tb = traceback.format_exc()
+            if len(tb) > MAX_ERROR_CHARS:
+                tb = "...[error truncated]\n" + tb[-MAX_ERROR_CHARS:]
+            error_text = tb
+        finally:
+            tool_after = self._current_tool_of(self.system)
+            keep_tool = bool(env.get("keep_tool")) or bool(args.get("keep_tool", False))
+            # Auto-close only tools newly opened in this call (unless keep_tool=True and no exception),
+            # so previously kept async/stashed tools are never killed by an unrelated polling call.
+            if tool_after is not None and not self._same_tool(tool_after, tool_before) and (not ok or not keep_tool):
+                auto_closed_tool = self._close_tool(tool_after)
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         out_s = stdout_buf.getvalue()
@@ -323,6 +446,7 @@ class ZemaxDaemonState:
             "stdout": out_s,
             "stderr": err_s,
             "result": env.get("result", result_box),
+            **({"auto_closed_tool": auto_closed_tool} if auto_closed_tool is not None else {}),
             **({"error": error_text} if error_text is not None else {}),
         })
 
@@ -429,7 +553,11 @@ class ZemaxDaemonServer:
 
             def _read_json_body(self) -> dict[str, Any]:
                 length = int(self.headers.get("Content-Length", "0") or "0")
-                if length <= 0:
+                if length < 0:
+                    raise ValueError("无效的 Content-Length")
+                if length > MAX_REQUEST_BODY_BYTES:
+                    raise ValueError(f"请求体超过上限 ({MAX_REQUEST_BODY_BYTES} bytes)")
+                if length == 0:
                     return {}
                 raw = self.rfile.read(length)
                 data = json.loads(raw.decode("utf-8"))
@@ -437,10 +565,10 @@ class ZemaxDaemonServer:
                     raise ValueError("JSON 请求体必须是对象")
                 return data
 
-            def _exec(self, fn: Callable[[], dict[str, Any]]) -> None:
+            def _exec(self, fn: Callable[[], dict[str, Any]], timeout_sec: float = 300.0) -> None:
                 try:
                     t0 = time.perf_counter()
-                    res = daemon.dispatch_on_main(fn)
+                    res = daemon.dispatch_on_main(fn, timeout_sec=timeout_sec)
                     if isinstance(res, dict) and "rpc_ms" not in res:
                         res = {**res, "rpc_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
                     self._send_json(200, res)
@@ -466,7 +594,14 @@ class ZemaxDaemonServer:
                 if parsed.path == "/inspect":
                     qs = parse_qs(parsed.query)
                     what = qs.get("what", ["summary"])[0]
-                    max_rows = int(qs.get("max_rows", ["100"])[0])
+                    try:
+                        max_rows = int(qs.get("max_rows", ["100"])[0])
+                    except ValueError:
+                        self._send_json(400, {"ok": False, "error": "max_rows 必须是整数"})
+                        return
+                    if max_rows < 1 or max_rows > 500:
+                        self._send_json(400, {"ok": False, "error": "max_rows 必须在 1..500 之间"})
+                        return
                     self._exec(lambda: daemon.state.inspect(what=what, max_rows=max_rows))
                     return
                 self._send_json(404, {"ok": False, "error": f"unknown route: {parsed.path}"})
@@ -504,8 +639,22 @@ class ZemaxDaemonServer:
                 if parsed.path == "/set-surface":
                     self._exec(lambda: daemon.state.set_surface(body))
                     return
+                if parsed.path == "/close-tool":
+                    self._exec(lambda: daemon.state.close_current_tool())
+                    return
                 if parsed.path == "/run":
-                    self._exec(lambda: daemon.state.run_script(body))
+                    raw_timeout = body.get("timeout_sec")
+                    timeout_sec = 300.0
+                    if raw_timeout is not None:
+                        try:
+                            timeout_sec = float(raw_timeout)
+                        except (TypeError, ValueError):
+                            self._send_json(400, {"ok": False, "error": "timeout_sec 必须是数字"})
+                            return
+                        if timeout_sec < 1.0 or timeout_sec > 3600.0:
+                            self._send_json(400, {"ok": False, "error": "timeout_sec 必须在 1..3600 之间"})
+                            return
+                    self._exec(lambda: daemon.state.run_script(body), timeout_sec=timeout_sec)
                     return
                 if parsed.path == "/shutdown":
                     self._send_json(200, {"ok": True, "stopping": True, "pid": os.getpid()})
@@ -606,7 +755,29 @@ class ZemaxDaemonServer:
         self.state.close_connection()
 
 
+def _drop_stdio_inheritance() -> None:
+    """阻止 ZOS 子进程继承守护进程 stdout/stderr 日志句柄。
+
+    cli.py 把日志重定向到 <endpoint>.log；ZOS-API 经 COM/.NET 启动的辅助进程
+    会继承可继承句柄并在守护进程退出后继续占用日志文件，导致会话目录无法清理。
+    """
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        import msvcrt
+
+        kernel32 = ctypes.windll.kernel32
+        for fd in (1, 2):
+            handle = msvcrt.get_osfhandle(fd)
+            if handle != -1:
+                kernel32.SetHandleInformation(ctypes.c_void_p(handle), 0x1, 0)
+    except Exception:
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _drop_stdio_inheritance()
     parser = argparse.ArgumentParser(description="Zemax 常驻 ZOS-API 守护进程")
     parser.add_argument("--mode", choices=("standalone", "extension"), default="standalone")
     parser.add_argument("--instance", type=int, default=0, help="extension 模式实例 ID（默认 0）")
@@ -623,9 +794,13 @@ def main(argv: list[str] | None = None) -> int:
     if pkg_parent not in sys.path:
         sys.path.insert(0, pkg_parent)
 
-    write_roots = [DEFAULT_WORKSPACE, tempfile.gettempdir()]
+    # When --allow-write-root is explicitly provided (e.g. by Voidia's host bridge),
+    # confine writes strictly to those roots instead of silently widening to the
+    # default workspace or system TEMP directory.
     if ns.allow_write_root:
-        write_roots.extend(ns.allow_write_root)
+        write_roots = list(ns.allow_write_root)
+    else:
+        write_roots = [DEFAULT_WORKSPACE, tempfile.gettempdir()]
 
     daemon = ZemaxDaemonServer(
         mode=ns.mode,

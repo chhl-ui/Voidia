@@ -1,5 +1,6 @@
 /** K3 守护进程：进程外停止保障 + 崩溃重启 + 所有者控制管道。 */
 import { formatUnknownError } from '../core/error-text.ts'
+import { resolveDataStorePath } from '../core/data-stores.ts'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -65,7 +66,7 @@ export class Supervisor {
 
   private constructor(config: SupervisorConfig) {
     this.config = config
-    this.dbPath = join(config.dataRoot, 'core.sqlite')
+    this.dbPath = resolveDataStorePath(config.dataRoot, 'core.sqlite')
     this.logsDir = join(config.dataRoot, 'logs')
     this.controlPipe = runtimePipeName()
     this.s2Ms = config.timeouts?.s2Ms ?? 5000

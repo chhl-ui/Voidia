@@ -1,6 +1,6 @@
 # M4-3 / B1 复盘：暴露的问题（2026-12-15）
 
-> **2026-12-15 整改后修订提示（历史复盘）**：本复盘保留当时发现的问题与原始事实。原 P0-1/P0-2 中“模型在沙箱内直调 CLI”的路径已由 R1–R3 替代：模型只调用 owner 启用的宿主工具 `zemax_readonly`，不再在 pwsh 里调 `zemax-cli`、写 Python 探测或自起 OpticStudio；旧直调技能已 retired。**这不是修好了 AppContainer 读 venv**——旧通用 CLI 仍留给用户，Voidia 专用路径已隔离。当前状态与 R4 挂账见 [B1 整改实施进度](C:/prts-system/docs/guides/m4-3-b1-remediation-progress-2026-12-15.md)。
+> **2026-12-15 整改后修订提示（历史复盘）**：本复盘保留当时发现的问题与原始事实。原 P0-1/P0-2 中“模型在沙箱内直调 CLI”的路径已由 R1–R3 替代：模型只调用 owner 启用的宿主工具 `zemax_readonly`，不再在 pwsh 里调 `zemax-cli`、写 Python 探测或自起 OpticStudio；旧直调技能已 retired。**这不是修好了 AppContainer 读 venv**——旧通用 CLI 仍留给用户，Voidia 专用路径已隔离。当前状态与 R4 挂账见 [B1 整改实施进度](./m4-3-b1-remediation-progress-2026-12-15.md)。
 >
 > **2026-12-15 后续定位**：本页 P0-4 / “已核实·推断·未知”中 `Start-Process OpticStudio` 的 cleanup unknown 当时未单变量复现；后续已复现、取得 HRESULT 并定位根因，且验证 `05b8970`/`d9a7290` 修复。见 [Start-Process OpticStudio 原始故障定位](m4-3-start-process-opticstudio-rootcause-2026-12-15.md)。本页历史状态不改写。
 

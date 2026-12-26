@@ -29,7 +29,7 @@ import {
   type OwnerUiSyncContext,
 } from '../owner/owner-ui-sync.ts'
 import { createStepCoordinator, type StepCoordinator } from '../execution/step-coordination.ts'
-import { buildTier1SnapshotFromMemory } from '../context/tier1-snapshot.ts'
+import { buildTier1SnapshotFromMemory, type Tier1Snapshot } from '../context/tier1-snapshot.ts'
 import { resolveTokenBudget } from '../context/token-budget.ts'
 import {
   isToolVisibleInProfile,
@@ -116,7 +116,10 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
   disposables.add('hooks', () => stepCoord.dispose(), 'stepCoord')
   const detachStepCoordDispose = host.hooks.on('session/disposed', (session: unknown) => {
     const sid = (session as { id?: unknown } | undefined)?.id
-    if (typeof sid === 'string' && sid !== '') stepCoord.clearSession(sid)
+    if (typeof sid === 'string' && sid !== '') {
+      stepCoord.clearSession(sid)
+      tier1IncludedBySession.delete(sid)
+    }
   })
   disposables.add('hooks', detachStepCoordDispose, 'detachStepCoordDispose')
   const detachStepCoordTurnEnd = host.hooks.on('session/event', (session: unknown, event: unknown) => {
@@ -142,6 +145,21 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
   disposables.add('hooks', detachStepCoordToolErr, 'detachStepCoordToolErr')
 
   const tier1IncludedBySession = new Map<string, Set<string>>()
+  disposables.add('hooks', () => tier1IncludedBySession.clear(), 'tier1IncludedBySession')
+  const activateTier1 = (sid: string, snap: Tier1Snapshot | null | undefined): void => {
+    if (snap?.localOnlyIds !== undefined && snap.localOnlyIds.length > 0) {
+      // 先锁会话再返回快照：快照随后会进入系统上下文，不能让它成为出境漏点。
+      authority.markSessionLocalOnly(sid, { source: `tier1:${snap.localOnlyIds.join(',')}` })
+    }
+    if (snap?.includedIds !== undefined) {
+      tier1IncludedBySession.set(sid, new Set([
+        ...snap.includedIds.factIds,
+        ...snap.includedIds.worldStateIds,
+        ...snap.includedIds.policyRuleIds,
+        ...snap.includedIds.obsIds,
+      ]))
+    }
+  }
   const buildTier1 = memory === undefined
     ? undefined
     : (sid: string) => {
@@ -150,18 +168,7 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
           includeObservations: true,
           personaScope: personaScopeForSession(sid),
         })
-        if (snap?.localOnlyIds !== undefined && snap.localOnlyIds.length > 0) {
-          // 先锁会话再返回快照：快照随后会进入系统上下文，不能让它成为出境漏点。
-          authority.markSessionLocalOnly(sid, { source: `tier1:${snap.localOnlyIds.join(',')}` })
-        }
-        if (snap?.includedIds !== undefined) {
-          tier1IncludedBySession.set(sid, new Set([
-            ...snap.includedIds.factIds,
-            ...snap.includedIds.worldStateIds,
-            ...snap.includedIds.policyRuleIds,
-            ...snap.includedIds.obsIds,
-          ]))
-        }
+        activateTier1(sid, snap)
         return snap
       }
   const ownerUiReceipts = createOwnerUiReceiptQueue()
@@ -189,6 +196,7 @@ export function wireContextAssembly(input: WireContextAssemblyInput): ContextAss
       estimateTier0Tokens: (_stepCtx, system, schemas) =>
         Math.ceil((system.length + JSON.stringify(schemas).length) / 2),
       ...(buildTier1 === undefined ? {} : { buildTier1 }),
+      onTier1Activated: activateTier1,
       lastCacheReadTokens: (sid) => lastCacheReadBySession.get(sid),
       ...(memory === undefined
         ? {}

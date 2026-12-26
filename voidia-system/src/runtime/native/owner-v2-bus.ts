@@ -8,7 +8,7 @@
  * - Pure projection: replaying or attaching existing journals never triggers side effects.
  */
 import { DatabaseSync } from 'node:sqlite'
-import { canonicalJson, sha256hex } from '../../chain/index.ts'
+import { canonicalJson, openSqliteDb, sha256hex } from '../../chain/index.ts'
 import type { Event } from '../../engine/contracts.ts'
 import type { SessionJournal } from './journal.ts'
 import { clipPreview } from './session-dag.ts'
@@ -35,6 +35,10 @@ export interface PendingApprovalDescriptor {
   argsDigest: string
   capabilities: readonly string[]
   reason: string
+  /** 审批卡提示（Phase 2）：最高风险级、是否可签授权、自动收窄范围。 */
+  riskTier?: string
+  grantable?: boolean
+  narrowedScope?: string
 }
 
 interface RawEventRow {
@@ -113,12 +117,9 @@ export class OwnerV2EventBus {
   #stmtSetMeta: ReturnType<DatabaseSync['prepare']>
 
   constructor(dbPath: string, opts: { initialEpoch?: number } = {}) {
-    this.#db = new DatabaseSync(dbPath)
+    this.#db = openSqliteDb(dbPath)
     try {
       this.#db.exec(`
-        PRAGMA journal_mode=WAL;
-        PRAGMA synchronous=FULL;
-        PRAGMA busy_timeout = 5000;
         CREATE TABLE IF NOT EXISTS owner_meta(
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL

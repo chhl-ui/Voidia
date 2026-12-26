@@ -21,7 +21,7 @@ import type { Call } from '../../engine/contracts.ts'
 import type { Authority } from '../../authority/index.ts'
 import type { TaskProgress } from './turn-progress.ts'
 import { registerLiveJournal } from '../execution/agent-turn.ts'
-import { DEFAULT_SUBTASK_ALLOWED_TOOLS } from '../workers/worker-policy.ts'
+import { DEFAULT_SUBTASK_ALLOWED_TOOLS, READONLY_SUBTASK_ALLOWED_TOOLS } from '../workers/worker-policy.ts'
 import type { McpRuntimeHandle } from '../boot/mcp-wiring.ts'
 import { attachNativeMcpServers } from './native-mcp.ts'
 import type { RuntimeHostSeam } from '../boot/host-seam.ts'
@@ -39,6 +39,13 @@ import { NativeCompactor } from './native-compactor.ts'
 import { project } from '../../engine/history.ts'
 import { createNativeHostServices } from './native-host-services.ts'
 import { createNativeToolRegistry } from './native-tool-registry.ts'
+import {
+  policyModeFromAppendEvent,
+  restoredPolicyFromEvents,
+  restoredSandboxModeFromEvents,
+  sandboxModeForPolicyScope,
+  type PolicyModePayload,
+} from './policy-mode.ts'
 
 import type {
   BranchRuntimePolicy,
@@ -61,7 +68,7 @@ import { createModelProviders } from '../providers/model-providers.ts'
 import { readVoidiaEnv } from '../../core/env-compat.ts'
 
 export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
-  const { dataRoot, workspace, credentials, sandboxBackend, prtsConfig } = options
+  const { dataRoot, workspace, credentials, sandboxBackend, prtsConfig, sessionPolicyStore } = options
   const nativeSessionsDir = join(dataRoot, 'native-sessions')
   let taskBinding: (sid: string) => { id: string; revision: number } | undefined = () => undefined
   let isWorker: (sid: string) => boolean = () => false
@@ -77,6 +84,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
   })
   let compactionCallbacks: NativeCompactionCallbacks = {}
   let branchPolicyResolver: ((sessionId: string, branchId: string) => BranchRuntimePolicy | null) | undefined
+  let draftReadonlyProvider: ((sessionId: string, branchId: string) => boolean) | undefined
   const activeBranchBySession = new Map<string, string>()
   const observedUsageBySession = new Map<string, { inputTokens: number; journalHead: number }>()
   const lastCompiledTokensBySession = new Map<string, number>()
@@ -113,6 +121,16 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
     }
     return null
   }
+
+  // Phase 1 只读叠压接线：分支只读（readonly-think）与草案只读锁进入策略快照，
+  // 由 PolicyEngine 第 2 层统一判定，并随 inheritFromParent 传给子会话。
+  sessionPolicyStore?.setBranchLayerResolver((sessionId) => {
+    const branchId = activeBranchBySession.get(sessionId) ?? 'main'
+    const layers: string[] = []
+    if (resolveBranchPolicyFor(sessionId, branchId)?.forkMode === 'readonly-think') layers.push('branch-readonly')
+    if (draftReadonlyProvider?.(sessionId, branchId) === true) layers.push('draft-readonly')
+    return layers
+  })
 
   // ---------------------------------------------------------------- Hooks & Event Bus
   const hooks = createNativeHookBus()
@@ -178,6 +196,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
     isLocalOnlyPath: (p) => localOnlyAccess?.isLocalOnlyPath(p) ?? false,
     markSessionLocalOnly: (sid, source) => { localOnlyAccess?.markSessionLocalOnly(sid, source) },
     pwshToolchainPaths: prtsConfig?.sandbox.toolchainPaths ?? [],
+    ...(prtsConfig?.tools.hostBridges === undefined ? {} : { hostBridgeConfig: prtsConfig.tools.hostBridges }),
     hooks,
     permits,
   })
@@ -297,7 +316,14 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
   // ---------------------------------------------------------------- Sessions (one actor and one scoped registry per live id)
   type OpenOptions = {
     sessionId: string
-    meta?: { cwd?: string; origin?: string; parentSession?: string; delegationDepth?: number }
+    meta?: {
+      cwd?: string
+      origin?: string
+      parentSession?: string
+      delegationDepth?: number
+      blindFanout?: boolean
+      context?: 'primary' | 'researcher' | 'coder' | 'analyst' | 'verifier' | 'background' | 'clock'
+    }
     agentOptions?: { provider?: string; model?: string; reasoningEffort?: string }
     setup?: (scope: { get(name: string): unknown }) => void
   }
@@ -323,7 +349,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
       try { fn(ev) } catch { /* observer error never breaks session lifecycle */ }
     }
   }
-  const primaryOnly = new Set(['voidia_fanout', 'voidia_subtask', 'voidia_explore_start', 'voidia_computer_use'])
+  const primaryOnly = new Set(['voidia_fanout', 'voidia_subtask', 'voidia_explore_start', 'voidia_computer_use', 'zemax_design'])
   function permits(sid: string, name: string) {
     const live = managedSessions.get(sid)
     if (live?.worker && primaryOnly.has(name)) return false
@@ -341,6 +367,10 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
     mkdirSync(nativeSessionsDir, { recursive: true })
     const file = join(nativeSessionsDir, sanitizeFileSlug(sid) + '.sqlite')
     const create = !existsSync(file)
+    const blind = opts.meta?.blindFanout === true
+    if (blind && (!create || opts.meta?.context !== 'verifier' || opts.meta.origin !== 'subagent')) {
+      throw Error('blind fanout requires a fresh verifier session')
+    }
     if (resume && create) throw Error('unknown native session')
     const journal = new SessionJournal(file, create)
     try {
@@ -353,6 +383,21 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
       if (worker && ((opts.meta?.delegationDepth ?? 1) !== 1 || (parent && (isWorker(parent) || managedSessions.get(parent)?.worker)))) {
         throw Error('invalid delegation depth')
       }
+      // Phase 1：恢复会话策略（policyMode 末条事件），子会话按父会话上限收窄继承。
+      if (sessionPolicyStore !== undefined) {
+        const restored = restoredPolicyFromEvents(journal.events())
+        sessionPolicyStore.setMode(sid, restored)
+        if (opts.meta?.context !== undefined) sessionPolicyStore.setContext(sid, opts.meta.context)
+        else if (sid.startsWith('voidia-clock-')) sessionPolicyStore.setContext(sid, 'clock')
+        if (worker && parent !== undefined && parent !== '') {
+          sessionPolicyStore.inheritFromParent(sid, parent)
+        }
+      }
+      const parentSnapshot = worker && parent !== undefined && parent !== ''
+        ? sessionPolicyStore?.snapshot(parent)
+        : undefined
+      const inheritedReadonly = parentSnapshot !== undefined
+        && (parentSnapshot.scope === 'readonly' || (parentSnapshot.readonlyLayers?.length ?? 0) > 0)
       let allow = saved?.allow ? new Set(saved.allow) : undefined
       let scoped = false
       const restrict = (filter: { allow: readonly string[] }) => {
@@ -363,8 +408,15 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
       }
       const localTools = { restrict, definitions: () => toolsService.definitions().filter(d => !allow || allow.has(d.name)) }
       opts.setup?.({ get: (name) => name === 'tools' ? localTools : undefined })
+      if (blind) restrict({ allow: [] })
       if (worker && opts.setup && !scoped) throw Error('missing session tool policy')
-      if (worker && !allow) restrict({ allow: DEFAULT_SUBTASK_ALLOWED_TOOLS })
+      if (worker && !allow) {
+        restrict({ allow: inheritedReadonly ? READONLY_SUBTASK_ALLOWED_TOOLS : DEFAULT_SUBTASK_ALLOWED_TOOLS })
+      } else if (worker && allow !== undefined && inheritedReadonly) {
+        // 父会话只读叠压：派生 worker 工具面同步裁剪为只读（禁写/命令/补丁）。
+        const roSet = new Set<string>(READONLY_SUBTASK_ALLOWED_TOOLS)
+        restrict({ allow: [...allow].filter((name) => roSet.has(name)) })
+      }
       const allowedNames = allow ? [...allow].sort() : undefined
       if (!saved || canonicalJson(saved.allow) !== canonicalJson(allowedNames)) {
         journal.commit(journal.head(), [{ kind: 'sessionScope', turnId: '', sessionId: sid, cwd,
@@ -387,6 +439,24 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
           }
         },
       }
+      const applyPolicyMode = (policy: PolicyModePayload): void => {
+        if (managedSessions.get(sid)?.journal !== journal) return
+        // 切档前先终止该会话在途 pwsh 子进程（stop() 同步发起进程树终止）。
+        try { void toolRegistry.stopSessionShell(sid) } catch { /* ignore */ }
+        const persist = policy.persist && policy.scope !== 'full-host'
+        journal.commit(journal.head(), [{
+          kind: 'policyMode',
+          turnId: '',
+          scope: policy.scope,
+          ...(policy.approval === undefined ? {} : { approval: policy.approval }),
+          persist,
+        }])
+        sandboxModes.set(sid, sandboxModeForPolicyScope(policy.scope))
+        sessionPolicyStore?.setMode(sid, {
+          scope: policy.scope,
+          ...(policy.approval === undefined ? {} : { approval: policy.approval }),
+        })
+      }
       const session = {
         id: sid, cwd, activeBranch: 'main', header: { cwd },
         requestHeader() {
@@ -396,11 +466,9 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
           const ev = typeof evOrType === 'string'
             ? { type: evOrType, data }
             : evOrType
-          const rec = ev as { type?: string; data?: { mode?: string } } | undefined
-          if (rec?.type === 'sandbox/mode') {
-            const m = rec.data?.mode
-            if (m === 'read-only' || m === 'workspace-write' || m === 'danger-full-access') sandboxModes.set(sid, m)
-          }
+          const rec = ev as { type?: unknown; data?: unknown } | undefined
+          const policy = policyModeFromAppendEvent(rec?.type, rec?.data)
+          if (policy !== undefined) applyPolicyMode(policy)
           emitHook('session/event', session, ev)
         },
       }
@@ -427,6 +495,13 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
         text: extractText, emit: emitEvent, notify: ev => emitHook('session/event', session, ev),
         stream: llmService.stream,
         async prepare(agent, turn, step, branch, entries, user, signal, guidance) {
+          // 独立复算不装配记忆、技能、工作区、黑板或父会话历史。请求仅含宿主筛选的题面。
+          if (blind) {
+            signal.throwIfAborted()
+            const system = '仅按给定的数值材料完成独立复算，返回单个 JSON 对象。'
+            const messages = [{ role: 'user', content: extractText(user.content) }]
+            return { system, messages, schemas: [], estimatedTokens: tokenMeterService.estimate([system, messages]) }
+          }
           const route = () => ({ provider: activeProvider, model: activeModel })
           const system = await systemPromptService.render({ session, agent })
           signal.throwIfAborted()
@@ -441,6 +516,34 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
                   ? tokenMeterService.estimate(journal.readAfter(obs.journalHead, journal.head()))
                   : 0)
               : undefined
+            const toTier1Snapshot = (ev: NonNullable<ReturnType<typeof journal.tier1Snapshot>>) => ({
+              version: ev.version,
+              text: ev.text,
+              entries: ev.entries,
+              ...(ev.includedIds === undefined ? {} : { includedIds: ev.includedIds }),
+              ...(ev.localOnlyIds === undefined ? {} : { localOnlyIds: ev.localOnlyIds }),
+            })
+            const savedTier1 = journal.tier1Snapshot(branch)
+            const forkEv = branch !== 'main' ? journal.forkEvent(branch) : undefined
+            // Restore persisted Tier 1 snapshot / local-only lock BEFORE compaction can call an LLM or extractor.
+            if (branch !== 'main') {
+              if (forkEv !== undefined && compilerPipeline.tier1VersionFor(sid, forkEv.source) === undefined) {
+                const savedSourceTier1 = journal.tier1Snapshot(forkEv.source)
+                if (savedSourceTier1 !== undefined) {
+                  compilerPipeline.seedTier1(
+                    sid,
+                    toTier1Snapshot(savedSourceTier1),
+                    forkEv.source,
+                    savedSourceTier1.anchorSeq,
+                  )
+                }
+              }
+              if (savedTier1?.localOnlyIds !== undefined && savedTier1.localOnlyIds.length > 0) {
+                localOnlyAccess?.markSessionLocalOnly(sid, `tier1:${savedTier1.localOnlyIds.join(',')}`)
+              }
+            } else if (savedTier1 !== undefined && compilerPipeline.tier1VersionFor(sid, branch) === undefined) {
+              compilerPipeline.seedTier1(sid, toTier1Snapshot(savedTier1), branch, savedTier1.anchorSeq)
+            }
             const activePreset = compactionCallbacks.resolvePersona?.(sid) ?? 'prts'
             const compacted = await nativeCompactor.prepareEntries({
               sessionId: sid,
@@ -485,15 +588,17 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
             }
 
             signal.throwIfAborted()
-            if (branch !== 'main') {
-              const forkEv = journal.events().find(e => e.kind === 'fork' && e.branch === branch)
-              if (forkEv !== undefined && forkEv.kind === 'fork') {
-                const ancestorBatchIds = new Set<string>()
-                for (const e of effectiveEntries) {
-                  if (e.batchId !== undefined && e.seq <= forkEv.parent) ancestorBatchIds.add(e.batchId)
-                }
-                compilerPipeline.seedBranch(sid, branch, forkEv.source, forkEv.parent, ancestorBatchIds)
+            if (branch !== 'main' && forkEv !== undefined && forkEv.kind === 'fork') {
+              const ancestorBatchIds = new Set<string>()
+              for (const e of effectiveEntries) {
+                if (e.batchId !== undefined && e.seq <= forkEv.parent) ancestorBatchIds.add(e.batchId)
               }
+              compilerPipeline.seedBranch(sid, branch, forkEv.source, forkEv.parent, ancestorBatchIds, {
+                skipTier1: savedTier1 !== undefined,
+              })
+            }
+            if (savedTier1 !== undefined && compilerPipeline.tier1VersionFor(sid, branch) === undefined) {
+              compilerPipeline.seedTier1(sid, toTier1Snapshot(savedTier1), branch, savedTier1.anchorSeq)
             }
             const compiled = await compilerPipeline.compileStep({
               session,
@@ -513,6 +618,31 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
               ...(externalExtra === undefined ? {} : { externalExtra }),
               signal,
             })
+            const frozenTier1 = compilerPipeline.tier1SnapshotFor(sid, branch)
+            if (
+              savedTier1 === undefined
+              && frozenTier1 !== undefined
+              && frozenTier1.snapshot !== null
+              && frozenTier1.snapshot.text.trim() !== ''
+              && journal.kindAt(journal.head()) !== 'erased'
+            ) {
+              const snap = frozenTier1.snapshot
+              journal.commit(journal.head(), [{
+                kind: 'tier1Snapshot',
+                turnId: '',
+                branch,
+                version: snap.version,
+                text: snap.text,
+                entries: snap.entries.map((item) => ({
+                  id: item.id,
+                  ...(item.version === undefined ? {} : { version: item.version }),
+                  tokens: item.tokens,
+                })),
+                ...(frozenTier1.anchorSeq === undefined ? {} : { anchorSeq: frozenTier1.anchorSeq }),
+                ...(snap.includedIds === undefined ? {} : { includedIds: snap.includedIds }),
+                ...(snap.localOnlyIds === undefined ? {} : { localOnlyIds: snap.localOnlyIds }),
+              }])
+            }
             signal.throwIfAborted()
             const schemas = guidance.finalOnly ? [] : compiled.schemas
             const messages = guidance.note ? [...compiled.messages, {
@@ -539,7 +669,13 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
         },
       })
       sessionCwds.set(sid, cwd)
-      if (!sandboxModes.has(sid)) sandboxModes.set(sid, 'workspace-write')
+      const effectivePolicySnapshot = sessionPolicyStore?.snapshot(sid)
+      sandboxModes.set(
+        sid,
+        effectivePolicySnapshot !== undefined
+          ? sandboxModeForPolicyScope(effectivePolicySnapshot.scope)
+          : restoredSandboxModeFromEvents(journal.events()),
+      )
       const unregister = registerLiveJournal(dataRoot, sid, journal)
       let closing: Promise<void> | undefined
       async function release() {
@@ -553,6 +689,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
           lastCompiledTokensBySession.delete(sid)
           sessionCwds.delete(sid)
           sandboxModes.delete(sid)
+          sessionPolicyStore?.clearSession(sid)
           await toolRegistry.clearSession(sid).catch(() => {})
           emitSessionLifecycle({ kind: 'closed', sessionId: sid, actor: live.actor, journal, worker })
           journal.close()
@@ -707,6 +844,7 @@ export function createNativeHost(options: NativeHostOptions): NativeHostHandle {
     setCompilerPipeline(pipeline) { compilerPipeline = pipeline },
     setCompactionCallbacks(cbs) { compactionCallbacks = cbs },
     setBranchPolicyResolver(fn) { branchPolicyResolver = fn },
+    setDraftReadonlyProvider(fn) { draftReadonlyProvider = fn },
     setSandbox(provider) {
       services.set('sandbox', provider)
       ctx.sandbox = provider

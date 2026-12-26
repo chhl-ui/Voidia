@@ -7,10 +7,11 @@
  */
 import { formatUnknownError } from '../core/error-text.ts'
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { verifyArtifact } from '../artifacts/index.ts'
+import { sha256File } from '../chain/index.ts'
+export { sha256File }
 import type { AuditLog } from '../audit/index.ts'
 import { KbStore } from '../kb/index.ts'
 import { checkReproCompleteness, type Ledger, type TaskId } from '../ledger/index.ts'
@@ -85,10 +86,6 @@ export interface Batch2EvaluateContext {
   telemetry: TaskTelemetry
   fixtures: MaterializedFixtures
   turnSnapshots?: readonly Batch2TurnSnapshot[]
-}
-
-export function sha256File(filePath: string): string {
-  return createHash('sha256').update(readFileSync(filePath)).digest('hex')
 }
 
 function readJsonSafe(filePath: string): { ok: true; data: unknown } | { ok: false; error: string } {

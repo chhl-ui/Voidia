@@ -48,7 +48,8 @@ import {
   runCorrect, runForget, runForgetSession, runIntent, runMemoryFind, runSessionsPrune,
 } from './commands/memory-commands.ts'
 import {
-  runClock, runCost, runEffort, runMcp, runModel, runPersona, runRoute, runSandbox,
+  runClock, runCost, runEffort, runGrants, runMcp, runMode, runModel, runPersona, runPolicy, runRevoke,
+  runRoute, runSandbox,
 } from './commands/system-commands.ts'
 import { runSkill } from './commands/skill-command.ts'
 import {
@@ -535,7 +536,29 @@ export async function runChat(deps: ChatDeps): Promise<ChatResult> {
         )
         continue
       }
-      // ---- 沙箱三档切换（仅可查看 / 工作区内修改 / 完全权限）----
+      // ---- 权限治理 Phase 2：四档工作模式 / 策略与授权查看（owner 通道）----
+      if (line === '/mode' || line.startsWith('/mode ')) {
+        await runMode(
+          deps, ctx,
+          agent as { session?: { append?(type: string, data: unknown): void } },
+          sessionId,
+          line.slice('/mode'.length).trim(),
+        )
+        continue
+      }
+      if (line === '/policy') {
+        await runPolicy(deps, sessionId)
+        continue
+      }
+      if (line === '/grants') {
+        await runGrants(deps)
+        continue
+      }
+      if (line === '/revoke' || line.startsWith('/revoke ')) {
+        await runRevoke(deps, line.slice('/revoke'.length).trim())
+        continue
+      }
+      // ---- 沙箱三档切换（仅可查看 / 工作区内修改 / 完全权限；/mode 的兼容别名）----
       if (line === '/sandbox' || line.startsWith('/sandbox ')) {
         await runSandbox(deps, ctx, agent as { session?: { append?(type: string, data: unknown): void } }, line.slice('/sandbox'.length).trim())
         continue

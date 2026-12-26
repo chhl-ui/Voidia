@@ -14,6 +14,7 @@
 import { formatUnknownError } from '../../core/error-text.ts'
 import { isBuiltinPlugin, type BuiltinPluginId } from './plugin-catalog.ts'
 import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { readVoidiaEnv, resolveVoidiaConfigPath } from '../../core/env-compat.ts'
 
 export class VoidiaConfigError extends Error {
@@ -35,7 +36,31 @@ export interface VoidiaScaffoldsConfig {
   harnessTier: 'guided' | 'thin'
 }
 
+export interface VoidiaPermissionsConfig {
+  defaultMode: 'plan' | 'standard' | 'auto' | 'host-full'
+  net: {
+    allowHosts: readonly string[]
+    allowPublicReadInAuto: boolean
+    taintOnWebHit: boolean
+  }
+  rules: readonly unknown[]
+  /** 额外受保护根（绝对路径）；dataRoot 始终受保护。用于隔离试验与受保护材料。 */
+  protectedRoots: readonly string[]
+}
+
+export interface VoidiaToolsConfig {
+  surface: 'auto' | 'guided' | 'lean' | 'full' | 'ondemand'
+  disabledGroups: readonly BuiltinPluginId[]
+  computerUse: { enabled: boolean }
+  hostBridges: {
+    zemaxReadonly: { legacyConfigFallback: boolean; enabled?: boolean }
+    zemaxDesign: { legacyConfigFallback: boolean; enabled?: boolean; allowRun?: boolean }
+  }
+}
+
 export interface VoidiaConfig {
+  permissions: VoidiaPermissionsConfig
+  tools: VoidiaToolsConfig
   plugins: { disabled: readonly BuiltinPluginId[] }
   computerUse: { enabled: boolean }
   engine: {
@@ -82,6 +107,29 @@ export interface VoidiaConfig {
 }
 
 export const DEFAULT_VOIDIA_CONFIG: Readonly<VoidiaConfig> = Object.freeze({
+  permissions: Object.freeze({
+    defaultMode: 'standard' as const,
+    net: Object.freeze({
+      allowHosts: Object.freeze([
+        'api.firecrawl.dev',
+        'export.arxiv.org',
+        'api.crossref.org',
+      ]) as unknown as string[],
+      allowPublicReadInAuto: false,
+      taintOnWebHit: false,
+    }),
+    rules: Object.freeze([]) as unknown as unknown[],
+    protectedRoots: Object.freeze([]) as unknown as string[],
+  }),
+  tools: Object.freeze({
+    surface: 'auto' as const,
+    disabledGroups: Object.freeze([]) as unknown as BuiltinPluginId[],
+    computerUse: Object.freeze({ enabled: false }),
+    hostBridges: Object.freeze({
+      zemaxReadonly: Object.freeze({ legacyConfigFallback: true }),
+      zemaxDesign: Object.freeze({ legacyConfigFallback: true }),
+    }),
+  }),
   plugins: Object.freeze({ disabled: Object.freeze([]) }),
   computerUse: Object.freeze({ enabled: false }),
   engine: Object.freeze({
@@ -135,8 +183,10 @@ export interface ResolvedVoidiaConfig {
   readonly envOverrides: readonly string[]
 }
 
-const TOP_KEYS = new Set(['$schema', 'plugins', 'engine', 'model', 'compaction', 'context', 'sandbox', 'privacy', 'proactive', 'scaffolds', 'computerUse'])
+const TOP_KEYS = new Set(['$schema', 'plugins', 'engine', 'model', 'compaction', 'context', 'sandbox', 'privacy', 'proactive', 'scaffolds', 'computerUse', 'permissions', 'tools'])
 const SECTION_KEYS: Record<string, ReadonlySet<string>> = {
+  permissions: new Set(['defaultMode', 'net', 'rules', 'protectedRoots']),
+  tools: new Set(['surface', 'disabledGroups', 'computerUse', 'hostBridges']),
   plugins: new Set(['disabled']),
   computerUse: new Set(['enabled']),
   engine: new Set(['mode', 'maxAttempts']),
@@ -199,6 +249,21 @@ function readStringArray(
   return out
 }
 
+function readAbsolutePathArray(
+  obj: Record<string, unknown>,
+  key: string,
+  fallback: readonly string[],
+  path: string,
+): string[] {
+  const out = readStringArray(obj, key, fallback, path)
+  for (const item of out) {
+    if (!isAbsolute(item)) {
+      throw new VoidiaConfigError(`${path}.${key}`, `must contain absolute paths only: ${item}`)
+    }
+  }
+  return out
+}
+
 function readEnum<T extends string>(obj: Record<string, unknown>, key: string, allowed: readonly T[], fallback: T, path: string): T {
   if (obj[key] === undefined) return fallback
   if (typeof obj[key] !== 'string' || !allowed.includes(obj[key] as T)) {
@@ -254,17 +319,51 @@ export function parseVoidiaConfig(raw: unknown): VoidiaConfig {
     return obj
   }
 
+  const nested = (
+    parent: Record<string, unknown>,
+    key: string,
+    allowed: ReadonlySet<string>,
+    path: string,
+  ): Record<string, unknown> => {
+    const val = parent[key]
+    if (val === undefined) return {}
+    const obj = assertPlainObject(val, `${path}.${key}`)
+    assertAllowedKeys(obj, allowed, `${path}.${key}`)
+    return obj
+  }
+
   const plugins = sec('plugins')
+  const perms = sec('permissions')
+  const toolsSec = sec('tools')
   const disabled: BuiltinPluginId[] = []
-  if (plugins.disabled !== undefined) {
-    if (!Array.isArray(plugins.disabled)) throw new VoidiaConfigError('plugins.disabled', 'expected an array')
-    for (const [index, id] of plugins.disabled.entries()) {
-      const path = `plugins.disabled[${index}]`
+  const collectDisabled = (raw: unknown, pathPrefix: string): void => {
+    if (raw === undefined) return
+    if (!Array.isArray(raw)) throw new VoidiaConfigError(pathPrefix, 'expected an array')
+    for (const [index, id] of raw.entries()) {
+      const path = `${pathPrefix}[${index}]`
       if (!isBuiltinPlugin(id)) throw new VoidiaConfigError(path, `unknown optional plugin ${JSON.stringify(id)}`)
-      if (disabled.includes(id)) throw new VoidiaConfigError(path, `duplicate plugin ${id}`)
+      if (disabled.includes(id)) {
+        if (pathPrefix === 'plugins.disabled') throw new VoidiaConfigError(path, `duplicate plugin ${id}`)
+        continue
+      }
       disabled.push(id)
     }
   }
+  collectDisabled(plugins.disabled, 'plugins.disabled')
+  collectDisabled(toolsSec.disabledGroups, 'tools.disabledGroups')
+
+  const netSec = nested(perms, 'net', new Set(['allowHosts', 'allowPublicReadInAuto', 'taintOnWebHit']), 'permissions')
+  const toolsCuSec = nested(toolsSec, 'computerUse', new Set(['enabled']), 'tools')
+  const hostBridgesSec = nested(toolsSec, 'hostBridges', new Set(['zemaxReadonly', 'zemaxDesign']), 'tools')
+  const zemaxReadonlySec = nested(hostBridgesSec, 'zemaxReadonly', new Set(['legacyConfigFallback', 'enabled']), 'tools.hostBridges')
+  const zemaxDesignSec = nested(hostBridgesSec, 'zemaxDesign', new Set(['legacyConfigFallback', 'enabled', 'allowRun']), 'tools.hostBridges')
+
+  let rules: unknown[] = []
+  if (perms.rules !== undefined) {
+    if (!Array.isArray(perms.rules)) throw new VoidiaConfigError('permissions.rules', 'expected an array')
+    rules = [...perms.rules]
+  }
+
   const eng = sec('engine')
   const cua = sec('computerUse')
   const mod = sec('model')
@@ -275,12 +374,47 @@ export function parseVoidiaConfig(raw: unknown): VoidiaConfig {
   const pro = sec('proactive')
   const scf = sec('scaffolds')
 
+  const legacyComputerUse = readBool(cua, 'enabled', DEFAULT_VOIDIA_CONFIG.computerUse.enabled, 'computerUse')
+  const computerUseEnabled = readBool(toolsCuSec, 'enabled', legacyComputerUse, 'tools.computerUse')
+  const hostBridges = {
+    zemaxReadonly: {
+      legacyConfigFallback: readBool(zemaxReadonlySec, 'legacyConfigFallback', true, 'tools.hostBridges.zemaxReadonly'),
+      ...(zemaxReadonlySec.enabled === undefined
+        ? {}
+        : { enabled: readBool(zemaxReadonlySec, 'enabled', true, 'tools.hostBridges.zemaxReadonly') }),
+    },
+    zemaxDesign: {
+      legacyConfigFallback: readBool(zemaxDesignSec, 'legacyConfigFallback', true, 'tools.hostBridges.zemaxDesign'),
+      ...(zemaxDesignSec.enabled === undefined
+        ? {}
+        : { enabled: readBool(zemaxDesignSec, 'enabled', true, 'tools.hostBridges.zemaxDesign') }),
+      ...(zemaxDesignSec.allowRun === undefined
+        ? {}
+        : { allowRun: readBool(zemaxDesignSec, 'allowRun', false, 'tools.hostBridges.zemaxDesign') }),
+    },
+  }
   const headroomTokens = readOptionalNumber(cmp, 'headroomTokens', { min: 0, integer: true }, 'compaction')
   const keepRecentTokens = readOptionalNumber(cmp, 'keepRecentTokens', { min: 0, integer: true }, 'compaction')
 
   return {
+    permissions: {
+      defaultMode: readEnum(perms, 'defaultMode', ['plan', 'standard', 'auto', 'host-full'] as const, DEFAULT_VOIDIA_CONFIG.permissions.defaultMode, 'permissions'),
+      net: {
+        allowHosts: readStringArray(netSec, 'allowHosts', DEFAULT_VOIDIA_CONFIG.permissions.net.allowHosts, 'permissions.net'),
+        allowPublicReadInAuto: readBool(netSec, 'allowPublicReadInAuto', DEFAULT_VOIDIA_CONFIG.permissions.net.allowPublicReadInAuto, 'permissions.net'),
+        taintOnWebHit: readBool(netSec, 'taintOnWebHit', DEFAULT_VOIDIA_CONFIG.permissions.net.taintOnWebHit, 'permissions.net'),
+      },
+      rules,
+      protectedRoots: readAbsolutePathArray(perms, 'protectedRoots', DEFAULT_VOIDIA_CONFIG.permissions.protectedRoots, 'permissions'),
+    },
+    tools: {
+      surface: readEnum(toolsSec, 'surface', ['auto', 'guided', 'lean', 'full', 'ondemand'] as const, DEFAULT_VOIDIA_CONFIG.tools.surface, 'tools'),
+      disabledGroups: [...disabled],
+      computerUse: { enabled: computerUseEnabled },
+      hostBridges,
+    },
     plugins: { disabled },
-    computerUse: { enabled: readBool(cua, 'enabled', DEFAULT_VOIDIA_CONFIG.computerUse.enabled, 'computerUse') },
+    computerUse: { enabled: computerUseEnabled },
     engine: {
       mode: readEnum(eng, 'mode', ['native'] as const, DEFAULT_VOIDIA_CONFIG.engine.mode, 'engine'),
       maxAttempts: readNumber(eng, 'maxAttempts', DEFAULT_VOIDIA_CONFIG.engine.maxAttempts, { min: 1, max: 200, integer: true }, 'engine'),
@@ -465,6 +599,21 @@ export function loadVoidiaConfig(options: LoadVoidiaConfigOptions = {}): Resolve
   if (sbxBackend === 'local' || sbxBackend === 'appcontainer') {
     cfg.sandbox.backend = sbxBackend
     envOverrides.push('VOIDIA_SANDBOX_BACKEND')
+  }
+  const netAllowEnv = readVoidiaEnv(env, 'VOIDIA_NET_ALLOW')?.trim()
+  if (netAllowEnv !== undefined && netAllowEnv !== '') {
+    cfg.permissions.net.allowHosts = [...new Set(
+      netAllowEnv.split(/[;,]/).map((h) => h.trim()).filter((h) => h !== ''),
+    )]
+    envOverrides.push('VOIDIA_NET_ALLOW')
+  }
+  const toolProfileEnv = readVoidiaEnv(env, 'VOIDIA_TOOL_PROFILE')?.trim().toLowerCase()
+  if (toolProfileEnv !== undefined && toolProfileEnv !== '') {
+    const mapped = toolProfileEnv === 'adaptive' ? 'guided' : toolProfileEnv
+    if (mapped === 'guided' || mapped === 'lean' || mapped === 'full' || mapped === 'ondemand') {
+      cfg.tools.surface = mapped
+      envOverrides.push('VOIDIA_TOOL_PROFILE')
+    }
   }
   const proEnabled = parseBoolEnv(readVoidiaEnv(env, 'VOIDIA_PROACTIVE'))
   if (proEnabled !== undefined) {

@@ -15,6 +15,7 @@ import { isToolCallError } from '../execution/pwsh-error-guard.ts'
 import { isLedgerTool, type StepAllocator } from '../tools/task-tools.ts'
 import { isPermissionOrApprovalDenial, isSandboxDenial } from '../execution/tool-denial.ts'
 import { attachToolLoopAudit } from '../execution/tool-loop-audit.ts'
+import { parseApplyPatchOps } from '../../execution/apply-patch-ops.ts'
 import { ToolLoopGuard, type LoopBlockDecision, type LoopHintEvent, type SuspectEvent } from '../execution/tool-loop-guard.ts'
 import type { WorkspaceUndoService } from '../execution/workspace-undo.ts'
 
@@ -116,6 +117,18 @@ function sessionOf(payload: unknown): string | undefined {
   return typeof id === 'string' && id !== '' ? id : undefined
 }
 
+/** apply_patch 是否包含删除/移动操作（免 Ask 删除放行的快照前置门）。 */
+function applyPatchHasDelete(args: unknown): boolean {
+  if (args === null || typeof args !== 'object') return false
+  const input = (args as { input?: unknown }).input
+  if (typeof input !== 'string' || input.trim() === '') return false
+  try {
+    return parseApplyPatchOps(input).some((op) => op.kind === 'delete' || op.moveTo !== undefined)
+  } catch {
+    return false
+  }
+}
+
 export function attachLedgerHooks(deps: LedgerHooksDeps): LedgerHooks {
   const { ctx, events, ledger, stepAllocator, authority, cost, costPrice } = deps
   /** 非 active 相位跳过自动记账的告警去重键（taskId:phase）：只提示一次，不刷屏。 */
@@ -178,6 +191,27 @@ export function attachLedgerHooks(deps: LedgerHooksDeps): LedgerHooks {
         const task = resolveTaskForSession(sessionId)
         if (task !== undefined && task.phase === 'active') {
           const stepNo = stepAllocator.next(task.id)
+          const needsDeleteSnapshotGate = typeof exec.name === 'string' && exec.name === 'apply_patch'
+            && applyPatchHasDelete(exec.arguments) && deps.workspaceUndo !== undefined
+          // Phase 1：命中免 Ask 删除的 apply_patch 先落快照再 beginStep；失败/未落盘绝不执行也不留孤儿 started。
+          if (needsDeleteSnapshotGate) {
+            try {
+              const snap = deps.workspaceUndo!.capturePreStepSnapshot({
+                taskId: task.id,
+                stepNo,
+                toolName: exec.name,
+                args: exec.arguments,
+              })
+              if (snap === undefined) throw new Error('pre-step snapshot unavailable')
+            } catch (snapErr) {
+              const message = `[snapshot-fail-closed] apply_patch 删除前快照失败，已拒绝执行：${formatUnknownError(snapErr)}`
+              return {
+                isError: true,
+                error: { name: 'SnapshotFailedError', code: 'SNAPSHOT_FAILED', message },
+                content: [{ type: 'text', text: message }],
+              }
+            }
+          }
           ledger.beginStep({ kind: 'model' as const, sessionId }, task.id, {
             stepNo,
             name: exec.name,
@@ -185,7 +219,7 @@ export function attachLedgerHooks(deps: LedgerHooksDeps): LedgerHooks {
             toolCallRef: String(exec.callId),
           })
           startedSteps.set(String(exec.callId), { taskId: task.id, stepNo })
-          if (deps.workspaceUndo !== undefined && typeof exec.name === 'string') {
+          if (deps.workspaceUndo !== undefined && typeof exec.name === 'string' && !needsDeleteSnapshotGate) {
             try {
               const sandboxMode = deps.sandboxModeForSession?.(sessionId)
               deps.workspaceUndo.capturePreStepSnapshot({

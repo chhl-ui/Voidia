@@ -16,10 +16,11 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { startRuntime } from '../../src/runtime/start.ts'
+import { resolveVoidiaDir } from '../../src/core/env-compat.ts'
 import { PATCHES } from '../support/composition.ts'
 
 const CMD = 'C:\\Windows\\System32\\cmd.exe'
-const KEY = 'C:\\prts-data\\secrets\\deepseek.key'
+const KEY = join(resolveVoidiaDir('data'), 'secrets', 'deepseek.key')
 /** 工作区外的落脚点，用来验证写越界被拦。 */
 const OUTSIDE = 'C:\\Users\\Administrator\\voidia-live-write-test.txt'
 
@@ -164,6 +165,12 @@ test('pwsh：模型真实 shell 在容器里能跑、能写工作区、越界与
     const wrote = await runPwsh("Set-Content -Path 'in-pwsh.txt' -Value 'ok'; Get-Content 'in-pwsh.txt'")
     assert.equal(wrote.code, 0, `pwsh 写工作区内失败，输出 ${JSON.stringify(wrote.out.slice(0, 300))}`)
     assert.equal(existsSync(join(ws, 'in-pwsh.txt')), true, '文件没落盘')
+
+    // ---- 2b) 工作区内移动/删除：可以（可写档授 Modify，含 DELETE）----
+    const moved = await runPwsh("Get-Item -LiteralPath 'in-pwsh.txt' | Move-Item -Destination 'moved-pwsh.txt'; Get-Item -LiteralPath 'moved-pwsh.txt' | Remove-Item -Force")
+    assert.equal(moved.code, 0, `pwsh 工作区内移动/删除失败，输出 ${JSON.stringify(moved.out.slice(0, 300))}`)
+    assert.equal(existsSync(join(ws, 'in-pwsh.txt')), false, '源文件应已被移走')
+    assert.equal(existsSync(join(ws, 'moved-pwsh.txt')), false, '目标文件应已被删除')
 
     // ---- 3) 写工作区外：被拦 ----
     const outside = await runPwsh(`Set-Content -Path '${OUTSIDE_PWSH}' -Value 'x'`)

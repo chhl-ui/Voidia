@@ -44,7 +44,7 @@ test('CS1 parseSupervisorEnv 与 buildSupervisorConfig：校验必填 env、默�
   assert.equal(parsed.integrityManifestPath, undefined)
 
   const cfg = buildSupervisorConfig(parsed, {
-    cwd: 'C:/prts-system',
+    cwd: 'C:/voidia-system',
     ownerPipeShortName: 'serve-test',
     nodePath: 'C:/node/node.exe',
   })
@@ -63,18 +63,18 @@ test('CS1 parseSupervisorEnv 与 buildSupervisorConfig：校验必填 env、默�
     VOIDIA_SUPERVISOR_MAX_RESTARTS: '5',
     VOIDIA_SUPERVISOR_WINDOW_MS: '120000',
     VOIDIA_INTEGRITY_MANIFEST: 'C:/tmp/manifest.json',
-    VOIDIA_INTEGRITY_INSTALL_ROOT: 'C:/prts-system',
+    VOIDIA_INTEGRITY_INSTALL_ROOT: 'C:/voidia-system',
   })
   assert.equal(custom.heartbeatMs, 2000)
   assert.equal(custom.heartbeatTimeoutMs, 12000)
   assert.equal(custom.maxRestarts, 5)
   assert.equal(custom.restartWindowMs, 120000)
   const cfgWithIntegrity = buildSupervisorConfig(custom, {
-    cwd: 'C:/prts-system',
+    cwd: 'C:/voidia-system',
     ownerPipeShortName: 'serve-k5',
   })
   assert.equal(cfgWithIntegrity.integrity?.manifestPath, 'C:/tmp/manifest.json')
-  assert.equal(cfgWithIntegrity.integrity?.installRoot, 'C:/prts-system')
+  assert.equal(cfgWithIntegrity.integrity?.installRoot, 'C:/voidia-system')
 })
 
 test('CS2 源码红线守卫：chat-serve.ts 中 connectControl 必须严格早于 loadApiKey 与 startRuntime，且裸跑跳过', () => {

@@ -1,9 +1,9 @@
 /** voidia CLI：`node src/cli/voidia.ts upgrade --install-root <d> --manifest <f> --db <f> --spec <f> [--init] [--yes]` */
 import { formatUnknownError } from '../core/error-text.ts'
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openReadOnlyDb, sha256File } from '../chain/index.ts'
 
 import { generateManifest } from '../integrity/manifest.ts'
 import type { Manifest, ProtectedSpec } from '../integrity/manifest.ts'
@@ -30,15 +30,15 @@ function arg(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined
 }
 
-function sha256File(p: string): string | null {
-  return existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : null
+function sha256FileOrNull(p: string): string | null {
+  return existsSync(p) ? sha256File(p) : null
 }
 
 function hasManifestEvent(dbPath: string): boolean {
   let db: DatabaseSync | undefined
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 5000')
+    db = openReadOnlyDb(dbPath)
+    if (db === undefined) return false
     return (db.prepare(`SELECT COUNT(*) c FROM audit_events WHERE kind='integrity.manifest-updated'`).get() as { c: number }).c > 0
   } catch {
     return false
@@ -83,7 +83,7 @@ function upgrade(args: string[]): number {
   }
   const spec = JSON.parse(readFileSync(specPath, 'utf8')) as ProtectedSpec
   const fresh = generateManifest(installRoot, spec) // PACKAGE_MISSING/LINK_IN_TREE 直接抛
-  const oldHash = sha256File(manifestPath)
+  const oldHash = sha256FileOrNull(manifestPath)
   const oldM = oldHash !== null ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest) : null
   const diff = diffManifests(oldM, fresh)
 
@@ -108,7 +108,7 @@ function upgrade(args: string[]): number {
   const tmp = join(dirname(manifestPath), `.${Date.now()}-${process.pid}.tmp`)
   writeFileSync(tmp, JSON.stringify(fresh, null, 2))
   renameSync(tmp, manifestPath) // 原子覆盖
-  const newHash = sha256File(manifestPath) as string
+  const newHash = sha256File(manifestPath)
   const audit = AuditLog.open(dbPath)
   try {
     audit.append({ kind: 'owner' }, {

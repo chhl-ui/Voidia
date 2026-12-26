@@ -12,7 +12,6 @@
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
   randomBytes,
   randomUUID,
   scryptSync,
@@ -29,7 +28,10 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb, sha256hex } from '../chain/index.ts'
+import { BACKUP_DB_FILES, NATIVE_SESSIONS_DIR } from '../core/data-stores.ts'
+export { NATIVE_SESSIONS_DIR }
 import { AuditLog } from '../audit/index.ts'
 import { verifyChainRows } from '../chain/index.ts'
 import { EmotionStore } from '../emotion/index.ts'
@@ -44,28 +46,11 @@ const IV_LEN = 12
 const TAG_LEN = 16
 const BACKUP_FORMAT = 1
 
-export const ALL_BACKUP_DBS: readonly string[] = [
-  'memory.sqlite',
-  'core.sqlite',
-  'persona.sqlite',
-  'skills.sqlite',
-  'emotion.sqlite',
-  'kb.sqlite',
-  'proactive.sqlite',
-  'reminders.sqlite',
-  'cost.sqlite',
-  'meta-assets.sqlite',
-  'exploration.sqlite',
-  'episodes.sqlite',
-  'owner-v2.sqlite',
-  'canvas-layout.sqlite',
-]
+/** 全量加密备份的库清单：从数据根存储清单派生，禁止另抄。 */
+export const ALL_BACKUP_DBS: readonly string[] = BACKUP_DB_FILES
 
 /** 非 SQLite 但属于「全局后悔药」可恢复能力的快照载荷目录（M3 复检 P1-1）。 */
 const BACKUP_PAYLOAD_DIRS: readonly string[] = ['workspace-snapshots']
-
-/** 原生会话日志目录：per-session SQLite，与 owner-v2 事件互相引用，必须随备份/归档走。 */
-export const NATIVE_SESSIONS_DIR = 'native-sessions'
 
 export function listNativeSessionFiles(dataRoot: string): string[] {
   const dir = join(dataRoot, NATIVE_SESSIONS_DIR)
@@ -85,9 +70,8 @@ export function listNativeSessionFiles(dataRoot: string): string[] {
  * 离线副本（VACUUM INTO 产物 / 还原后的文件）上调用，异常直接抛出。
  */
 export function verifySessionChain(dbPath: string): BackupChainStatus {
-  const db = new DatabaseSync(dbPath, { readOnly: true })
+  const db = openSqliteDb(dbPath, { readOnly: true })
   try {
-    db.exec('PRAGMA busy_timeout = 5000')
     const rows = db
       .prepare('SELECT seq, prev_hash, hash, kind, digest FROM session_events ORDER BY seq')
       .all() as unknown as Array<{ seq: number; prev_hash: string; hash: string; kind: string; digest: string }>
@@ -100,9 +84,8 @@ export function verifySessionChain(dbPath: string): BackupChainStatus {
 
 /** 还原后的会话库校验：先让 SQLite 回放可能存在的热日志并做 integrity_check，再验哈希链。 */
 export function verifyRestoredSessionDb(dbPath: string): BackupChainStatus {
-  const db = new DatabaseSync(dbPath)
+  const db = openSqliteDb(dbPath, { wal: false })
   try {
-    db.exec('PRAGMA busy_timeout = 5000')
     const row = db.prepare('PRAGMA integrity_check').get() as Record<string, unknown> | undefined
     const verdict = String(row === undefined ? '' : Object.values(row)[0])
     if (verdict !== 'ok') {
@@ -152,8 +135,7 @@ function safeManifestKey(key: string): string {
 export function listBackupTables(dbPath: string): string[] {
   let db: DatabaseSync | undefined
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 5000')
+    db = openSqliteDb(dbPath, { readOnly: true })
     const rows = db.prepare('PRAGMA table_list').all() as Array<{ schema: string; name: string; type: string }>
     return rows
       .filter((r) => r.schema === 'main' && (r.type === 'table' || r.type === 'virtual'))
@@ -217,10 +199,6 @@ export interface DisasterRecoveryDrillResult {
   chains: Record<string, BackupChainStatus>
 }
 
-function sha256Bytes(buf: Uint8Array): string {
-  return createHash('sha256').update(buf).digest('hex')
-}
-
 function requirePassphrase(passphrase: string): string {
   if (typeof passphrase !== 'string' || passphrase.length < 4) {
     throw new Error('backup: 加密口令长度至少 4 个字符')
@@ -261,21 +239,19 @@ export function decryptBytes(blob: Uint8Array, passphrase: string): Buffer {
   return Buffer.concat([decipher.update(ciphertext), decipher.final()])
 }
 
-function vacuumInto(srcPath: string, destPath: string, busyTimeoutMs = 5000): void {
-  const db = new DatabaseSync(srcPath)
+export function vacuumInto(srcPath: string, destPath: string, busyTimeoutMs = 5000): void {
+  const db = openSqliteDb(srcPath, { wal: false, busyTimeoutMs })
   try {
-    db.exec(`PRAGMA busy_timeout = ${String(busyTimeoutMs)}`)
     db.exec(`VACUUM INTO '${destPath.replace(/'/g, "''")}'`)
   } finally {
     db.close()
   }
 }
 
-function countIn(dbPath: string, table: string): number {
+export function countIn(dbPath: string, table: string): number {
   let db: DatabaseSync | undefined
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 5000')
+    db = openSqliteDb(dbPath, { readOnly: true })
     const quoted = `"${table.replace(/"/g, '""')}"`
     return (db.prepare(`SELECT COUNT(*) c FROM ${quoted}`).get() as { c: number }).c
   } catch {
@@ -285,7 +261,7 @@ function countIn(dbPath: string, table: string): number {
   }
 }
 
-function verifyChainForDb(dbName: string, dbPath: string): BackupChainStatus | undefined {
+export function verifyChainForDb(dbName: string, dbPath: string): BackupChainStatus | undefined {
   if (dbName === 'memory.sqlite') {
     const m = MemoryStore.open(dbPath)
     try {
@@ -400,7 +376,7 @@ export function createEncryptedBackup(input: {
       for (const t of listBackupTables(cleanCopy)) counts[t] = countIn(cleanCopy, t)
 
       const rawBytes = readFileSync(cleanCopy)
-      const sha256 = sha256Bytes(rawBytes)
+      const sha256 = sha256hex(rawBytes)
       const encFile = `${dbName}.enc`
 
       const baseEntry = baseManifest?.files[dbName]
@@ -442,7 +418,7 @@ export function createEncryptedBackup(input: {
     // 不把明文路径写入文件内容；恢复时写回同相对路径。未变化的载荷按 sha256 复用基线密文块。
     const encryptPayloadFile = (key: string, absPath: string): void => {
       const rawBytes = readFileSync(absPath)
-      const sha256 = sha256Bytes(rawBytes)
+      const sha256 = sha256hex(rawBytes)
       const baseEntry = baseManifest?.files[key]
       const originSnap = baseEntry?.reusedFrom ?? input.baseSnapshotId
       const baseEncExists = originSnap !== undefined
@@ -459,7 +435,7 @@ export function createEncryptedBackup(input: {
         reusedFiles.push(key)
         return
       }
-      const encFile = `payload-${sha256Bytes(Buffer.from(key)).slice(0, 12)}-${sha256.slice(0, 12)}.enc`
+      const encFile = `payload-${sha256hex(Buffer.from(key)).slice(0, 12)}-${sha256.slice(0, 12)}.enc`
       const encrypted = encryptBytes(rawBytes, passphrase)
       const destEnc = join(snapshotDir, encFile)
       const tmpEnc = `${destEnc}.tmp`
@@ -570,7 +546,7 @@ export function restoreEncryptedBackup(input: {
         throw new Error(`backup: 缺少密文块 ${encPath}`)
       }
       const plain = decryptBytes(readFileSync(encPath), passphrase)
-      const actualSha = sha256Bytes(plain)
+      const actualSha = sha256hex(plain)
       if (actualSha !== entry.sha256 || plain.length !== entry.bytes) {
         throw new Error(`backup: 还原核验失败 ${key}（sha256 或字节数不匹配）`)
       }

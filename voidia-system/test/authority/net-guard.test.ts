@@ -29,27 +29,30 @@ test('K1 网络类工具归到 net，并尽力从参数里提取 host', () => {
 })
 
 test('K1b 第三方代理工具按真实出站 host 授权，不按参数里的目标站点', () => {
-  // voidia_web_* 的代码跑在本进程里，但真正被连接的是 Firecrawl。参数里的 url 只是
-  // 「要它替你抓哪个站」，本机的网络边界是 api.firecrawl.dev——按目标站授权会让
-  // voidia_web_search（参数里根本没有 url）退化成 net:*，白名单永远命不中。
+  // voidia_web_search 参数里没有目标站，本机的网络边界是 api.firecrawl.dev。
   assert.deepEqual(classify('voidia_web_search', { query: '量子计算' }), [cap.net('api.firecrawl.dev')])
-  assert.deepEqual(classify('voidia_web_fetch', { url: 'https://evil.example/x' }), [cap.net('api.firecrawl.dev')])
+  // Phase 1：voidia_web_fetch 代理 host 与目标 host 双能力分账，目标域名不再被代理白名单穿透。
+  assert.deepEqual(
+    classify('voidia_web_fetch', { url: 'https://evil.example/x' }),
+    [cap.net('api.firecrawl.dev'), cap.net('evil.example')],
+  )
   // 未登记的工具仍按参数推 host，行为不变
   assert.deepEqual(classify('custom_web_search', { query: 'x' }), [cap.net('*')])
 })
 
-test('K1c 白名单配 api.firecrawl.dev 后，两个联网工具都直接放行，不弹审批', () => {
+test('K1c 白名单配 api.firecrawl.dev 后，web_search 放行；web_fetch 仍按目标站授权', () => {
   const t = makeTmp('voidia-k2b-')
   const a = Authority.open(t.db(), {
     workspaceRoots: [t.dir], protectedRoots: [], netAllowHosts: ['api.firecrawl.dev'],
   })
   try {
-    for (const [tool, args] of [
-      ['voidia_web_search', { query: 'q' }],
-      ['voidia_web_fetch', { url: 'https://example.com' }],
-    ] as const) {
-      assert.equal(a.decide(call(classify(tool, args))).kind, 'allow', `${tool} 应被白名单放行`)
-    }
+    assert.equal(a.decide(call(classify('voidia_web_search', { query: 'q' }))).kind, 'allow', 'voidia_web_search 应被白名单放行')
+    // 目标站不在白名单：即使 Firecrawl 在也须按 targetHost 首次 Ask
+    assert.equal(
+      a.decide(call(classify('voidia_web_fetch', { url: 'https://example.com' }))).kind,
+      'ask',
+      'voidia_web_fetch 目标站未授权必须 ask',
+    )
     // 白名单只覆盖 Firecrawl，不放行任意站点
     assert.equal(a.decide(call([cap.net('example.com')])).kind, 'ask', '别的域名仍要授权')
   } finally { a.close(); t.cleanup() }

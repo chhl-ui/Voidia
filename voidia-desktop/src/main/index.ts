@@ -27,6 +27,7 @@ const log = createLog('[voidia-ui]')
 import * as os from 'node:os'
 import { projects, gitSummary, initProjectGit, createProject } from './projects.ts'
 import { createTrash } from './trash.ts'
+import { projectFile } from './project-file.ts'
 import { validateQueryRequest, validateMutateRequest, validateChromePayload, validateProjectName, normalizeAttachments, validateStringList, validateKbTargetMode, validateWorkspaceMode, validateBranchName, validateSteerText, validateForkRequest, validateGraphRequest, validateBodiesRequest, validateSynthesizeRequest, validateCanvasLayoutGet, validateCanvasLayoutPatch, validateCanvasLayoutReset, validateResolveBranchDrift, validateCleanupBranchWorktree, validateLineageImpact, validateLineageRecompute, validateDraftPropose, validateDraftConfirm, validateDraftDismiss, isPlainObject } from './validate.ts'
 import { app, BrowserWindow, ipcMain, screen, Tray, Menu, Notification, globalShortcut, nativeImage, dialog, shell } from 'electron'
 import * as path from 'node:path'
@@ -44,7 +45,8 @@ import {
   listRecentFiles,
   previewFile,
 } from './workspace-fs.ts'
-import { createDesktopShell, DEFAULT_HOTKEY } from './desktop-shell.ts'
+import { createDesktopShell, DEFAULT_HOTKEY, QUICK_HOTKEY } from './desktop-shell.ts'
+import { quickWindow } from './quick-window.ts'
 
 function readEnvCompat(name: string): string | undefined {
   const legacy = name.startsWith('VOIDIA_') ? `PRTS_${name.slice(7)}` : undefined
@@ -70,16 +72,20 @@ const DATA_ROOT = readEnvCompat('VOIDIA_DATA_ROOT') || defaultDir('data')
 const VOIDIA_SYSTEM_DIR = readEnvCompat('VOIDIA_SYSTEM_DIR') || defaultDir('system')
 const VOIDIA_DATA_ROOT = readEnvCompat('VOIDIA_DATA_ROOT') || defaultDir('data')
 const VOIDIA_WORKSPACE = readEnvCompat('VOIDIA_WORKSPACE') || defaultDir('workspace')
+const boardScope=createHash('sha256').update(JSON.stringify(
+  [VOIDIA_DATA_ROOT,VOIDIA_WORKSPACE].map(p=>path.resolve(p))
+)).digest('hex')
 /**
  * 强类型配置是可选 JSON：优先用调用方给出的存在文件（VOIDIA_* 优先，回退 PRTS_*），
  * 其次 <dataRoot>\voidia.config.json，再回退 <dataRoot>\prts.config.json。
  */
 const VOIDIA_CONFIG = pickConfigPath(process.env, VOIDIA_DATA_ROOT)
-const VOIDIA_SANDBOX_BACKEND = readEnvCompat('VOIDIA_SANDBOX_BACKEND') || 'appcontainer'
 /**
- * 默认放行 Firecrawl、arXiv 与 Crossref。DuckDuckGo 和直接读取的站点仍需按域授权。
+ * 沙箱后端与出网白名单统一由服务端 `voidia.config.json`（permissions/tools 节）决定；
+ * 桌面端仅在显式设置环境变量时透传，不再硬编码默认值（权限治理 Phase 1）。
  */
-const VOIDIA_NET_ALLOW = readEnvCompat('VOIDIA_NET_ALLOW') || 'api.firecrawl.dev,export.arxiv.org,api.crossref.org'
+const VOIDIA_SANDBOX_BACKEND = readEnvCompat('VOIDIA_SANDBOX_BACKEND')
+const VOIDIA_NET_ALLOW = readEnvCompat('VOIDIA_NET_ALLOW')
 
 const THEME = process.argv.find((a) => a.startsWith('--theme='))?.slice('--theme='.length) || readEnvCompat('VOIDIA_THEME') || 'pixel'
 /**
@@ -95,6 +101,8 @@ const SHOT = process.argv.find((a) => a.startsWith('--shot='))?.slice('--shot='.
 const AUTO_PROMPT = process.argv.find((a) => a.startsWith('--autoprompt='))?.slice('--autoprompt='.length)
 const IS_AUTOMATED = SHOT !== undefined || AUTO_PROMPT !== undefined
 const GLOBAL_HOTKEY = readEnvCompat('VOIDIA_GLOBAL_HOTKEY') || DEFAULT_HOTKEY
+const QUICK_KEY = readEnvCompat('VOIDIA_QUICK_HOTKEY')?.trim() ||
+  (GLOBAL_HOTKEY.toLowerCase()==='off'?'off':QUICK_HOTKEY)
 
 /** @type {BrowserWindow | null} */
 let win = null
@@ -143,6 +151,7 @@ async function connectLoop() {
       const deliver = (push) => {
         if (push.type === 'delta') writeStdout(push.text)
         else if (push.type === 'ui' && push.payload?.type === 'tool.call') log('⇐ tool.call', push.payload.name)
+        else if(push.type==='query.result' && push.what==='proactive')log('⇐ 主动状态已返回')
         else log(`⇐ ${JSON.stringify(push).slice(0, 300)}`)
         desktopShell?.handlePush(push)
         toRenderer('voidia:push', push)
@@ -226,22 +235,41 @@ app.whenReady().then(() => {
       preload: path.join(__dirname, '../preload/index.js'),
       // Scope local boards even when the workspace is offline. No filesystem API is exposed.
       additionalArguments: [
-        '--voidia-board-scope='+createHash('sha256').update(JSON.stringify(
-          [VOIDIA_DATA_ROOT,VOIDIA_WORKSPACE].map(p=>path.resolve(p))
-        )).digest('hex'),
+        '--voidia-board-scope='+boardScope,
         ...(process.argv.includes('--voidia-canvas-bench') ? ['--voidia-canvas-bench'] : []),
       ],
       // contextIsolation / nodeIntegration 保持默认（true / false）
     },
   })
+  if (IS_PIXEL) {
+    // One-way local presentation surfaces, no remote navigations or nested windows.
+    win.webContents.setWindowOpenHandler(({url,frameName})=>{
+      if(url!=='about:blank' || !/^voidia-reference-[0-9a-f-]{36}$/.test(frameName)) return {action:'deny'}
+      return {action:'allow',overrideBrowserWindowOptions:{
+        minWidth:440,minHeight:360,autoHideMenuBar:true,backgroundColor:'#ffffff',
+        webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false},
+      }}
+    })
+    win.webContents.on('did-create-window',child=>{
+      child.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+      child.webContents.on('will-navigate',event=>event.preventDefault())
+    })
+  }
   if (winState.maximized) win.maximize()
   attachWindowStatePersistence(win, { filePath: windowStatePath(app.getPath('userData')), shot: SHOT !== undefined })
+  const quick=IS_PIXEL && !IS_AUTOMATED?quickWindow(win,{
+    quitting:()=>quitting,showMain:()=>desktopShell?.showWindow(),
+    hotkey:()=>shellStatus?.quickRegistered?QUICK_KEY:'',
+    alert:n=>n?desktopShell?.alertDue(n):desktopShell?.clearDue(),
+  }):null
   desktopShell = createDesktopShell({
     electron: { Tray, Menu, Notification, globalShortcut, nativeImage, shell },
     getWindow: () => win,
     prefsPath: path.join(app.getPath('userData'), 'desktop-prefs.json'),
     workspaceDir: VOIDIA_WORKSPACE,
     hotkey: GLOBAL_HOTKEY,
+    quickHotkey:QUICK_KEY,
+    onQuick:quick?.toggle,
     automated: IS_AUTOMATED,
     onAction: (action) => toRenderer('voidia:push', {
       type: 'desktop-action',
@@ -271,6 +299,8 @@ app.whenReady().then(() => {
 
   ipcMain.on('voidia:ready', () => {
     flushToRenderer()
+    if(quick && QUICK_KEY.toLowerCase()!=='off' && !shellStatus?.quickRegistered)
+      toRenderer('voidia:push',{type:'desktop-notice',message:'随手记快捷键 '+QUICK_KEY+' 不可用，可从侧栏或托盘呼出'})
     if (!hotkeyNoticeSent && !IS_AUTOMATED && shellStatus && shellStatus.hotkey && shellStatus.hotkey.toLowerCase() !== 'off' && !shellStatus.hotkeyRegistered) {
       hotkeyNoticeSent = true
       toRenderer('voidia:push', {
@@ -301,6 +331,8 @@ app.whenReady().then(() => {
   ipcMain.handle('voidia:submit', async (_e, text, attachments, opts) => {
     if (typeof text !== 'string' || !text.trim()) return {ok:false,error:'消息不能为空'}
     if (!channel) return {ok:false,error:'未接入服务端'}
+    if(isPlainObject(opts) && opts.expectedSession!==undefined && opts.expectedSession!==channel.getSessionId())
+      return {ok:false,error:'当前会话已变化，未发送'}
     const safeAtts = normalizeAttachments(attachments)
     if (text.trim().startsWith('/') && safeAtts?.length) return {ok:false,error:'命令不能携带附件'}
     let branch: string | undefined
@@ -596,6 +628,18 @@ app.whenReady().then(() => {
     try { win?.setTitleBarOverlay({ color: chrome.color, symbolColor: chrome.symbolColor, height: overlayHeight }) } catch { /* 平台不支持 */ }
   })
   const protectedRoots = [VOIDIA_DATA_ROOT,VOIDIA_SYSTEM_DIR,app.getAppPath(),app.getPath('userData')]
+  ipcMain.handle('voidia:project-file', (event,req)=>{
+    if(event.sender!==win?.webContents || event.senderFrame!==event.sender.mainFrame)
+      return {ok:false,error:'请在主工作台管理成果'}
+    return projectFile({workspace:VOIDIA_WORKSPACE,profile:app.getPath('userData'),scope:boardScope,protectedRoots,
+      print:async html=>{
+        const page=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false}})
+        try{
+          await page.loadURL('data:text/html;charset=utf-8;base64,'+Buffer.from(html).toString('base64'))
+          return await page.webContents.printToPDF({pageSize:'A4',printBackground:true,margins:{top:.6,bottom:.6,left:.65,right:.65}})
+        }finally{if(!page.isDestroyed())page.destroy()}
+      }},req)
+  })
   ipcMain.handle('voidia:pick-files', async (_e, opts) => {
     if (!win || win.isDestroyed()) return { ok: false, canceled: true, files: [] }
     const res = await dialog.showOpenDialog(win, {
@@ -633,7 +677,7 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('voidia:save-clipboard-image', async (_e, payload) => {
     if (!isPlainObject(payload)) return { ok: false, error: '非法剪贴板负载' }
-    return saveClipboardImage(VOIDIA_WORKSPACE, payload)
+    return saveClipboardImage(VOIDIA_WORKSPACE, payload,protectedRoots)
   })
   const trash = createTrash(VOIDIA_WORKSPACE,
     [VOIDIA_DATA_ROOT,VOIDIA_SYSTEM_DIR,__dirname,app.getPath('userData')],
@@ -691,9 +735,9 @@ app.whenReady().then(() => {
     if (!isPlainObject(req)) return {ok:false,error:'无效文件操作'}
     return changeWorkspace(VOIDIA_WORKSPACE,req,protectedRoots)
   })
-  ipcMain.handle('voidia:workspace-preview', async (_e, relPath) => {
+  ipcMain.handle('voidia:workspace-preview', async (_e, relPath, evidence) => {
     if (typeof relPath !== 'string') return { ok: false, error: '非法路径' }
-    return previewFile(VOIDIA_WORKSPACE, relPath)
+    return previewFile(VOIDIA_WORKSPACE, relPath, evidence===true ? protectedRoots : undefined)
   })
   ipcMain.handle('voidia:workspace-open', async (_e, req) => {
     try {
@@ -714,10 +758,27 @@ app.whenReady().then(() => {
     }
   })
 
-  ipcMain.on('voidia:answer', (_e, callId, allow) => {
-    if (typeof callId !== 'string' || callId.trim() === '' || typeof allow !== 'boolean') return
-    log(`⇒ approval.answer ${callId} allow=${allow}`)
-    channel?.answer(callId, allow)
+  ipcMain.on('voidia:answer', (_e, callId, decision, options) => {
+    if (typeof callId !== 'string' || callId.trim() === '') return
+    const DECISIONS = new Set(['allow-once', 'allow-session', 'allow-grant', 'deny'])
+    let input
+    if (typeof decision === 'boolean') input = decision
+    else if (typeof decision === 'string' && DECISIONS.has(decision)) input = decision
+    else return
+    const opts: { ttlMs?: number; feedback?: string; narrowedScope?: string } = {}
+    if (isPlainObject(options)) {
+      if (typeof options.ttlMs === 'number' && Number.isFinite(options.ttlMs) && options.ttlMs > 0) {
+        opts.ttlMs = Math.floor(options.ttlMs)
+      }
+      if (typeof options.feedback === 'string' && options.feedback.trim() !== '') {
+        opts.feedback = options.feedback.trim().slice(0, 500)
+      }
+      if (typeof options.narrowedScope === 'string' && options.narrowedScope.trim() !== '') {
+        opts.narrowedScope = options.narrowedScope.trim().slice(0, 512)
+      }
+    }
+    log(`⇒ approval.answer ${callId} decision=${String(input)}${opts.feedback ? ' feedback=yes' : ''}`)
+    channel?.answer(callId, input, opts)
   })
 
   /**
@@ -763,8 +824,8 @@ app.whenReady().then(() => {
         VOIDIA_WORKSPACE,
         VOIDIA_CONFIG,
         VOIDIA_CONFIG_PATH: VOIDIA_CONFIG,
-        VOIDIA_SANDBOX_BACKEND,
-        VOIDIA_NET_ALLOW,
+        ...(VOIDIA_SANDBOX_BACKEND ? { VOIDIA_SANDBOX_BACKEND } : {}),
+        ...(VOIDIA_NET_ALLOW ? { VOIDIA_NET_ALLOW } : {}),
       },
       detached: true,
       stdio: 'ignore',

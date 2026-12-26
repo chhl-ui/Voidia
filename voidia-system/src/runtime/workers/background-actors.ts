@@ -17,7 +17,7 @@
 import { formatUnknownError } from '../../core/error-text.ts'
 import { randomUUID } from 'node:crypto'
 import { createUserMessage } from '../execution/user-message.ts'
-import type { Authority, Capability } from '../../authority/index.ts'
+import { isCapabilityGrantable, type Authority, type Capability } from '../../authority/index.ts'
 import { assistantAfterSeq, resolveTurnTimeoutMs, waitIdle } from '../execution/agent-turn.ts'
 import type { CostArbiter } from '../../cost/index.ts'
 import type { ExplorationStore, PersistedBackgroundJob } from '../../exploration/index.ts'
@@ -93,10 +93,8 @@ import {
   DEFAULT_SUMMARY_WAIT_MS,
   DISPOSE_WAIT_MS,
   DEFAULT_GRANT_TTL_MS,
-  GRANTABLE_PREFIXES,
   DEFAULT_RESUME_PROMPT,
   isTerminalStatus,
-  isGrantableCapability,
   cloneJob,
   parseActionCard,
 } from './background-actors-helpers.ts'
@@ -348,12 +346,13 @@ export function createBackgroundActorPool(deps: BackgroundActorPoolDeps): Backgr
       const ttl = opts.grantTtlMs === undefined ? DEFAULT_GRANT_TTL_MS : opts.grantTtlMs
       const expiresAt = ttl === null ? null : Date.now() + Math.max(1_000, ttl)
       for (const capStr of entry.actionCard.capabilities) {
-        if (!isGrantableCapability(capStr)) continue
+        if (!isCapabilityGrantable(capStr)) continue
         deps.authority.issueGrant({
           subject: 'model',
           capability: capStr as Capability,
           expiresAt,
           sessionId: entry.sessionId,
+          origin: 'background-relay',
         })
       }
     }
@@ -582,12 +581,13 @@ export function createBackgroundActorPool(deps: BackgroundActorPoolDeps): Backgr
         const ttl = opts.grantTtlMs === undefined ? DEFAULT_GRANT_TTL_MS : opts.grantTtlMs
         const expiresAt = ttl === null ? null : Date.now() + Math.max(1_000, ttl)
         for (const capStr of entry.actionCard.capabilities) {
-          if (!isGrantableCapability(capStr)) continue
+          if (!isCapabilityGrantable(capStr)) continue
           deps.authority.issueGrant({
             subject: 'model',
             capability: capStr as Capability,
             expiresAt,
             sessionId: entry.sessionId,
+            origin: 'background-relay',
           })
         }
       }

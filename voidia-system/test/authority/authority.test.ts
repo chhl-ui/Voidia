@@ -7,8 +7,14 @@ import { AuditLog } from '../../src/audit/index.ts'
 import { makeTmp } from '../support/tmp.ts'
 
 const AUTH_CFG = (ws: string[], prot: string[]) => ({ workspaceRoots: ws, protectedRoots: prot })
+/** Phase 1 后 `standard` 默认放行受沙箱 pwsh；批处理式/一次性审批机制回归显式用 strict 档。 */
+const STRICT = { policy: { defaultApproval: 'strict' as const } }
 
-function openAuth(db: string, cfg: { workspaceRoots: string[]; protectedRoots: string[] }, now?: () => number) {
+function openAuth(
+  db: string,
+  cfg: { workspaceRoots: string[]; protectedRoots: string[]; policy?: { defaultApproval?: 'strict' | 'balanced' | 'autonomous' | 'unattended' } },
+  now?: () => number,
+) {
   return Authority.open(db, cfg, now ? { now } : undefined)
 }
 
@@ -18,8 +24,8 @@ const call = (over: Partial<{ sessionId: string; callId: string; tool: string; c
 
 test('A1: exec:shell 授予 allow(grant)；另一实例撤销后 decide→ask、guard 拒绝并记 tool.denied', () => {
   const t = makeTmp('voidia-auth-')
-  const a1 = openAuth(t.db(), AUTH_CFG([t.dir], []))
-  const a2 = openAuth(t.db(), AUTH_CFG([t.dir], [])) // 另一进程视角
+  const a1 = openAuth(t.db(), { ...AUTH_CFG([t.dir], []), ...STRICT })
+  const a2 = openAuth(t.db(), { ...AUTH_CFG([t.dir], []), ...STRICT }) // 另一进程视角
   try {
     const gid = a1.issueGrant({ subject: 'model', capability: cap.execShell(), expiresAt: null })
     let d = a2.decide(call({}))
@@ -63,7 +69,7 @@ test('A2: protectedRoots 内写入，授予+一次性批准都不能放行', () 
 
 test('A3: 一次性批准只生效一次；callId 不同或能力不覆盖 → ask', () => {
   const t = makeTmp('voidia-auth-')
-  const a = openAuth(t.db(), AUTH_CFG([], []))
+  const a = openAuth(t.db(), { ...AUTH_CFG([], []), ...STRICT })
   try {
     const caps = [cap.execShell()]
     assert.equal(a.decide(call({ capabilities: caps })).kind, 'ask')
@@ -144,7 +150,7 @@ test('路径：normalizePath / isWithin / realpathBestEffort / junction 逃逸',
 test('过期：now 注入，到期前 allow，到期后 ask', () => {
   const t = makeTmp('voidia-auth-')
   let now = 1000
-  const a = openAuth(t.db(), AUTH_CFG([], []), () => now)
+  const a = openAuth(t.db(), { ...AUTH_CFG([], []), ...STRICT }, () => now)
   try {
     a.issueGrant({ subject: 'model', capability: cap.execShell(), expiresAt: 2000 })
     assert.equal(a.decide(call({})).kind, 'allow')
@@ -160,7 +166,7 @@ test('混合能力：allow+ask→ask；ask+deny→deny；空能力→allow(polic
   const t = makeTmp('voidia-auth-')
   const prot = join(t.dir, 'prot')
   mkdirSync(prot)
-  const a = openAuth(t.db(), AUTH_CFG([t.dir], [prot]))
+  const a = openAuth(t.db(), { ...AUTH_CFG([t.dir], [prot]), ...STRICT })
   try {
     const mixed1 = [cap.fsRead(join(t.dir, 'f')), cap.execShell()]
     assert.equal(a.decide(call({ capabilities: mixed1 })).kind, 'ask')
@@ -228,8 +234,8 @@ test('K4 新投影：grants/once 重建与导出导入一致；转移错误码',
 
 test('consumeOnce 原子竞争：两实例同 callId，A 放行后 B 拒绝且仅一条 consumed', () => {
   const t = makeTmp('voidia-auth-')
-  const a = openAuth(t.db(), AUTH_CFG([], []))
-  const b = openAuth(t.db(), AUTH_CFG([], []))
+  const a = openAuth(t.db(), { ...AUTH_CFG([], []), ...STRICT })
+  const b = openAuth(t.db(), { ...AUTH_CFG([], []), ...STRICT })
   try {
     const caps = [cap.execShell()]
     a.recordOwnerDecision({ sessionId: 's1', callId: 'cc', tool: 'pwsh', capabilities: caps, outcome: 'allowed-once' })

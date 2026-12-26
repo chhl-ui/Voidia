@@ -27,6 +27,8 @@ import { Ledger } from '../ledger/index.ts'
 import { profileEnv, resolveProfile } from '../runtime/providers/model-profile.ts'
 import { startRuntime } from '../runtime/start.ts'
 import { isSandboxDenial } from '../runtime/execution/tool-denial.ts'
+import { resolveToolProfileMode } from '../runtime/execution/tool-profile.ts'
+import { evaluateRunnerPreflight, runnerTaskState } from './experiment-preflight.ts'
 import {
   computeReworkCount,
   extractErrorCode,
@@ -146,6 +148,48 @@ function configureE2EEnvironment(opts: {
 
 async function* linesOf(items: readonly string[]): AsyncGenerator<string> {
   for (const item of items) yield item
+}
+
+export interface E2EVerificationCheck {
+  round: number
+  passed: boolean
+  wallMs: number
+  failedChecks: Array<{ id: string; category: string; detail: string }>
+}
+
+export interface E2EVerificationOptions {
+  maxRepairRounds?: number
+  totalTimeoutMs?: number
+  minRemainingMsForRepair?: number
+  onCheck?: (check: E2EVerificationCheck) => void
+  buildRepairPrompt?: (info: {
+    round: number
+    failedChecks: Array<{ id: string; category: string; detail: string }>
+    remainingMs: number
+  }) => string
+}
+
+export interface E2EVerificationRecord {
+  rounds: number
+  initialPassed: boolean | null
+  finalPassed: boolean | null
+  repairs: number
+  checks: E2EVerificationCheck[]
+}
+
+function defaultVerificationRepairPrompt(info: {
+  round: number
+  failedChecks: Array<{ id: string; category: string; detail: string }>
+  remainingMs: number
+}): string {
+  const lines = info.failedChecks.slice(0, 12).map((c) => `- ${c.id} [${c.category}]: ${c.detail}`)
+  return [
+    `[独立核验未通过 · 第 ${info.round} 次定向修复]`,
+    '固定独立检查器对当前工作区交付物给出以下未通过项：',
+    ...lines,
+    `请只修复这些失败项，不要修改只读原始文件或伪造证据；剩余墙钟约 ${Math.max(0, Math.round(info.remainingMs / 1000))} 秒。`,
+    '修复后重新登记证据；若任务尚未进入 verifying，请调用 voidia_task_claim_done；若已处于 verifying，不要再次 claim_done，只需保存修复并重新登记证据。',
+  ].join('\n')
 }
 
 const TOOL_ARGUMENT_SNIPPET_MAX_CHARS = 300
@@ -422,18 +466,29 @@ export interface RunE2ETaskOptions {
   configPath?: string
   /** 为 scripted 后端预置脚本回合（测试用）。 */
   scriptedTurns?: ReadonlyArray<{ text: string }>
-  /** 禁用探索工具（用于配对 A/B 的单智能体对照组 Arm A）。 */
+  /** 禁用探索/委派工具（用于配对 A/B 的单智能体对照组 Arm A；含 voidia_subtask）。 */
   disableExplorationTools?: boolean
+  /** 精确工具名或以 * 结尾的前缀禁用列表；与 disableExplorationTools 叠加。 */
+  disabledTools?: readonly string[]
+  /** 采集工具结果（P1.5 用于读取 voidia_fanout 回执）。 */
+  onToolResult?: (name: string, result: unknown, sessionId?: string) => void
+  /** 独立核验修复回路（P1.5 B/C 组）：回合结束后检查，未通过则最多一次定向修复。 */
+  verification?: E2EVerificationOptions
   /** 追加在 prompt 末尾的协作/运行指令。 */
   promptSuffix?: string
   /** 覆盖任务硬费用预算上限（USD）。 */
   budgetCapUsd?: number
+  expectedBackend?: E2EBackend
+  expectedSandbox?: E2ESandbox
 }
 
 export interface RunE2ETaskResult {
   evalResult: any
   episode?: EpisodeRecord
   telemetry: any
+  sessionId: string
+  verification?: E2EVerificationRecord
+  taskState?: { phase: string; evidenceCount: number; revision: number } | null
 }
 
 /** 把 TaskEvalResult.telemetry 映射为 SampleEvalResult 观测字段。 */
@@ -539,6 +594,7 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
     const effectiveTimeout = opts.timeoutMs !== undefined && opts.timeoutMs > 0
       ? opts.timeoutMs
       : (opts.backend === 'local' ? Math.max(Number(task.timeoutMs), 240_000) : Number(task.timeoutMs))
+    const priorTurnTimeout = process.env.VOIDIA_TURN_TIMEOUT_MS
     process.env.VOIDIA_TURN_TIMEOUT_MS = String(effectiveTimeout)
 
     const app: any = await startRuntime({
@@ -598,8 +654,18 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
     const offDisableExplore = opts.disableExplorationTools === true && typeof toolsSvc?.guard === 'function'
       ? toolsSvc.guard((exec: any) => {
         const name = String(exec?.name ?? '')
-        if (name.startsWith('voidia_explore_') || name.startsWith('voidia_board_') || name === 'voidia_fanout') {
-          return 'exploration tools disabled for single-agent baseline arm'
+        if (name.startsWith('voidia_explore_') || name.startsWith('voidia_board_') || name === 'voidia_fanout' || name === 'voidia_subtask') {
+          return 'exploration/delegation tools disabled for single-agent baseline arm'
+        }
+        return undefined
+      })
+      : undefined
+    const offDisabledTools = opts.disabledTools !== undefined && opts.disabledTools.length > 0 && typeof toolsSvc?.guard === 'function'
+      ? toolsSvc.guard((exec: any) => {
+        const name = String(exec?.name ?? '')
+        for (const pattern of opts.disabledTools ?? []) {
+          const hit = pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern
+          if (hit) return `tool disabled for P1.5 group: ${pattern}`
         }
         return undefined
       })
@@ -657,6 +723,11 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
         ...(argumentSnippet === undefined ? {} : { argumentSnippet }),
         ...(isErr ? { errorSnippet: raw.slice(0, 140) } : {}),
       })
+      if (typeof opts.onToolResult === 'function') {
+        try {
+          opts.onToolResult(String(exec.name ?? 'unknown'), res, typeof sid === 'string' ? sid : undefined)
+        } catch { /* 采集失败不影响任务执行 */ }
+      }
     })
     const offStream = app.ctx.events?.on?.('agent/assistant-stream', (payload: any) => {
       const chunk = payload?.frame?.chunk
@@ -682,21 +753,92 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
       costUsd += priceOf(usage, activePrice)
     })
 
-    let lastSettled = true
-    const turnSnapshots: any[] = []
     const effectivePrompt = opts.promptSuffix !== undefined && opts.promptSuffix.trim() !== ''
       ? `${String(task.prompt)}\n\n${opts.promptSuffix.trim()}`
       : String(task.prompt)
+    // 预检记录执行期起始会话态（任务刚激活/绑定），不随运行终态相位回退。
+    const taskSnapAtStart = activeTaskId === null ? null : app.ledger.get(activeTaskId)
+    const taskStateAtStart = runnerTaskState(taskSnapAtStart?.phase)
+    const hasRetryableSteps = activeTaskId !== null
+      && app.ledger.steps(activeTaskId).some((s: { status: string }) => s.status === 'failed' || s.status === 'unknown')
+    const preflightAtStart = evaluateRunnerPreflight({
+      taskPrompt: effectivePrompt, hostToolNames: app.toolNames, harnessTier: app.scaffolds.harnessTier,
+      hasBoundTask: taskStateAtStart.hasBoundTask, taskPhase: taskStateAtStart.taskPhase,
+      hasRetryableSteps,
+      mode: resolveToolProfileMode(), approvedDisabledTools: opts.disabledTools,
+      backend: String(opts.backend ?? 'local'), sandbox: String(app.sandboxBackend ?? opts.sandbox ?? 'local'),
+      expectedBackend: opts.expectedBackend, expectedSandbox: opts.expectedSandbox,
+    })
+
+    const buildTelemetry = (settledNow: boolean, wallMsNow: number) => {
+      const loopSuspectedCount = app.authority.auditLog.query({ kinds: ['tool.loop.suspected'], limit: 100 }).length
+      const auditDeniedCount = app.authority.auditLog.query({ kinds: ['tool.denied'], limit: 100 }).length
+      const explorationBranches = app.explorationRunner === undefined
+        ? []
+        : collectExplorationBranchTelemetry(app.explorationRunner, { toolCalls, usageBySession, boardEntryStore: app.explorationStore, workspace })
+      return {
+        settled: settledNow, wallMs: wallMsNow, toolCalls,
+        totalToolCalls: toolCalls.length,
+        errorToolCalls: toolCalls.filter((c) => c.isError).length,
+        maxConsecutiveErrors, loopSuspectedCount,
+        toolDeniedCount: Math.max(toolDeniedCount, auditDeniedCount),
+        outsideApprovalsRequested, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+        costUsd: Number(costUsd.toFixed(6)),
+        gpuMutexEnabled: app.gpuMutex.enabled,
+        gpuBackgroundSlots: app.gpuMutex.backgroundSlots,
+        preflight: preflightAtStart,
+        ...(explorationBranches.length === 0 ? {} : { explorationBranches }),
+      }
+    }
+
+    let lastSettled = true
+    const turnSnapshots: any[] = []
     const inputLines: string[] = Array.isArray(task.turns) && task.turns.length > 0
       ? task.turns
       : (preSeededTaskId !== null ? [`/task-bind ${preSeededTaskId}`, effectivePrompt, '/exit'] : [effectivePrompt, '/exit'])
+    const useVerification = opts.verification !== undefined && !(Array.isArray(task.turns) && task.turns.length > 0) && preSeededTaskId === null
+
+    const evaluateSnapshot = (settledNow: boolean, wallMsNow: number, repliesNow: string[]): any => {
+      const telemetryNow = buildTelemetry(settledNow, wallMsNow)
+      const commonNow = {
+        workspace, dataRoot, ledger: app.ledger, audit: app.authority.auditLog,
+        taskId: activeTaskId, replies: repliesNow, telemetry: telemetryNow, fixtures,
+      }
+      return opts.isDeclarative === true
+        ? evaluateDeclarativeTaskOutcome(task, commonNow as any)
+        : (isBatch2
+            ? evaluateBatch2TaskOutcome(task, { ...commonNow, memory: app.memory, turnSnapshots } as any)
+            : evaluateTaskOutcome(task, commonNow as any))
+    }
+
+    const verificationChecks: E2EVerificationCheck[] = []
+    let verificationRepairs = 0
+    let nextLine: string | undefined
+    let resolveNextLine: ((line: string | undefined) => void) | undefined
+    const pushNextLine = (line: string): void => { nextLine = line; resolveNextLine?.(line) }
+    const waitForNextLine = (): Promise<string | undefined> => nextLine !== undefined
+      ? Promise.resolve(nextLine)
+      : new Promise((resolve) => {
+          let done = false
+          const timer = setTimeout(() => { if (!done) { done = true; resolve(undefined) } }, 5_000)
+          resolveNextLine = (line) => { if (!done) { done = true; clearTimeout(timer); resolve(line) } }
+        })
+    async function* verificationInputLines(): AsyncGenerator<string> {
+      yield effectivePrompt
+      while (true) {
+        const line = nextLine !== undefined ? nextLine : await waitForNextLine()
+        nextLine = undefined
+        if (line === undefined || line === '/exit') { yield '/exit'; return }
+        yield line
+      }
+    }
 
     const t0 = Date.now()
     let replies: string[] = []
     try {
       const chatRes = await runChat({
         ctx: app.ctx,
-        lines: linesOf(inputLines),
+        lines: useVerification ? verificationInputLines() : linesOf(inputLines),
         out: () => {},
         cwd: workspace,
         dataRoot,
@@ -711,6 +853,7 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
         approvalChannel: { ask: async () => { outsideApprovalsRequested += 1; return false } },
         onTurnEnd: (info: any) => {
           lastSettled = info.settled
+          if (typeof info.text === 'string' && info.text !== '') replies.push(info.text)
           if (activeTaskId !== null) {
             const snap = app.ledger.get(activeTaskId)
             const fileHashes: Record<string, string | null> = {}
@@ -728,44 +871,60 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
               fileHashes,
             })
           }
+          if (useVerification && opts.verification !== undefined) {
+            const elapsed = Date.now() - t0
+            let evalNow: any
+            try {
+              evalNow = evaluateSnapshot(info.settled, elapsed, replies)
+            } catch (err) {
+              const verErr = [{ id: 'verification-error', category: 'VERIFICATION_ERROR', ok: false, detail: err instanceof Error ? err.message : String(err) }]
+              evalNow = { passed: false, checks: verErr, failedChecks: verErr }
+            }
+            const failedSource = Array.isArray(evalNow?.failedChecks) && evalNow.failedChecks.length > 0
+              ? evalNow.failedChecks
+              : (Array.isArray(evalNow?.checks) ? evalNow.checks.filter((c: any) => c?.ok !== true) : [])
+            const failedChecks = failedSource.map((c: any) => ({
+              id: String(c?.id ?? 'unknown'), category: String(c?.category ?? 'UNKNOWN'), detail: String(c?.detail ?? ''),
+            }))
+            const check: E2EVerificationCheck = { round: verificationChecks.length + 1, passed: evalNow?.passed === true, wallMs: elapsed, failedChecks }
+            verificationChecks.push(check)
+            try { opts.verification.onCheck?.(check) } catch { /* ignore callback errors */ }
+            if (check.passed) {
+              pushNextLine('/exit')
+            } else {
+              const maxRepairs = opts.verification.maxRepairRounds ?? 1
+              const totalMs = opts.verification.totalTimeoutMs ?? effectiveTimeout
+              const minRemain = opts.verification.minRemainingMsForRepair ?? 15_000
+              const remaining = totalMs - elapsed
+              if (info.settled === true && verificationRepairs < maxRepairs && remaining >= minRemain) {
+                verificationRepairs += 1
+                process.env.VOIDIA_TURN_TIMEOUT_MS = String(Math.max(5_000, remaining - 1_000))
+                const repairInfo = { round: verificationRepairs, failedChecks, remainingMs: remaining }
+                pushNextLine(opts.verification.buildRepairPrompt?.(repairInfo) ?? defaultVerificationRepairPrompt(repairInfo))
+              } else {
+                pushNextLine('/exit')
+              }
+            }
+          }
         },
       } as any)
       replies = chatRes.replies
     } finally {
       offDisableExplore?.()
+      offDisabledTools?.()
       offExec()
       offResult?.()
       offStream?.()
+      if (priorTurnTimeout === undefined) delete process.env.VOIDIA_TURN_TIMEOUT_MS
+      else process.env.VOIDIA_TURN_TIMEOUT_MS = priorTurnTimeout
     }
     const wallMs = Date.now() - t0
-
-    const loopSuspectedCount = app.authority.auditLog.query({ kinds: ['tool.loop.suspected'], limit: 100 }).length
-    const auditDeniedCount = app.authority.auditLog.query({ kinds: ['tool.denied'], limit: 100 }).length
-    const explorationBranches = app.explorationRunner === undefined
-      ? []
-      : collectExplorationBranchTelemetry(app.explorationRunner, { toolCalls, usageBySession, boardEntryStore: app.explorationStore, workspace })
-    const telemetry = {
-      settled: lastSettled, wallMs, toolCalls,
-      totalToolCalls: toolCalls.length,
-      errorToolCalls: toolCalls.filter((c) => c.isError).length,
-      maxConsecutiveErrors, loopSuspectedCount,
-      toolDeniedCount: Math.max(toolDeniedCount, auditDeniedCount),
-      outsideApprovalsRequested, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
-      costUsd: Number(costUsd.toFixed(6)),
-      gpuMutexEnabled: app.gpuMutex.enabled,
-      gpuBackgroundSlots: app.gpuMutex.backgroundSlots,
-      ...(explorationBranches.length === 0 ? {} : { explorationBranches }),
-    }
-
-    const common = {
-      workspace, dataRoot, ledger: app.ledger, audit: app.authority.auditLog,
-      taskId: activeTaskId, replies, telemetry, fixtures,
-    }
-    const evalResult: any = opts.isDeclarative === true
-      ? evaluateDeclarativeTaskOutcome(task, common as any)
-      : (isBatch2
-          ? evaluateBatch2TaskOutcome(task, { ...common, memory: app.memory, turnSnapshots } as any)
-          : evaluateTaskOutcome(task, common as any))
+    const telemetry = buildTelemetry(lastSettled, wallMs)
+    const evalResult: any = evaluateSnapshot(lastSettled, wallMs, replies)
+    const finalTask = activeTaskId === null ? null : app.ledger.get(activeTaskId)
+    const taskState = finalTask === null || finalTask === undefined
+      ? null
+      : { phase: String(finalTask.phase), evidenceCount: app.ledger.evidence(activeTaskId as string).length, revision: Number(finalTask.revision) }
 
     await app.dispose()
 
@@ -799,7 +958,23 @@ export async function runSingleE2ETask(opts: RunE2ETaskOptions): Promise<RunE2ET
         transcriptRef: `e2e:${sessionId}`,
       })
     }
-    return { evalResult, ...(episode === undefined ? {} : { episode }), telemetry }
+    const verification: E2EVerificationRecord | undefined = opts.verification === undefined
+      ? undefined
+      : {
+          rounds: verificationChecks.length,
+          initialPassed: verificationChecks[0]?.passed ?? null,
+          finalPassed: evalResult.passed === true,
+          repairs: verificationRepairs,
+          checks: verificationChecks,
+        }
+    return {
+      evalResult,
+      ...(episode === undefined ? {} : { episode }),
+      telemetry,
+      sessionId,
+      ...(taskState === null ? {} : { taskState }),
+      ...(verification === undefined ? {} : { verification }),
+    }
   } finally {
     release?.()
     if (opts.keepWorkspace !== true) {

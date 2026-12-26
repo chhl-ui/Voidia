@@ -106,11 +106,11 @@ export function computeLineageCanvasImpact(input: {
       }
     }
 
-    const dagNode = (pinnedSha256 ? ledgerImpact.dag.nodeBySha(pinnedSha256) : undefined)
-      ?? (artifactPath ? ledgerImpact.dag.nodeByPath(artifactPath) : undefined)
+    const dagNode = (artifactPath ? ledgerImpact.dag.nodeByPath(artifactPath) : undefined)
+      ?? (pinnedSha256 ? ledgerImpact.dag.nodeBySha(pinnedSha256) : undefined)
 
     if (dagNode) {
-      const st = ledgerImpact.states.get(dagNode.sha256)
+      const st = ledgerImpact.states.get(dagNode.id)
       const rootCauses: OwnerV2LineageCanvasNodeImpact['rootCauses'] = (st?.rootCauses ?? []).map((sha) => {
         const causeNode = ledgerImpact.dag.nodeBySha(sha)
         return {
@@ -257,11 +257,13 @@ export async function runOwnerLineageRecompute(input: {
 
   let dag: ResearchLineageDag = ledger.lineageGraph(
     req.taskId !== undefined ? (req.taskId as TaskId) : undefined,
+    workspace,
   )
   let targetArg = req.target.trim()
 
   const inDag = dag.nodeBySha(targetArg) ?? dag.nodeByPath(targetArg)
   if (!inDag) {
+    if (dag.nodes.some(n => n.sha256 === targetArg)) return recomputeFail('同一内容有多个来源，请指定具体路径')
     const bounds = validateWorkspacePathBounds(targetArg, workspace, protectedRoots)
     if (!bounds.ok) return recomputeFail(bounds.message)
     if (!existsSync(bounds.abs) || !statSync(bounds.abs).isFile()) {

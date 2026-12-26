@@ -12,6 +12,8 @@ class Analysis:
     """分析工具基类"""
 
     def __init__(self, system, analysis_obj):
+        if analysis_obj is None:
+            raise AnalysisError("ZOS-API 分析对象创建失败（返回 None）")
         self.system = system
         self.analysis = analysis_obj
         self._analysis_type = analysis_obj.GetType()
@@ -24,9 +26,18 @@ class Analysis:
                 return prop.GetValue(self.analysis)
         return self._analysis_type.Name
 
+    def apply(self):
+        """执行分析并等待完成，返回结果对象（IAR_）"""
+        self.analysis.ApplyAndWaitForCompletion()
+        return self.analysis.GetResults()
+
     def get_data(self):
-        """获取分析数据"""
-        return None
+        """获取分析结果（ZOS-API IA_ 使用 ApplyAndWaitForCompletion + GetResults，无 AnalysisData 属性）"""
+        try:
+            self.analysis.ApplyAndWaitForCompletion()
+            return self.analysis.GetResults()
+        except Exception:
+            return None
 
     def close(self):
         """关闭分析"""
@@ -44,18 +55,6 @@ class MTFAnalysis(Analysis):
         super().__init__(system, analysis)
         self.analysis_type_name = 'FFT MTF'
 
-    def get_data(self):
-        """获取 MTF 数据"""
-        # 通过 I_AnalysisData 获取
-        data_prop = self._analysis_type.GetInterface('IAnalysisData')
-        if data_prop:
-            try:
-                data = self.analysis.AnalysisData
-                return data
-            except:
-                pass
-        return None
-
 
 class PSFAnalysis(Analysis):
     """PSF 分析"""
@@ -64,13 +63,6 @@ class PSFAnalysis(Analysis):
         analysis = system.analyses.New_FftPsf()
         super().__init__(system, analysis)
         self.analysis_type_name = 'FFT PSF'
-
-    def get_data(self):
-        """获取 PSF 数据"""
-        try:
-            return self.analysis.AnalysisData
-        except:
-            return None
 
 
 class RayFanAnalysis(Analysis):

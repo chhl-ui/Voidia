@@ -1,5 +1,5 @@
 /**
- * 桌面常驻壳（系统托盘 + Alt+Space 全局呼出 + 失焦 Windows 原生通知）。
+ * 桌面常驻壳（系统托盘、工作台和随手记独立热键、失焦 Windows 原生通知）。
  *
  * 依赖全部通过 `deps.electron` 注入，便于离线单元测试；`automated=true`（--shot/--autoprompt）
  * 时保持完全静默无副作用，避免拦截无头脚本退出。
@@ -11,6 +11,7 @@ import * as zlib from 'node:zlib'
 
 const LONG_TURN_NOTIFY_MS = 5000
 const DEFAULT_HOTKEY = 'Alt+Space'
+const QUICK_HOTKEY = 'Ctrl+Alt+Space'
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256)
@@ -116,6 +117,8 @@ function createDesktopShell(deps) {
     prefsPath = null,
     workspaceDir = '',
     hotkey = DEFAULT_HOTKEY,
+    quickHotkey = QUICK_HOTKEY,
+    onQuick = null,
     automated = false,
     onAction = () => {},
     onQuit = () => {},
@@ -127,6 +130,8 @@ function createDesktopShell(deps) {
   let prefs = loadPrefs(prefsPath)
   let trayNoticeShown = false
   let hotkeyRegistered = false
+  let quickRegistered = false
+  let dueNotification = null
   let activeHotkey = typeof hotkey === 'string' ? hotkey.trim() : DEFAULT_HOTKEY
   let turnStartedAt = 0
   let turnSnippet = ''
@@ -157,15 +162,29 @@ function createDesktopShell(deps) {
     return !win.isFocused?.()
   }
 
-  function notify(title, body, onClick = null) {
+  function clearDue(){
+    try { dueNotification?.close() } catch { /* already dismissed */ }
+    dueNotification=null
+  }
+
+  function alertDue(count:number) {
+    if (!Number.isSafeInteger(count) || count<1 || !isWindowBackgrounded()) return false
+    clearDue()
+    return notify('Voidia · 提醒',count+' 项提醒已到时间，点击查看。',()=>onAction({type:'open-companion'}),true)
+  }
+
+  function notify(title, body, onClick = null, silent=false) {
     if (automated || !prefs.notificationsEnabled) return false
     const NotificationCtor = electron?.Notification
     if (!NotificationCtor || (typeof NotificationCtor.isSupported === 'function' && !NotificationCtor.isSupported())) {
       return false
     }
     try {
-      const n = new NotificationCtor({ title, body, silent: false })
+      const n = new NotificationCtor({ title, body, silent })
+      if(silent)dueNotification=n
       n.on('click', () => {
+        if(silent && dueNotification!==n)return
+        if(silent)clearDue()
         showWindow()
         try { onClick?.() } catch { /* ignore */ }
       })
@@ -186,6 +205,11 @@ function createDesktopShell(deps) {
         label: `显示 / 隐藏工作台${hkHint}`,
         click: () => toggleWindow(),
       },
+      ...(onQuick?[{
+        id:'quick',label:'随手记'+(quickRegistered?'（'+quickHotkey+'）':''),click:onQuick,
+      },{
+        id:'companion',label:'查看提醒',click:()=>{showWindow();onAction({type:'open-companion'})},
+      }]:[]),
       { type: 'separator' },
       {
         id: 'persona-prts',
@@ -220,6 +244,7 @@ function createDesktopShell(deps) {
         checked: prefs.notificationsEnabled,
         click: (item) => {
           prefs = { ...prefs, notificationsEnabled: item.checked === true }
+          if(!prefs.notificationsEnabled)clearDue()
           savePrefs(prefsPath, prefs)
           rebuildTrayMenu()
         },
@@ -266,9 +291,15 @@ function createDesktopShell(deps) {
       }
     }
 
+    if (onQuick && quickHotkey && quickHotkey.toLowerCase()!=='off' && electron?.globalShortcut) {
+      try { quickRegistered=Boolean(electron.globalShortcut.register(quickHotkey,onQuick)) }
+      catch { quickRegistered=false }
+      if(!quickRegistered)log('随手记热键不可用，可从侧栏或托盘呼出')
+    }
     rebuildTrayMenu()
     return {
       trayReady,
+      quickRegistered,
       hotkeyRegistered,
       hotkey: activeHotkey,
       notificationsEnabled: prefs.notificationsEnabled,
@@ -328,6 +359,8 @@ function createDesktopShell(deps) {
   }
 
   function dispose() {
+    clearDue()
+    quickRegistered=false
     try { electron?.globalShortcut?.unregisterAll?.() } catch { /* ignore */ }
     hotkeyRegistered = false
     if (tray) {
@@ -340,6 +373,8 @@ function createDesktopShell(deps) {
     init,
     showWindow,
     toggleWindow,
+    alertDue,
+    clearDue,
     handleWindowClose,
     markTurnStarted,
     handlePush,
@@ -348,6 +383,7 @@ function createDesktopShell(deps) {
       trayReady: tray !== null,
       hotkeyRegistered,
       hotkey: activeHotkey,
+      quickRegistered,
       notificationsEnabled: prefs.notificationsEnabled,
     }),
   }
@@ -356,6 +392,7 @@ function createDesktopShell(deps) {
 export {
   LONG_TURN_NOTIFY_MS,
   DEFAULT_HOTKEY,
+  QUICK_HOTKEY,
   buildTrayIconPng,
   createDesktopShell,
 }

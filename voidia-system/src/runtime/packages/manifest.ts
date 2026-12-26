@@ -65,7 +65,7 @@ export function parseToolPackage(raw: unknown): ToolPackage {
   const name = string(p.name, 100, 'name')
   const version = string(p.version, 32, 'version', /^\d+\.\d+\.\d+$/)
   const description = p.description === undefined || p.description === '' ? '' : string(p.description, 1024, 'description')
-  const requiresTools = list(p.requiresTools).map(t => string(t,64,'requiresTools',/^(?:voidia_[a-z0-9_]+|zemax_readonly)$/))
+  const requiresTools = list(p.requiresTools).map(t => string(t,64,'requiresTools',/^(?:voidia_[a-z0-9_]+|zemax_readonly|zemax_design)$/))
   unique(requiresTools)
   const files: Record<string,string> = Object.create(null)
   for (const [file, src] of Object.entries(object(p.files === undefined ? {} : p.files))) {

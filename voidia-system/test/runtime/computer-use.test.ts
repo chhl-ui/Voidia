@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { classify } from '../../src/authority/index.ts'
 import { parseVoidiaConfig } from '../../src/runtime/config/voidia-config.ts'
 import { startRuntime } from '../../src/runtime/start.ts'
-import { detectIrreversibleToolCall } from '../../src/runtime/execution/workspace-undo.ts'
+import { detectIrreversibleToolCall } from '../../src/runtime/execution/workspace-undo-targets.ts'
 import { buildApprovalDecisionSummary } from '../../src/runtime/native/owner-v2-protocol.ts'
 import { makeTmp } from '../support/tmp.ts'
 

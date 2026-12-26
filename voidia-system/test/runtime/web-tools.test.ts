@@ -111,6 +111,29 @@ test('WT5 空 query / 非 http(s) url 一律拒绝', async () => {
   }
 })
 
+test('WT11 taintOnHit 开启时联网命中给会话打 external 污点，关闭时不打', async () => {
+  const { impl } = fakeFetch(200, {
+    success: true,
+    data: { web: [{ url: 'https://a.example/1', title: 'A', description: '摘要 A' }] },
+  })
+  const marked: Array<{ sid: string; taintId?: string }> = []
+  const authority = {
+    markSessionTainted: (sid: string, input: { taintId?: string }) => {
+      marked.push({ sid, ...(input.taintId === undefined ? {} : { taintId: input.taintId }) })
+      return {}
+    },
+  }
+  const { registry, get } = fakeRegistry<Captured>()
+  createWebTools(registry as never, { apiKey: 'k', fetchImpl: impl, authority, taintOnHit: true })
+  await get('voidia_web_search').execute({ query: 'q' }, { sessionId: 's-web' })
+  assert.deepEqual(marked, [{ sid: 's-web', taintId: 'web-external' }])
+
+  const { registry: r2, get: g2 } = fakeRegistry<Captured>()
+  createWebTools(r2 as never, { apiKey: 'k', fetchImpl: impl, authority, taintOnHit: false })
+  await g2('voidia_web_search').execute({ query: 'q' }, { sessionId: 's-web' })
+  assert.equal(marked.length, 1, 'taintOnHit=false 不应打污点')
+})
+
 test('WT6 search 结果条数受 limit 上限约束，不乱要', async () => {
   const many = Array.from({ length: 50 }, (_, i) => ({ url: `https://a.example/${i}`, title: `t${i}` }))
   const { impl, calls } = fakeFetch(200, { data: { web: many } })

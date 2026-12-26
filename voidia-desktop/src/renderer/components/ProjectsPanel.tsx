@@ -1,25 +1,39 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react'
+import {AtlasContext} from '../lib/atlasContext'
 import { clearTrashKeys, moveProject, moveSession, projectShelves, saveProject, sessionShelf, trashItems, type SessionRow } from '../lib/projects'
 import { sessionName, when } from '../lib/workspace'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 
 function GitSummary({ name }: {name:string}) {
   const [state,set] = useState<any>()
   const [busy,setBusy] = useState(false)
+  const [askInit,setAskInit] = useState(false)
   useEffect(()=>{
     let active = true
     window.voidia.projectGit(name).then(r=>{ if(active) set(r) }).catch(e=>{ if(active) set({error:e.message}) })
     return ()=>{active=false}
   },[name])
   async function init() {
-    if (!confirm('为「'+name+'」创建本地 Git 仓库？将使用 main 分支，不暂存或提交文件。')) return
+    setAskInit(false)
     setBusy(true)
     try { await window.voidia.initProjectGit(name); set(await window.voidia.projectGit(name)) }
     catch (e) { set({error:e.message}) }
     finally { setBusy(false) }
   }
   if (!state || state.error) return <p className="muted">{state?.error || '正在读取 Git…'}</p>
-  if (!state.repo) return <button className="link" disabled={busy} onClick={init}>初始化 Git 仓库</button>
+  if (!state.repo) return <>
+    <button className="link" disabled={busy} onClick={()=>setAskInit(true)}>初始化 Git 仓库</button>
+    {askInit && <ConfirmDialog
+      title="初始化本地 Git 仓库"
+      message={`为「${name}」创建本地 Git 仓库？`}
+      detail="将使用 main 分支，不会自动暂存或提交文件。"
+      confirmLabel="确认初始化"
+      busy={busy}
+      onConfirm={()=>void init()}
+      onCancel={()=>setAskInit(false)}
+    />}
+  </>
   return <details className="git">
     <summary>Git · {state.branch} · {state.changes.length} 项变更</summary>
     <pre>{state.changes.join('\n') || '工作区干净'}</pre>
@@ -48,7 +62,7 @@ export function SessionHistory({ session, close, disabled, switchSession }: {ses
         result.data.turns.map((t,i)=><section key={i}><b>{t.role==='user'?'博士':'助手'}</b><p>{t.text}</p></section>))}
     </div>
     {switchError && <p className="danger" role="alert">{switchError}</p>}
-    <footer>{session.live ? <button className="btn primary" disabled={disabled} onClick={async ()=>{
+    <footer>{(session.live || session.resumable) ? <button className="btn primary" disabled={disabled} onClick={async ()=>{
       if (disabled || switching.current) return
       switching.current = true
       setSwitchError('')
@@ -60,6 +74,8 @@ export function SessionHistory({ session, close, disabled, switchSession }: {ses
 }
 
 interface Props {
+  openProject:(name:string)=>void
+  openTasks:()=>void
   sessions:SessionRow[]; synthetic:SessionRow[]; current:string; previewSession:(id:string)=>void; focusSearch:boolean; canCreate:boolean; error?:string; loading:boolean; disabled:boolean; revision:number
   catalog?: ProjectCatalog; onChange:()=>void
   newSession:()=>Promise<string>; switchSession:(id:string)=>Promise<void>; notify:(message:string)=>void; refresh:()=>void; openFiles:(name:string)=>void
@@ -69,7 +85,8 @@ type Shelf = keyof typeof tabs
 
 export type ProjectCatalog = {root:string;names:string[];error?:string}
 
-export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusSearch,canCreate,error,loading,disabled,revision,newSession,switchSession,notify,refresh,openFiles,catalog,onChange }:Props) {
+export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusSearch,canCreate,error,loading,disabled,revision,newSession,switchSession,notify,refresh,openFiles,openTasks,openProject,catalog,onChange }:Props) {
+  const atlas=useContext(AtlasContext)
   const [tab,change] = useState<Shelf>('active')
   const [filter,search] = useState('')
   const [opened,toggle] = useState<Record<string,boolean>>({})
@@ -77,6 +94,7 @@ export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusS
   const [confirmation,confirmText] = useState('')
   const [projectName,setProjectName] = useState('')
   const [projectError,setProjectError] = useState('')
+  const [trashTarget,setTrashTarget] = useState<{name:string;id?:string} | null>(null)
   const createDialog = useRef<HTMLDialogElement>(null)
   const [busy,wait] = useState(false)
   if (error || catalog?.error) return <div className="empty">{error || catalog.error}</div>
@@ -90,8 +108,17 @@ export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusS
     try { fn(); preview(null); onChange() } catch(e) { notify(e.message) }
   }
   function move(name:string,target:Shelf,id?:string) {
-    if (target==='trash' && !confirm('移入本机回收站？可以恢复，暂时保留文件和服务端记录。')) return
+    if (target==='trash') {
+      setTrashTarget({name,id})
+      return
+    }
     update(()=>id ? moveSession(localStorage,root,id,target) : moveProject(localStorage,root,name,target))
+  }
+  function confirmTrash() {
+    if (!trashTarget) return
+    const {name,id} = trashTarget
+    setTrashTarget(null)
+    update(()=>id ? moveSession(localStorage,root,id,'trash') : moveProject(localStorage,root,name,'trash'))
   }
   async function run(action:()=>Promise<void>) {
     if (busy) return
@@ -156,6 +183,8 @@ export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusS
       <div className="segments">{Object.entries(tabs).map(([id,label])=>
         <button key={id} aria-pressed={tab===id} onClick={()=>{change(id as Shelf);preview(null);search('')}}>{label}</button>)}</div>
       {tab==='active' && <div className="toolbar-actions">
+        {atlas && <button className="btn" disabled={busy} onClick={()=>atlas({tab:'map'})}><Icon name="nodes" size={16}/>知识网络</button>}
+        <button className="btn" aria-label="打开任务账本" title="任务账本 · Ctrl+T" onClick={openTasks}><Icon name="tasks" size={16}/>任务账本</button>
         <button className="btn" disabled={busy} onClick={openCreateProject}><Icon name="plus" size={16}/>新建项目</button>
         <button className="btn primary" disabled={busy || !canCreate} onClick={()=>create('')}><Icon name="plus" size={16}/>新建会话</button>
       </div>}
@@ -187,7 +216,8 @@ export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusS
         </button>
         {expanded && <>
           {mayMove && <div className="project-tools">
-            {tab==='active' && <><button disabled={busy || !canCreate} onClick={()=>create(name)}>新建会话</button>
+            {tab==='active' && <><button className="link" data-project-home={name} onClick={()=>openProject(name)}><Icon name="nodes" size={15}/>项目全景</button>
+              <button disabled={busy || !canCreate} onClick={()=>create(name)}>新建会话</button>
               <button onClick={()=>openFiles(name)}>浏览文件</button><GitSummary name={name} key={revision}/></>}
             <div className="spacer"/>
             <button disabled={blocked || (hasCurrent && tab==='active')} onClick={()=>move(name,tab==='active'?'archive':'active')}>{tab==='active'?'归档项目':'恢复项目'}</button>
@@ -200,9 +230,9 @@ export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusS
             return <div className="project-row" key={id}>
               <button className="row-title" title={'查看记录 · '+sessionName(s)} aria-current={currentRow || undefined} onClick={()=>previewSession(id)}>
                 <span className="truncate">{sessionName(s)}</span>
-                <small>{currentRow?'当前会话':s.live && tab==='active'?'可继续':'历史记录'}　{s.turnCount!=null ? s.turnCount+' 轮　':''}{when(s.lastModifiedMs)}</small>
+                <small>{currentRow?'当前会话':(s.live || s.resumable) && tab==='active'?'可继续':'历史记录'}　{s.turnCount!=null ? s.turnCount+' 轮　':''}{when(s.lastModifiedMs)}</small>
               </button>
-              {s.live && !currentRow && tab==='active' && <button className="resume-session" aria-label="继续此会话"
+              {(s.live || s.resumable) && !currentRow && tab==='active' && <button className="resume-session" aria-label="继续此会话"
                 disabled={blocked} title={'切换到 '+sessionName(s)} onClick={()=>void run(()=>switchSession(id))}>
                 继续<Icon name="arrow" size={14}/>
               </button>}
@@ -242,5 +272,15 @@ export function ProjectsPanel({ sessions,synthetic,current,previewSession,focusS
         </footer>
       </form>
     </dialog>
+    {trashTarget && <ConfirmDialog
+      title="移入本机回收站"
+      message={trashTarget.id ? '将该会话移入本机回收站？' : `将项目「${trashTarget.name}」移入本机回收站？`}
+      detail="可以随时从回收站恢复，暂时保留本机文件和服务端记录。"
+      confirmLabel="移入回收站"
+      danger
+      busy={blocked}
+      onConfirm={confirmTrash}
+      onCancel={()=>setTrashTarget(null)}
+    />}
   </div>
 }

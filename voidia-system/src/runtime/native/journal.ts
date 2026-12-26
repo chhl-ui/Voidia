@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { appendChained, canonicalJson, sha256hex, verifyChainRows } from '../../chain/index.ts'
+import { appendChained, canonicalJson, openSqliteDb, sha256hex, verifyChainRows } from '../../chain/index.ts'
 import type { Entry, Event, Journal, Removal } from '../../engine/contracts.ts'
 import { StoppedTurns } from './checkpoint.ts'
 
@@ -24,13 +24,18 @@ export class SessionJournal implements Journal {
   #uncompleted = new Map<string, number>()
   #stopped = new StoppedTurns()
   #summaries: Extract<Event, { kind: 'summary' }>[] = []
+  #tier1Snapshots = new Map<string, Extract<Event, { kind: 'tier1Snapshot' }>>()
+  #forks = new Map<string, Extract<Event, { kind: 'fork' }>>()
   #listeners = new Set<(events: readonly Event[]) => void>()
   #redactions = new Set<() => void>()
   constructor(file: string, create = false) {
-    this.#db = new DatabaseSync(file)
+    this.#db = openSqliteDb(file, {
+      wal: false,
+      secureDelete: true,
+      exclusiveLocking: true,
+    })
     const db = this.#db
     try {
-      db.exec('PRAGMA locking_mode=EXCLUSIVE; PRAGMA secure_delete=ON; BEGIN EXCLUSIVE; COMMIT')
       if (create) db.exec(`
         CREATE TABLE session_events(seq INTEGER PRIMARY KEY, prev_hash TEXT NOT NULL, hash TEXT NOT NULL,
           kind TEXT NOT NULL, digest TEXT NOT NULL);
@@ -72,8 +77,12 @@ export class SessionJournal implements Journal {
     if ('requestId' in e && e.requestId !== undefined && !this.#requests.has(e.requestId)) {
       this.#requests.set(e.requestId, e)
     }
-    if (e.kind === 'fork') this.#branches.add(e.branch)
+    if (e.kind === 'fork') {
+      this.#branches.add(e.branch)
+      if (!this.#forks.has(e.branch)) this.#forks.set(e.branch, e)
+    }
     if (e.kind === 'summary') this.#summaries.push(e)
+    if (e.kind === 'tier1Snapshot') this.#tier1Snapshots.set(e.branch, e)
     if (e.kind === 'accepted') {
       this.#open.set(e.turnId, e.seq)
       this.#uncompleted.set(e.turnId, e.seq)
@@ -94,6 +103,8 @@ export class SessionJournal implements Journal {
     this.#uncompleted.clear()
     this.#stopped.clear()
     this.#summaries = []
+    this.#tier1Snapshots.clear()
+    this.#forks.clear()
     for (const e of this.#stream) this.#index(e)
   }
   kindAt(seq: number) { return this.#stream[seq - 1]?.kind }
@@ -111,6 +122,14 @@ export class SessionJournal implements Journal {
     return first !== undefined && first < seq
   }
   summaries() { return structuredClone(this.#summaries) }
+  tier1Snapshot(branch: string): Extract<Event, { kind: 'tier1Snapshot' }> | undefined {
+    const ev = this.#tier1Snapshots.get(branch)
+    return ev === undefined ? undefined : structuredClone(ev)
+  }
+  forkEvent(branch: string): Extract<Event, { kind: 'fork' }> | undefined {
+    const ev = this.#forks.get(branch)
+    return ev === undefined ? undefined : structuredClone(ev)
+  }
   snapshotRows(): Row[] {
     return this.#db.prepare('SELECT * FROM session_events LEFT JOIN payloads USING(seq) ORDER BY seq').all() as unknown as Row[]
   }

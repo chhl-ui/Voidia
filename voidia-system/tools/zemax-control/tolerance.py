@@ -14,6 +14,10 @@ class ToleranceAnalyzer:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenTolerancing()
+        if self.tool is None:
+            cur = getattr(system.tools, "CurrentTool", None)
+            holder = f"（当前占用 CurrentTool={cur.GetType().Name if cur is not None else 'None'}）" if cur is not None else ""
+            raise ToleranceError(f"OpenTolerancing 返回 None{holder}，请先 Close() / close-tool 或 release 后重试")
         self._tool_type = self.tool.GetType()
 
     @property
@@ -29,24 +33,9 @@ class ToleranceAnalyzer:
         return self.tool.Progress
 
     def set_tolerance(self, surface_num, tolerance_type, value):
-        """
-        设置公差
-
-        Args:
-            surface_num: 面号
-            tolerance_type: 公差类型
-            value: 公差值
-
-        Returns:
-            是否成功
-        """
-        try:
-            # 通过 ToleranceDataEditor 设置
-            tde = self.system.TDE
-            tde.set_tolerance(surface_num, tolerance_type, value)
-            return True
-        except Exception as e:
-            raise ToleranceError(f"设置公差失败: {e}")
+        raise ToleranceError(
+            "ZOS-API IToleranceDataEditor 无 set_tolerance()；请直接调用 system.tde.InsertNewOperandAt/GetOperandAt 设置公差"
+        )
 
     def run_analysis(self, wait=True):
         """

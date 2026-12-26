@@ -32,7 +32,7 @@ export interface PostBoardEntryInput {
   content: string
   evidenceRefs?: readonly string[]
   sourceTrust?: SourceTrust
-  /** 可选调用方幂等键；同一 run 内重复提交返回首条。 */
+  /** 同一 run 内相同载荷重试返回首条，载荷冲突则拒绝。 */
   requestId?: string
 }
 
@@ -104,6 +104,35 @@ export function buildBoardEntry(
   }
 }
 
+/** 只比较归一化后的成员、内容和信任级别。序号、时间和随机 ID 由首次写入确定。 */
+export function postBoardEntryOnce(
+  store: Pick<ExplorationStore, 'getBoardEntryByRequestId' | 'appendBoardEntry'>,
+  entry: Omit<BoardEntry, 'seq'>,
+): BoardEntry {
+  const { runId, requestId } = entry
+  if (!requestId) return store.appendBoardEntry(entry)
+  const replay = () => {
+    const prior = store.getBoardEntryByRequestId(runId, requestId)
+    if (!prior) return
+    if (prior.branchId !== entry.branchId || prior.kind !== entry.kind || prior.title !== entry.title ||
+      prior.content !== entry.content || prior.sourceTrust !== entry.sourceTrust ||
+      JSON.stringify(prior.evidenceRefs) !== JSON.stringify(entry.evidenceRefs)) {
+      throw Error('blackboard: requestId conflict，已用于其他成员或不同内容')
+    }
+    return prior
+  }
+  const existing = replay()
+  if (existing) return existing
+  try {
+    return store.appendBoardEntry(entry)
+  } catch (error) {
+    // 并发重试可能同时越过存在性检查。唯一索引拦截后仍须核对载荷。
+    const winner = replay()
+    if (winner) return winner
+    throw error
+  }
+}
+
 export function createExplorationBlackboard(deps: {
   store: ExplorationStore
   authority: Pick<Authority, 'isSessionTainted' | 'markSessionTainted'>
@@ -116,21 +145,7 @@ export function createExplorationBlackboard(deps: {
       if (run === undefined) {
         throw new Error(`blackboard: exploration run ${input.runId} does not exist`)
       }
-      const requestId = typeof input.requestId === 'string' ? input.requestId.trim() : ''
-      if (requestId !== '') {
-        const existing = store.getBoardEntryByRequestId(input.runId, requestId)
-        if (existing !== undefined) return existing
-      }
-      try {
-        return store.appendBoardEntry(buildBoardEntry(input, authority))
-      } catch (error) {
-        // 两个并发重试可能同时越过上面的存在性检查；唯一索引兜底后返回首条。
-        if (requestId !== '') {
-          const existing = store.getBoardEntryByRequestId(input.runId, requestId)
-          if (existing !== undefined) return existing
-        }
-        throw error
-      }
+      return postBoardEntryOnce(store, buildBoardEntry(input, authority))
     },
 
     read(input: ReadBoardEntriesInput): { entries: BoardEntry[]; tainted: boolean } {

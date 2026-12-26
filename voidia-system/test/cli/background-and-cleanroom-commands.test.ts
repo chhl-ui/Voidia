@@ -432,6 +432,32 @@ test('CR-CMD1 /verify-clean 读屏障隔离源码、放行产物，盲验回执�
   }
 })
 
+test('CR-CMD 盲验中驳回并重新提交同一文件，不得套用上一轮 PASS', async () => {
+  const rig = setupRig('voidia-cr-revision-')
+  try {
+    const { taskId } = attachVerifiedTaskWithRepro(rig, true)
+    const first = rig.ledger.get(taskId)
+    rig.setSubagentBehavior(async (sid, _prompt, agent) => {
+      const active = rig.ledger.ownerReject(rig.ledger.get(taskId), '重交')
+      rig.ledger.claimDone(OWNER, active)
+      writeSessionMessage(rig.data, sid, 'VERDICT: PASS')
+      agent.status = 'idle'
+    })
+    const out: string[] = []
+    await runChat(buildOwnerChatDeps({
+      app: {ctx:rig.ctx as never, ledger:rig.ledger, dbPath:rig.dbPath, authority:rig.authority},
+      out: s => out.push(s),
+      lines: feedLines([`/verify-clean ${taskId} --deny worker-solver.py --apply`]),
+      sessionId: 'primary-cr-revision', workspace:rig.ws, dataRoot:rig.data,
+      provider:'deepseek-official', model:'deepseek-flash',
+    }))
+    const cur = rig.ledger.get(taskId)
+    assert.ok(cur.revision > first.revision)
+    assert.equal(cur.phase, 'verifying')
+    assert.match(out.join(''), /版本已变化/)
+  } finally { await rig.cleanup() }
+})
+
 test('CR-CMD2 缺复现胶囊时 /verify-clean fail-closed 拒跑；VERDICT: FAIL + --apply 自动驳回退回 active', async () => {
   const rig = setupRig('voidia-cr-cmd2-')
   try {

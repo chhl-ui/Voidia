@@ -29,6 +29,7 @@ const REQUIRED_CAPABILITIES = [
   'replay', 'snapshot', 'steer', 'approval', 'stop', 'verify',
   'domain-query', 'domain-mutate', 'state-patch', 'session-control',
   'context-xray', 'provenance', 'approval-summary',
+  'policy-control', 'approval-grant',
 ]
 
 /** dataRoot → {epoch, cursor}；模块内状态，进程重启自动丢弃。 */
@@ -508,12 +509,30 @@ function connectOwnerV2(dataRoot, onPush, onClose) {
       })
     }
 
-    async function answerApproval(callId, allow) {
+    async function answerApproval(callId, input, options = {}) {
       const rec = [...approvals.values()].find((r) => r.callId === callId || r.approvalId === callId)
       if (!rec) {
         emitError('stale-approval', '当前没有待审批请求')
         return false
       }
+      const decisions = new Set(['allow-once', 'allow-session', 'allow-grant', 'deny'])
+      let decision
+      if (typeof input === 'boolean') decision = input ? 'allow-once' : 'deny'
+      else if (typeof input === 'string' && decisions.has(input)) decision = input
+      else {
+        emitError('bad-request', '非法审批决策')
+        return false
+      }
+      const allow = decision !== 'deny'
+      const feedback = options && typeof options.feedback === 'string' && options.feedback.trim() !== ''
+        ? options.feedback.trim()
+        : undefined
+      const ttlMs = options && typeof options.ttlMs === 'number' && Number.isFinite(options.ttlMs) && options.ttlMs > 0
+        ? Math.floor(options.ttlMs)
+        : undefined
+      const narrowedScope = options && typeof options.narrowedScope === 'string' && options.narrowedScope.trim() !== ''
+        ? options.narrowedScope.trim()
+        : undefined
       try {
         await sendRpc({
           type: 'approval.answer',
@@ -524,7 +543,11 @@ function connectOwnerV2(dataRoot, onPush, onClose) {
           turnId: rec.turnId,
           effectId: rec.effectId,
           argsDigest: rec.argsDigest,
-          allow: allow === true,
+          allow,
+          decision,
+          ...(ttlMs === undefined ? {} : { ttlMs }),
+          ...(feedback === undefined ? {} : { feedback }),
+          ...(narrowedScope === undefined ? {} : { narrowedScope }),
         }, 15000)
         clearApproval(rec.approvalId, true)
         phase = 'running'
@@ -713,13 +736,81 @@ function connectOwnerV2(dataRoot, onPush, onClose) {
             host('用法：/skill [list [--all|active|retired|rejected] | show <id> | eval <id> adopt|reject|needs-work <依据> | adopt|reject|retire|restore <id> [理由]]')
             return null
           }
-          case '/sandbox': {
-            if (arg === '') {
-              const d = await queryData('sandbox')
-              host(`当前沙箱档位：${d?.mode ?? '（未设置，按默认配置）'}（可选 view / edit / full）`)
+          case '/mode': {
+            const parts = arg.split(/\s+/).filter(Boolean)
+            if (parts.length === 0) {
+              const d = await queryData('policy.effective')
+              if (!d) { host('策略信息不可用'); return null }
+              host(`当前模式：${d.mode ?? '—'}（scope=${d.executionScope ?? '—'}，approval=${d.approvalPolicy ?? '—'}${d.sandboxActive === false ? '，脱沙箱' : ''}）`)
               return null
             }
-            await mutateQuiet('sandbox.set', { mode: arg })
+            const mode = parts[0].toLowerCase()
+            if (!['plan', 'standard', 'auto', 'host-full'].includes(mode)) {
+              host('用法：/mode <plan|standard|auto|host-full> [strict|balanced|autonomous]')
+              return null
+            }
+            let approval
+            if (mode === 'host-full' && parts[1] !== undefined) {
+              approval = parts[1].toLowerCase()
+              if (!['strict', 'balanced', 'autonomous'].includes(approval)) {
+                host('host-full 的审批策略仅可选 strict / balanced / autonomous')
+                return null
+              }
+            }
+            await mutateQuiet('policy.mode', { mode, ...(approval ? { approval } : {}) })
+            return null
+          }
+          case '/policy': {
+            const d = await queryData('policy.effective')
+            if (!d) { host('策略信息不可用'); return null }
+            const locks = d.securityLocks ?? {}
+            const perm = d.permissions ?? {}
+            const net = perm.net ?? {}
+            const layers = Array.isArray(d.readonlyLayers) && d.readonlyLayers.length > 0 ? d.readonlyLayers.join(' / ') : '无'
+            const roots = Array.isArray(locks.localOnlyRoots) ? locks.localOnlyRoots : []
+            const hosts = Array.isArray(net.allowHosts) ? net.allowHosts : []
+            const overrides = Array.isArray(d.envOverrides) ? d.envOverrides : []
+            host([
+              `有效策略：${d.mode ?? '—'} · scope=${d.executionScope ?? '—'} · approval=${d.approvalPolicy ?? '—'} · 沙箱=${d.sandboxActive === false ? '关' : '开'}`,
+              `默认模式：${d.defaultMode ?? perm.defaultMode ?? 'standard'} · 工具面：${d.surfaceProfile ?? 'auto'}`,
+              `只读叠压：${layers}`,
+              `安全锁：local-only=${locks.localOnly === true ? '开启' : '关闭'} · taint:external=${locks.tainted === true ? '开启' : '关闭'} · localOnlyRoots=${roots.length} 项`,
+              ...roots.map((r) => `  ${r}`),
+              `出网白名单：${hosts.length > 0 ? hosts.join(', ') : '（空）'} · allowPublicReadInAuto=${net.allowPublicReadInAuto === true} · taintOnWebHit=${net.taintOnWebHit === true}`,
+              ...(overrides.length > 0 ? [`envOverrides：${overrides.join(', ')}`] : []),
+            ].join('\n'))
+            return null
+          }
+          case '/grants': {
+            const d = await queryData('grants')
+            const list = Array.isArray(d?.grants) ? d.grants : []
+            if (list.length === 0) { host('当前没有活跃授权'); return null }
+            host(list.map((g) => {
+              const scope = g.sessionId ? `会话 ${g.sessionId}` : '全局'
+              const expiry = g.expiresAt ? `到期 ${new Date(g.expiresAt).toLocaleString()}` : '不过期'
+              return `${g.grantId}\t${g.capability}\t${g.origin ?? 'unknown'}\t${scope}\t${expiry}`
+            }).join('\n'))
+            return null
+          }
+          case '/revoke': {
+            if (arg === '') { host('用法：/revoke <grantId>（/grants 查看可用授权）'); return null }
+            await mutateQuiet('grant.revoke', { grantId: arg })
+            return null
+          }
+          case '/sandbox': {
+            const alias = {
+              view: 'plan', read: 'plan', 'read-only': 'plan',
+              edit: 'standard', workspace: 'standard', 'workspace-write': 'standard',
+              full: 'host-full', danger: 'host-full', 'danger-full-access': 'host-full',
+            }
+            if (arg === '') {
+              const d = await queryData('policy.effective')
+              host(`当前模式：${d?.mode ?? '（未设置）'}（scope=${d?.executionScope ?? '—'}，approval=${d?.approvalPolicy ?? '—'}）；/sandbox 为 /mode 兼容别名（view→plan / edit→standard / full→host-full）`)
+              return null
+            }
+            const mode = alias[arg.toLowerCase()]
+            if (!mode) { host('用法：/sandbox <view|edit|full>（兼容别名，底层转调 /mode）'); return null }
+            await mutateQuiet('policy.mode', { mode })
             return null
           }
           case '/undo': {
@@ -1095,7 +1186,7 @@ function connectOwnerV2(dataRoot, onPush, onClose) {
         ready = true
         resolve({
           sendPrompt,
-          answer: (callId, allow) => { void answerApproval(callId, allow) },
+          answer: (callId, input, options) => { void answerApproval(callId, input, options) },
           status,
           query,
           mutate,

@@ -14,7 +14,7 @@ import {
   workspaceTraversalRisk,
 } from '../../src/sandbox/confine.ts'
 
-const RUNNER = 'C:\\prts-system\\src\\sandbox\\runner.ts'
+const RUNNER = 'C:\\voidia-system\\src\\sandbox\\runner.ts'
 const WS = 'C:\\prts-workspace'
 
 function base(over: Partial<Parameters<typeof confineArgv>[1]> = {}) {

@@ -25,6 +25,9 @@ import {
   buildM4TrialReport,
   formatM4TrialReport,
 } from '../../src/runtime/owner/m4-trial-report.ts'
+import {
+  CHARTER_SCORECARD_FILE, resolveBenchmarkRoot, resolveCharterScorecardPath,
+} from '../../src/core/benchmark-root.ts'
 import { makeTmp } from '../support/tmp.ts'
 
 const OWNER = { kind: 'owner' } as const
@@ -313,11 +316,13 @@ test('B3-T3 五份台账：任务质量、45 工具频次、记忆漏检四分�
     assert.equal(aRow.usage.rounds, 2)
     assert.equal(aRow.usage.ms, 1234)
     assert.equal(aRow.usage.ledgerCostUsd, 0.5)
-    assert.equal(aRow.tokens.inputTokens, 120)
-    assert.equal(aRow.tokens.outputTokens, 25)
-    assert.equal(aRow.tokens.cacheReadTokens, 40)
-    assert.equal(aRow.tokens.costUsd, 0.003)
-    assert.equal(aRow.tokens.episodes, 2)
+    const aTokens = aRow.tokens
+    assert.ok(aTokens)
+    assert.equal(aTokens.inputTokens, 120)
+    assert.equal(aTokens.outputTokens, 25)
+    assert.equal(aTokens.cacheReadTokens, 40)
+    assert.equal(aTokens.costUsd, 0.003)
+    assert.equal(aTokens.episodes, 2)
     assert.equal(aRow.failure.ownerRejections, 1)
     assert.equal(aRow.failure.verificationFailures, 0)
     assert.equal(aRow.failure.failedSteps, 1)
@@ -325,7 +330,11 @@ test('B3-T3 五份台账：任务质量、45 工具频次、记忆漏检四分�
     assert.ok(aRow.failureCategories.includes('owner-rejected'))
     assert.ok(aRow.failureCategories.includes('step-failed'))
     assert.ok(aRow.failureCategories.includes('tool-error'))
-    assert.ok(aRow.manualInterventions >= 1)
+    assert.equal(aRow.manualInterventions, null, '正常审批/验收不计接管；账本不能区分时显示未知')
+    assert.ok(aRow.ownerActions >= 5, '所有者动作计数仅作定位线索')
+    assert.ok(aRow.unknownFields.includes('manualInterventions'))
+    assert.equal(rep.taskQuality.summary.totalManualInterventions, null)
+    assert.ok(rep.taskQuality.summary.totalOwnerActions >= 5)
     const bRow = rep.taskQuality.tasks.find((r) => r.title === '真实任务 B')
     assert.ok(bRow)
     assert.equal(bRow.phase, 'blocked')
@@ -387,6 +396,7 @@ test('B3-T3 五份台账：任务质量、45 工具频次、记忆漏检四分�
     assert.equal(rA02?.evidenceExists, false)
     assert.equal(rA02?.evidenceSha256, null)
     assert.equal(rep.charter.receipts.find((r) => r.id === 'A04')?.status, 'PASS')
+    assert.equal(rA02?.evidenceExists, false)
     assert.equal(rep.charter.A12.status, 'window-complete')
     assert.equal(rep.charter.A12.targetDays, 14)
     assert.equal(rep.charter.A12.elapsedCalendarDays, 15)
@@ -408,6 +418,256 @@ test('B3-T3 五份台账：任务质量、45 工具频次、记忆漏检四分�
     assert.match(text, /记忆漏检样本/)
     assert.match(text, /接力/)
     assert.match(text, /window-complete|试用窗口已满/)
+  } finally { t.cleanup() }
+})
+
+test('B3-T5 截止时点回放：D7 两次查询一致、D9 才看到验收；正常审批/验收不计接管', () => {
+  const t = makeTmp('voidia-b3-t5-')
+  const root = join(t.dir, 'data')
+  mkdirSync(root, { recursive: true })
+  try {
+    startM4Trial(root, { nowMs: T0, trialId: 'trial-b3-t5' })
+    let clock = T0 + DAY
+    const ledger = Ledger.open(join(root, 'core.sqlite'), { now: () => clock })
+    let activeId: ReturnType<typeof ledger.create>['id'] = '' as ReturnType<typeof ledger.create>['id']
+    try {
+      for (let i = 0; i < 3; i += 1) {
+        clock += 1000
+        ledger.create(OWNER, { title: `草稿 ${i + 1}`, objective: 'draft', acceptance: { kind: 'owner-confirm' } })
+      }
+      clock += 1000
+      const a0 = ledger.create(OWNER, { title: '激活任务', objective: 'active', acceptance: { kind: 'owner-confirm' } })
+      activeId = a0.id
+      clock += 1000
+      ledger.activate(OWNER, { id: a0.id, revision: a0.revision })
+    } finally { ledger.close() }
+
+    const atD7 = T0 + 7 * DAY
+    const before = buildM4TrialReport(root, { nowMs: atD7, scorecardPath: join(t.dir, 'none.json') })
+    assert.equal(before.taskQuality.tasks.length, 4)
+    assert.equal(before.taskQuality.summary.taskCount, 4)
+    assert.equal(before.taskQuality.summary.acceptedTaskCount, 0)
+    assert.equal(before.taskQuality.summary.activeCount, 1)
+    assert.equal(before.taskQuality.summary.totalOwnerActions, 1)
+    assert.equal(before.taskQuality.summary.totalManualInterventions, null)
+    const activeBefore = before.taskQuality.tasks.find((r) => r.taskId === activeId)
+    assert.ok(activeBefore)
+    assert.equal(activeBefore.phase, 'active')
+    assert.equal(activeBefore.wallMs, 1000, 'D7 截至时点只看到 D1 创建→激活的 1 秒，不含 D9 事件')
+    assert.equal(activeBefore.manualInterventions, null)
+    assert.equal(activeBefore.ownerActions, 1)
+    assert.equal(activeBefore.window.ownerActions, 1)
+    assert.ok(activeBefore.unknownFields.includes('manualInterventions'))
+    assert.equal(activeBefore.tokens, null, '缺少 episodes.sqlite 时 tokens 为未知，不填 0')
+    assert.ok(activeBefore.unknownFields.includes('tokens'))
+    assert.equal(before.charter.A12.meetsTaskCount, false)
+    assert.equal(before.charter.A12.a12Passed, null)
+
+    // D9：提交并验收（事件落在 D7 截止时点之后）。
+    clock = T0 + 9 * DAY
+    const ledger2 = Ledger.open(join(root, 'core.sqlite'), { now: () => clock })
+    try {
+      let cur = ledger2.get(activeId)
+      cur = ledger2.claimDone(OWNER, { id: cur.id, revision: cur.revision })
+      ledger2.ownerAccept({ id: cur.id, revision: cur.revision })
+    } finally { ledger2.close() }
+
+    const after = buildM4TrialReport(root, { nowMs: atD7, scorecardPath: join(t.dir, 'none.json') })
+    assert.deepEqual(after.taskQuality, before.taskQuality, 'D7 查询在 D9 事件落账后仍必须看到同一业务字段')
+    assert.deepEqual(after.charter.A12, before.charter.A12)
+
+    const atD9 = buildM4TrialReport(root, { nowMs: T0 + 9 * DAY, scorecardPath: join(t.dir, 'none.json') })
+    assert.equal(atD9.taskQuality.summary.acceptedTaskCount, 1)
+    assert.equal(atD9.taskQuality.summary.doneCount, 1)
+    assert.equal(atD9.taskQuality.summary.activeCount, 0)
+    assert.equal(atD9.taskQuality.summary.totalOwnerActions, 3)
+    assert.equal(atD9.taskQuality.summary.totalManualInterventions, null)
+    const activeAfter = atD9.taskQuality.tasks.find((r) => r.taskId === activeId)
+    assert.ok(activeAfter)
+    assert.equal(activeAfter.phase, 'done')
+    assert.equal(activeAfter.acceptanceResult, 'owner-accepted')
+    assert.equal(activeAfter.createdAtMs, T0 + DAY + 4000)
+    assert.equal(activeAfter.updatedAtMs, T0 + 9 * DAY)
+    assert.equal(activeAfter.wallMs, 8 * DAY - 4000)
+    assert.equal(activeAfter.manualInterventions, null)
+    assert.equal(activeAfter.ownerActions, 3)
+    assert.equal(activeAfter.window.ownerActions, 3)
+    assert.equal(activeAfter.window.accepted, true)
+    assert.equal(activeAfter.window.acceptedAtMs, T0 + 9 * DAY)
+    assert.equal(atD9.taskQuality.summary.window.acceptedTaskCount, 1)
+    assert.equal(atD9.taskQuality.summary.lifecycle.acceptedTaskCount, 1)
+  } finally { t.cleanup() }
+})
+
+test('B3-T6 50 份草稿不能满足 50 项真实完成；窗口结束与 A12 是否通过分开判断', () => {
+  const t = makeTmp('voidia-b3-t6-')
+  const root = join(t.dir, 'data')
+  mkdirSync(root, { recursive: true })
+  try {
+    startM4Trial(root, { nowMs: T0, trialId: 'trial-b3-t6' })
+    let clock = T0 + DAY
+    const ledger = Ledger.open(join(root, 'core.sqlite'), { now: () => clock })
+    try {
+      for (let i = 0; i < 50; i += 1) {
+        clock += 100
+        ledger.create(OWNER, { title: `草稿任务 ${i + 1}`, objective: 'draft only', acceptance: { kind: 'owner-confirm' } })
+      }
+    } finally { ledger.close() }
+    const rep = buildM4TrialReport(root, { nowMs: T0 + 14 * DAY, scorecardPath: join(t.dir, 'none.json') })
+    assert.equal(rep.trial.windowComplete, true)
+    assert.equal(rep.charter.A12.status, 'window-complete')
+    assert.equal(rep.taskQuality.tasks.length, 50)
+    assert.equal(rep.taskQuality.summary.taskCount, 50)
+    assert.equal(rep.taskQuality.summary.acceptedTaskCount, 0)
+    assert.equal(rep.taskQuality.summary.doneCount, 0)
+    assert.equal(rep.taskQuality.tasks.every((r) => r.phase === 'draft'), true)
+    assert.equal(rep.taskQuality.summary.totalOwnerActions, 0)
+    assert.equal(rep.taskQuality.summary.totalManualInterventions, null)
+    assert.equal(rep.charter.A12.taskCount, 50)
+    assert.equal(rep.charter.A12.acceptedTaskCount, 0)
+    assert.equal(rep.charter.A12.targetRealTasks, 50)
+    assert.equal(rep.charter.A12.meetsTaskCount, false)
+    assert.equal(rep.charter.A12.windowComplete, true)
+    assert.equal(rep.charter.A12.a12Passed, null)
+    assert.equal(rep.charter.A12.manualReviewRequired, true)
+    const text = formatM4TrialReport(rep)
+    assert.match(text, /真实完成 0\/50/)
+    assert.match(text, /A12 通过=需人工复核/)
+  } finally { t.cleanup() }
+})
+
+test('B3-T7 窗口活动与全生命周期分列：跨窗口存量任务单列，不计入新建真实完成', () => {
+  const t = makeTmp('voidia-b3-t7-')
+  const root = join(t.dir, 'data')
+  mkdirSync(root, { recursive: true })
+  try {
+    let clock = T0 - 2 * DAY
+    const pre = Ledger.open(join(root, 'core.sqlite'), { now: () => clock })
+    let oldId: ReturnType<typeof pre.create>['id'] = '' as ReturnType<typeof pre.create>['id']
+    try {
+      const c = pre.create(OWNER, { title: '存量任务', objective: 'old', acceptance: { kind: 'owner-confirm' } })
+      oldId = c.id
+      clock += 1000
+      pre.activate(OWNER, { id: c.id, revision: c.revision })
+    } finally { pre.close() }
+    startM4Trial(root, { nowMs: T0, trialId: 'trial-b3-t7' })
+    clock = T0 + 2 * DAY
+    const ledger = Ledger.open(join(root, 'core.sqlite'), { now: () => clock })
+    try {
+      let cur = ledger.get(oldId)
+      cur = ledger.claimDone(OWNER, { id: cur.id, revision: cur.revision })
+      ledger.ownerAccept({ id: cur.id, revision: cur.revision })
+    } finally { ledger.close() }
+    const rep = buildM4TrialReport(root, { nowMs: T0 + 15 * DAY, scorecardPath: join(t.dir, 'none.json') })
+    assert.equal(rep.taskQuality.tasks.length, 1)
+    const row = rep.taskQuality.tasks[0]
+    assert.ok(row)
+    assert.equal(row.taskId, oldId)
+    assert.equal(row.crossWindow, true)
+    assert.equal(row.ownerActions, 3)
+    assert.equal(row.window.ownerActions, 2)
+    assert.equal(row.window.accepted, true)
+    assert.equal(rep.taskQuality.summary.taskCount, 0)
+    assert.equal(rep.taskQuality.summary.crossWindowTaskCount, 1)
+    assert.equal(rep.taskQuality.summary.acceptedTaskCount, 0)
+    assert.equal(rep.taskQuality.summary.acceptedExistingTaskCount, 1)
+    assert.equal(rep.taskQuality.summary.lifecycle.taskCount, 1)
+    assert.equal(rep.taskQuality.summary.lifecycle.acceptedTaskCount, 1)
+    assert.equal(rep.taskQuality.summary.window.activityTaskCount, 1)
+    assert.equal(rep.taskQuality.summary.window.ownerActions, 2)
+    assert.equal(rep.taskQuality.summary.lifecycle.ownerActions, 3)
+    assert.equal(rep.charter.A12.meetsTaskCount, false)
+    assert.equal(rep.charter.A12.acceptedExistingTaskCount, 1)
+  } finally { t.cleanup() }
+})
+
+test('B3-T8 证据定位：统一基准根解析，分列历史状态/文件存在/指纹可信/当前版本适用性', () => {
+  const t = makeTmp('voidia-b3-t8-')
+  try {
+    const oldRoot = join(t.dir, 'old-benchmark')
+    const newRoot = join(t.dir, 'new-benchmark')
+    mkdirSync(join(newRoot, 'evidence'), { recursive: true })
+    mkdirSync(oldRoot, { recursive: true })
+    const a01Content = '{"a01":true}\n'
+    const a02Content = '{"a02":true}\n'
+    const a05Content = '{"a05":"tampered"}\n'
+    const a01New = join(newRoot, 'evidence', 'a01.json')
+    const a02New = join(newRoot, 'evidence', 'a02.json')
+    const a05New = join(newRoot, 'evidence', 'a05.json')
+    writeFileSync(a01New, a01Content, 'utf8')
+    writeFileSync(a02New, a02Content, 'utf8')
+    writeFileSync(a05New, a05Content, 'utf8')
+    const scorecardPath = join(newRoot, CHARTER_SCORECARD_FILE)
+    writeFileSync(scorecardPath, JSON.stringify({
+      generatedAt: '2026-11-24T01:00:00Z',
+      rows: [
+        // 旧根路径：旧根不存在该文件，重定位到当前基准根；摘要一致且声明适用当前版本。
+        { id: 'A01', status: 'PASS', detail: '旧根回执', evidence: join(oldRoot, 'evidence', 'a01.json'), evidenceSha256: sha256(a01Content), appliesToVersion: 'v-stage0' },
+        // 新根路径：原样命中；无预期摘要与适用版本 → 指纹与适用性未知。
+        { id: 'A02', status: 'PASS', detail: '新根回执', evidence: a02New },
+        // 缺失：找不到原始证据 → 继续列缺，不改写历史状态。
+        { id: '04', status: 'SKIP' },
+        { id: 'A04', status: 'PASS', detail: '缺失回执', evidence: join(newRoot, 'evidence', 'missing-a04.json') },
+        // 摘要不符。
+        { id: 'A05', status: 'PASS', detail: '摘要不符', evidence: a05New, evidenceSha256: '0'.repeat(64), appliesToVersion: 'v-other' },
+      ],
+    }), 'utf8')
+
+    // 根解析：显式 env 覆层优先；默认根与显式根指向相同有效材料时报告一致。
+    assert.equal(resolveBenchmarkRoot({ env: { VOIDIA_BENCHMARK_ROOT: newRoot } }), newRoot)
+    assert.equal(resolveCharterScorecardPath({ env: { VOIDIA_BENCHMARK_ROOT: newRoot } }), scorecardPath)
+    const root = join(t.dir, 'data')
+    mkdirSync(root, { recursive: true })
+    const viaEnv = buildM4TrialReport(root, {
+      nowMs: T0, env: { VOIDIA_BENCHMARK_ROOT: newRoot }, legacyBenchmarkRoots: [oldRoot], currentVersion: 'v-stage0',
+    })
+    const viaExplicit = buildM4TrialReport(root, {
+      nowMs: T0, scorecardPath, benchmarkRoot: newRoot, legacyBenchmarkRoots: [oldRoot], currentVersion: 'v-stage0',
+    })
+    assert.equal(viaEnv.charter.scorecardPath, scorecardPath)
+    assert.equal(viaEnv.charter.benchmarkRoot, newRoot)
+    assert.equal(viaEnv.charter.scorecardExists, true)
+    assert.deepEqual(viaEnv.charter.receipts, viaExplicit.charter.receipts, '默认根与显式根指向相同有效材料时报告一致')
+
+    const rA01 = viaEnv.charter.receipts.find((r) => r.id === 'A01')
+    assert.ok(rA01)
+    assert.equal(rA01.historicalStatus, 'PASS')
+    assert.equal(rA01.evidenceExists, true)
+    assert.equal(rA01.evidenceResolution, 'rebased-root')
+    assert.equal(rA01.resolvedEvidencePath, a01New)
+    assert.equal(rA01.fingerprintTrust, 'match')
+    assert.equal(rA01.applicability, 'confirmed')
+    assert.equal(rA01.applicableToCurrentVersion, true)
+    assert.equal(rA01.countsAsCurrentVerification, true)
+
+    const rA02 = viaEnv.charter.receipts.find((r) => r.id === 'A02')
+    assert.ok(rA02)
+    assert.equal(rA02.evidenceExists, true)
+    assert.equal(rA02.evidenceResolution, 'as-is')
+    assert.equal(rA02.fingerprintTrust, 'unknown')
+    assert.equal(rA02.applicability, 'unknown')
+    assert.equal(rA02.applicableToCurrentVersion, null)
+    assert.equal(rA02.countsAsCurrentVerification, false)
+
+    const rA04 = viaEnv.charter.receipts.find((r) => r.id === 'A04')
+    assert.ok(rA04)
+    assert.equal(rA04.historicalStatus, 'PASS')
+    assert.equal(rA04.evidenceExists, false)
+    assert.equal(rA04.evidenceResolution, 'missing')
+    assert.equal(rA04.fingerprintTrust, 'unknown')
+    assert.equal(rA04.countsAsCurrentVerification, false)
+
+    const rA05 = viaEnv.charter.receipts.find((r) => r.id === 'A05')
+    assert.ok(rA05)
+    assert.equal(rA05.evidenceExists, true)
+    assert.equal(rA05.fingerprintTrust, 'mismatch')
+    assert.equal(rA05.applicability, 'mismatch')
+    assert.equal(rA05.applicableToCurrentVersion, false)
+    assert.equal(rA05.countsAsCurrentVerification, false)
+
+    const text = formatM4TrialReport(viaEnv)
+    assert.match(text, /历史状态 PASS \| 文件存在: 是 \| 指纹可信: 一致 \| 适用于当前版本: 是 \| 可计入当前复验: 是/)
+    assert.match(text, /历史状态 PASS \| 文件存在: 否 \| 指纹可信: 未知/)
   } finally { t.cleanup() }
 })
 

@@ -12,7 +12,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { sha256hex } from '../chain/index.ts'
+import { openSqliteDb, sha256hex } from '../chain/index.ts'
 import { chunkDocument } from './chunker.ts'
 import type {
   KbChunk,
@@ -282,11 +282,8 @@ export class KbStore {
   }
 
   static open(dbPath: string, opts: { now?: () => number } = {}): KbStore {
-    const db = new DatabaseSync(dbPath)
+    const db = openSqliteDb(dbPath)
     try {
-      db.exec('PRAGMA journal_mode = WAL')
-      db.exec('PRAGMA foreign_keys = ON')
-      db.exec('PRAGMA busy_timeout = 5000')
       db.exec('BEGIN IMMEDIATE')
       try {
         db.exec(SCHEMA)

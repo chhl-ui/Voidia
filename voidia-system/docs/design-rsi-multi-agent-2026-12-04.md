@@ -48,7 +48,7 @@
 
 ### Phase 4 · Owner 协议与 `voidia-desktop` 玻璃盒 UI
 - `c:\prts-system`：[owner-protocol.ts](../src/runtime/owner-protocol.ts)、[owner-query.ts](../src/runtime/owner/owner-query.ts)、[owner-mutate.ts](../src/runtime/owner/owner-mutate.ts)、[chat-serve.ts](../src/cli/chat-serve.ts) 新增 `what: 'evolution'` 与 `evolution.capture | evolution.reflect | evolution.sync-skills`（回归 `test/runtime/owner-evolution.test.ts` `OE1–OE2`）。
-- `c:\prts-desktop`：[pipe-client.cjs](file:///c:/prts-desktop/pipe-client.cjs)、[core.js](file:///c:/prts-desktop/renderer/workbench/core.js)（`evolution.reflect` 90s 超时）、[panels.js](file:///c:/prts-desktop/renderer/workbench/panels.js)、[workbench.css](file:///c:/prts-desktop/renderer/workbench/workbench.css) 落地 Panel #5 RSI 飞轮卡/脱敏入池审批/影响审计/Skill 晋升与 Panel #9 分支角色、`LOCAL $0`/`CLOUD` 与修复轮次徽章（回归 `test/evolution-ui.test.cjs` `EU1–EU3`）。
+- `c:\voidia-desktop`：[pipe-client.cjs](file:///c:/voidia-desktop/pipe-client.cjs)、[core.js](file:///c:/voidia-desktop/renderer/workbench/core.js)（`evolution.reflect` 90s 超时）、[panels.js](file:///c:/voidia-desktop/renderer/workbench/panels.js)、[workbench.css](file:///c:/voidia-desktop/renderer/workbench/workbench.css) 落地 Panel #5 RSI 飞轮卡/脱敏入池审批/影响审计/Skill 晋升与 Panel #9 分支角色、`LOCAL $0`/`CLOUD` 与修复轮次徽章（回归 `test/evolution-ui.test.cjs` `EU1–EU3`）。
 
 ---
 

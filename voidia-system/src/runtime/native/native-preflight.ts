@@ -6,6 +6,7 @@
  * - Zero `@deepseek-ai/*`, zero `child_process`, zero `src/sandbox/*` imports (AB9 clean).
  */
 import { formatUnknownError } from '../../core/error-text.ts'
+import { resolveDataStorePath } from '../../core/data-stores.ts'
 import { mkdirSync, realpathSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { PersonaStore } from '../../persona/index.ts'
@@ -75,7 +76,7 @@ export async function runNativePreflight(o: NativePreflightOptions): Promise<Nat
   let persona: PersonaStore | undefined
   try {
     mkdirSync(o.dataRoot, { recursive: true })
-    persona = PersonaStore.open(readVoidiaEnv(process.env, 'VOIDIA_PERSONA_DB') ?? join(o.dataRoot, 'persona.sqlite'))
+    persona = PersonaStore.open(resolveDataStorePath(o.dataRoot, 'persona.sqlite'))
     const chain = persona.verifyChain()
     if (!chain.ok) {
       console.error(`[voidia] persona chain broken at seq ${chain.brokenAtSeq} — 回落到默认系统前缀`)
@@ -88,6 +89,10 @@ export async function runNativePreflight(o: NativePreflightOptions): Promise<Nat
 
   const backendLine = backend === 'appcontainer'
     ? '当前沙箱后端：appcontainer（Windows AppContainer 读/写隔离，受保护路径不可见）。'
+      + '沙箱内删除/移动文件请用管道对象（Get-Item x | Remove-Item 或 Get-Item x | Move-Item -Destination y）'
+      + '或 .NET API（[IO.File]::Delete/Move、[IO.Directory]::Delete）；'
+      + 'PS7 的 Remove-Item/Move-Item/Rename-Item 传字符串路径（-LiteralPath/-Path）以及 cmd /c del|dir '
+      + '会探查 C:\\ 根目录而报拒绝访问（与沙箱授权无关）。'
     : '当前沙箱后端：local（Windows 原生写隔离 + 仅允许工作区写入）。'
 
   const modelProbe = (): Promise<ModelBackendStatus> => probeModelBackend()

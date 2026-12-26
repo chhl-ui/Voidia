@@ -7,7 +7,8 @@
  * - `hydrateFromColdTier` 核验 `sha256` 无损后把产物回迁到热区，哈希失配立即 fail-closed 拒绝。
  */
 import { formatUnknownError } from '../core/error-text.ts'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
+import { sha256File } from '../chain/index.ts'
 import {
   copyFileSync,
   existsSync,
@@ -41,10 +42,6 @@ export interface ColdLinksVerifyResult {
   total: number
   ok: number
   broken: ColdLinkProblem[]
-}
-
-function sha256File(p: string): string {
-  return createHash('sha256').update(readFileSync(p)).digest('hex')
 }
 
 function atomicWriteJson(path: string, data: unknown): void {

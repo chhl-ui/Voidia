@@ -96,6 +96,8 @@ components:
     padding: "7px 7px 7px 16px"
 ---
 
+> **历史档案**：本文是旧 `glass` 工作台设计稿的冻结副本，仅用于追溯，不代表当前桌面。当前设计见 [DESIGN.md](../../DESIGN.md)，现行操作说明见 [desktop-workspace.md](./desktop-workspace.md)。
+
 # Design System: Voidia 工作台
 
 ## Overview

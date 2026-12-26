@@ -77,6 +77,7 @@ function KbStatusBadge({ status, replacementUri, weight }: { status?: string; re
 
 /** 记忆与提醒枢纽（U4 合并：长期记忆 / 活知识库 / 意图 / 主动与边注）。 */
 export function MemoryPanel({
+  personal,
   data,
   initial,
   onSearch,
@@ -89,6 +90,7 @@ export function MemoryPanel({
   featureFlags,
   onToggleFeatureFlag,
 }: {
+  personal?: React.ReactNode
   initial: Record<string, string>
   data: { memory?: any; kb?: any; intents?: any; proactive?: any }
   onSearch: (what: 'memory' | 'kb', query: string) => void
@@ -142,6 +144,7 @@ export function MemoryPanel({
       </div>
 
       <section hidden={tab !== 'memory'} className="stack">
+        {personal}
         <SearchBox placeholder="检索记忆" value={memQ} onChange={setMemQ} onSubmit={() => onSearch('memory', memQ)} />
         {!memLoaded ? (
           <div className="empty">

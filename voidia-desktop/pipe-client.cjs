@@ -15,7 +15,7 @@
  *   { type:'status' }                          —— 查询当前相位
  *   { type:'abort' }                           —— 中止当前回合（P2b；不是 /cancel）
  *   { type:'query', id, what, args? }          —— 只读结构化查询（已实装，src/runtime/owner-query.ts）
- *        what: tasks|sessions|intents|memory|sandbox|proactive|assets|devices|health|persona|model|kb|cost|trial|m4-trial|background|runs|teams|continuity|transcript|evolution|skills|mcp|plugins|snapshots|context.xray|provenance
+ *        what: tasks|sessions|intents|memory|sandbox|proactive|assets|devices|health|persona|model|kb|cost|trial|m4-trial|background|runs|teams|continuity|transcript|evolution|skills|mcp|plugins|snapshots|context.xray|provenance|policy.effective|grants|tools.catalog
  *   { type:'owner/mutate', id, op, args? }     —— 玻璃盒工作台确定性直操（ADR-14 / P2-a，src/runtime/owner-mutate.ts）
  *        含 task.* / memory.* / bg.cancel / bg.resume / run.steer / run.prune / run.promote 等
  *        固定 owner actor、绕过模型；结果按 id 回 owner/mutate.result，并广播 state/patch

@@ -49,8 +49,9 @@ flowchart LR
 
 ### 3. 桌面端（`voidia-desktop/`）
 
-- 基于 Electron 与 React 构建，渲染层只通过 preload 暴露的 `window.voidia` 通信，不直接引入核心模块。
-- 支持「工作区 / 并排 / 对话」三种布局、项目与会话管理、演进与插件管理、无限白板（`Ctrl+B`）、本地文件预览与编辑（`Ctrl+3`）、神经画布（`Ctrl+M`）与快捷检索（`Ctrl+K`）。
+- 基于 Electron 与 React 构建，渲染层只通过 preload 暴露的 `window.voidia` 通信（随手记浮窗使用独立 `window.quick`），不直接引入核心模块。
+- 支持「工作区 / 并排 / 对话」三布局、多面板与工作现场（退出多面板支持一键恢复布局与标签）、思考暂存区、项目全景（结论与证据、分支决策、时间轴/成果/影响、研究推演与体检、实验室与可追溯报告）、跨项目知识网络、生活（日历/时光轴/心愿，支持离线）与随手记双人格浮窗（`Ctrl+Alt+Space`）。
+- 支持权限模式胶囊（推演 / 标准 / 自主 / 全权）、本地文件预览与右键菜单（`Ctrl+3`）、神经画布与远景星图（`Ctrl+M`）、离线无限白板（`Ctrl+B`）、分组全局跳转（`Ctrl+K`）与快捷键速查（`Ctrl+/`）。
 - 详细说明见 [`voidia-desktop/README.md`](voidia-desktop/README.md)。
 
 ---
@@ -144,7 +145,7 @@ npm run typecheck
 npm test
 ```
 
-> **验证边界声明**：本仓库已同步工作仓最新代码（含 `src/core/env-compat.ts` 双读兼容层与重绘图标），并修复了启动器与主进程对同级相对目录 `voidia-system/`、`voidia-data/`、`voidia-workspace/` 的优先探测。完整 `npm ci`、`typecheck` 与测试套件需在安装依赖后于本仓库内执行；嵌套 ConPTY 或缺少 AppContainer 的环境请仅跑单元测试与构建检查。
+> **验证边界声明**：本仓库已同步工作仓已验证基线（`voidia-system @ a7f04ac` 零 AB10 存量超限、`voidia-desktop @ 55a5ca6` 含多面板/项目全景/生活/交互打磨与 302 项单测），并保留启动器与主进程对同级相对目录 `voidia-system/`、`voidia-data/`、`voidia-workspace/` 的优先探测及占位人格模板。完整 `npm ci`、`typecheck`、构建与测试套件可在安装依赖后于本仓库内独立复现；嵌套 ConPTY 或缺少 AppContainer 的环境请仅跑单元测试与构建检查。
 
 ---
 

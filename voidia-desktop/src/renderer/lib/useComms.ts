@@ -8,8 +8,10 @@
  * - 支持 turn.steered（立即重采/工具完成后生效）、session.fork 与 branch.synthesize。
  */
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toolActivityLabel, webActivityLabel } from './chatText'
+import { branchFreezeKey, completedAnswer, mergeSources, readFrozenBranches } from './neuralView'
+import type { GraphNode } from './canvasLayout'
 
 export interface DecisionSummary {
   headline?: string
@@ -19,6 +21,18 @@ export interface DecisionSummary {
   digestShort?: string
   stepNo?: number
   taskRevision?: number
+  riskTier?: string
+  grantable?: boolean
+  narrowedScope?: string
+}
+
+export type ApprovalDecision = 'allow-once' | 'allow-session' | 'allow-grant' | 'deny'
+
+export interface DraftTaskInfo {
+  id: string
+  title: string
+  objective: string
+  revision: number
 }
 
 export interface ApprovalInfo {
@@ -63,6 +77,7 @@ export interface WorkspaceDriftDetails {
 }
 
 export interface DriftBlockState {
+  retryFromDraft?: boolean
   text: string
   attachments?: unknown[]
   branchId: string
@@ -165,7 +180,44 @@ function graphNodesToItems(graph: any, targetBranch: string): ChatItem[] {
   return out
 }
 
-export function useComms(sessionId?: string | null): {
+export interface ForkOptions {
+  atSeq: number
+  sourceBranch: string
+  newBranchId?: string
+  anchorNodeId?: string
+  quoteText?: string
+  initialPrompt?: string
+  mode?: 'readonly-think' | 'workspace-write'
+}
+
+// A local editing preference shared by the canvas and composer. No journal
+// events, conversation content, or changes to server permissions.
+function useFrozenBranches(workspaceKey?:string, sessionId?:string | null) {
+  const key = workspaceKey && sessionId ? branchFreezeKey(workspaceKey,sessionId) : null
+  const [revision,refresh] = useState(0)
+  useEffect(() => {
+    if (!key) return
+    const change = (e:StorageEvent) => { if (e.key === key || e.key === null) refresh(n => n+1) }
+    window.addEventListener('storage', change)
+    return () => window.removeEventListener('storage', change)
+  }, [key])
+  const frozenBranches = useMemo(() => {
+    try { return readFrozenBranches(key && localStorage.getItem(key)) }
+    catch { return new Set<string>() }
+  }, [key,revision])
+  const setBranchFrozen = useCallback((id:string, frozen:boolean) => {
+    if (!key) throw Error('工作区尚未就绪')
+    const next = readFrozenBranches(localStorage.getItem(key))
+    if (frozen) next.add(id)
+    else next.delete(id)
+    if (next.size) localStorage.setItem(key,JSON.stringify([...next]))
+    else localStorage.removeItem(key)
+    refresh(n => n+1)
+  }, [key])
+  return { frozenBranches, setBranchFrozen }
+}
+
+export function useComms(sessionId?: string | null, workspaceKey?: string): {
   items: ChatItem[]
   phase: CommsPhase
   webActivity?: string
@@ -174,12 +226,16 @@ export function useComms(sessionId?: string | null): {
   branchId: string
   branches: BranchSummary[]
   graph: any | null
+  draftTask: DraftTaskInfo | null
+  clearDraftTask: () => void
   setBranch: (nextBranch: string) => void
-  answer: (callId: string, allow: boolean) => void
+  answer: (callId: string, decision: boolean | ApprovalDecision, options?: { ttlMs?: number; feedback?: string; narrowedScope?: string }) => void
   abort: () => void
   steer: (text: string) => Promise<{ mode?: string; duplicate?: boolean }>
-  forkFrom: (params: { atSeq: number; sourceBranch: string; quoteText?: string; initialPrompt?: string; mode?: 'readonly-think' | 'workspace-write' }) => Promise<any>
-  synthesizeToMain: (summary: string, sourceSeqs?: number[]) => Promise<any>
+  frozenBranches: ReadonlySet<string>
+  setBranchFrozen: (id:string, frozen:boolean) => void
+  forkFrom: (params: ForkOptions) => Promise<{branchId:string}>
+  synthesizeToMain: (summary: string, sourceSeqs?: number[], sourceBranch?:string) => Promise<{nodeId:string}>
   refreshGraph: () => void
   driftBlock: DriftBlockState | null
   setDriftBlock: (next: DriftBlockState | null) => void
@@ -196,8 +252,12 @@ export function useComms(sessionId?: string | null): {
   const [branchId, setBranchId] = useState('main')
   const [branches, setBranches] = useState<BranchSummary[]>([])
   const [graph, setGraph] = useState<any | null>(null)
+  const { frozenBranches, setBranchFrozen } = useFrozenBranches(workspaceKey, sessionId)
   const [driftBlock, setDriftBlock] = useState<DriftBlockState | null>(null)
   const [readonlyBlocked, setReadonlyBlocked] = useState<string | null>(null)
+  const [draftTask, setDraftTask] = useState<DraftTaskInfo | null>(null)
+  const draftQidRef = useRef('')
+  const draftPendingRef = useRef(false)
   const seqRef = useRef(0)
   const assistantRef = useRef<string | null>(null)
   const seenSeqRef = useRef<Set<number>>(new Set())
@@ -210,6 +270,7 @@ export function useComms(sessionId?: string | null): {
   const refreshGraph = useCallback(() => { syncGraphMetaRef.current() }, [])
   const clearDriftBlock = useCallback(() => setDriftBlock(null), [])
   const clearReadonlyBlocked = useCallback(() => setReadonlyBlocked(null), [])
+  const clearDraftTask = useCallback(() => setDraftTask(null), [])
 
   const setBranch = useCallback((nextBranch: string) => {
     const clean = nextBranch.trim() || 'main'
@@ -236,19 +297,31 @@ export function useComms(sessionId?: string | null): {
     let currentTurn: string | undefined
     let disposed = false
     loadedFromGraphRef.current = false
-    setGraph(null)
+    draftPendingRef.current = false
+    draftQidRef.current = ''
+    setDraftTask(null)
+    setGraph((prev:any) => prev?.sessionId === sessionId ? prev : null)
+    setBranches(prev => graph?.sessionId === sessionId ? prev : [])
     setItems((prev) => prev.filter((it) => it.role === 'approval' && (!it.approval?.sessionId || it.approval.sessionId === sessionId)))
     const api = window.voidia
     if (!api) return
     const activeBranch = branchId || 'main'
     branchRef.current = activeBranch
     const qid = sessionId ? `comms-tr-${++seqRef.current}` : ''
+    const queryDraftTask = () => {
+      if (!sessionId || disposed) return
+      const id = `comms-draft-${++seqRef.current}`
+      draftQidRef.current = id
+      api.query(id, 'tasks')
+    }
 
+    let graphRequest = 0
     const syncGraphMeta = async () => {
       if (!sessionId || !loadedFromGraphRef.current || typeof api.sessionGraph !== 'function') return
+      const request = ++graphRequest
       try {
         const res = await api.sessionGraph({ sessionId })
-        if (disposed || !res?.ok || !res.data || !Array.isArray(res.data.branches) || !Array.isArray(res.data.nodes)) return
+        if (disposed || request !== graphRequest || !res?.ok || res.data?.sessionId !== sessionId || !Array.isArray(res.data.branches) || !Array.isArray(res.data.nodes)) return
         setGraph(res.data)
         setBranches(res.data.branches.map((b: any) => ({
           branchId: String(b.branchId),
@@ -292,6 +365,13 @@ export function useComms(sessionId?: string | null): {
             changed = true
             return { ...it, userSeq, answerSeq, toolCount, toolFailedCount, snapshotId, taintFlags }
           })
+          // A canvas merge may target the already-open main branch.
+          const present = new Set(prev.map(item => item.id))
+          for (const n of res.data.nodes) {
+            if (n.kind !== 'synthesis' || n.branchId !== activeBranch || present.has(`gs-${n.userSeq}`)) continue
+            next.push(...graphNodesToItems({nodes:[n]},activeBranch))
+            changed = true
+          }
           return changed ? next : prev
         })
       } catch { /* non-fatal live metadata sync */ }
@@ -305,7 +385,7 @@ export function useComms(sessionId?: string | null): {
         try {
           const res = await api.sessionGraph({ sessionId })
           if (disposed) return
-          if (res?.ok && res.data && Array.isArray(res.data.branches) && Array.isArray(res.data.nodes)) {
+          if (res?.ok && res.data?.sessionId === sessionId && Array.isArray(res.data.branches) && Array.isArray(res.data.nodes)) {
             loadedFromGraph = true
             loadedFromGraphRef.current = true
             setGraph(res.data)
@@ -368,7 +448,7 @@ export function useComms(sessionId?: string | null): {
       }
       if (!loadedFromGraph && !disposed && qid !== '') {
         loadedFromGraphRef.current = false
-    setGraph(null)
+        setGraph(null)
         setBranches([])
         api.query(qid, 'transcript', { sessionId, limit: 100 })
       }
@@ -385,6 +465,23 @@ export function useComms(sessionId?: string | null): {
         return
       }
       if ((push.type === 'event' || push.type === 'delta') && push.sessionId && push.sessionId !== sessionId) return
+      if (push.type === 'query.result' && draftQidRef.current !== '' && push.id === draftQidRef.current) {
+        draftQidRef.current = ''
+        if (push.ok && push.data) {
+          const d = push.data.draftTask
+          if (d && typeof d === 'object' && typeof d.id === 'string' && d.phase === 'draft') {
+            setDraftTask({
+              id: d.id,
+              title: typeof d.title === 'string' ? d.title : '',
+              objective: typeof d.objective === 'string' ? d.objective : '',
+              revision: typeof d.revision === 'number' ? d.revision : 1,
+            })
+          } else if (push.data.draftTask === undefined) {
+            setDraftTask(null)
+          }
+        }
+        return
+      }
       if (qid !== '' && push.type === 'query.result' && push.id === qid) {
         if (push.ok && push.data?.sessionId === sessionId && Array.isArray(push.data.turns)) {
           const history: ChatItem[] = push.data.turns.map((t: any, i: number) => ({
@@ -416,7 +513,12 @@ export function useComms(sessionId?: string | null): {
           }
           const evBranch = typeof push.branchId === 'string' && push.branchId !== '' ? push.branchId : 'main'
           const p = push.payload && typeof push.payload === 'object' ? (push.payload as Record<string, unknown>) : {}
-          if (kind === 'branch.forked') {
+          if (kind === 'state.patch' && (p.op === 'task.approve' || p.op === 'task.cancel')) {
+            const id = (p.patch as {task?:{id?:string}})?.task?.id
+            if (id) setDraftTask(draft=>draft?.id===id ? null : draft)
+            return
+          }
+          if (kind === 'branch.forked' || (kind === 'state.patch' && p.op === 'branch.synthesize')) {
             if (loadedFromGraphRef.current) void syncGraphMeta()
             return
           }
@@ -428,6 +530,7 @@ export function useComms(sessionId?: string | null): {
             return
           }
           if (evBranch !== branchRef.current && (kind === 'input.accepted' || kind === 'turn.started' || kind === 'turn.completed' || kind === 'turn.interrupted')) {
+            if (kind === 'turn.completed' || kind === 'turn.interrupted') void syncGraphMeta()
             return
           }
           if (kind === 'input.accepted') {
@@ -483,6 +586,10 @@ export function useComms(sessionId?: string | null): {
           if (kind === 'turn.completed') {
             setToolTrail([])
             currentTurn = undefined
+            if (draftPendingRef.current) {
+              draftPendingRef.current = false
+              queryDraftTask()
+            }
             const finalText = typeof p.text === 'string' ? p.text : ''
             const aid = assistantRef.current
             assistantRef.current = null
@@ -494,13 +601,14 @@ export function useComms(sessionId?: string | null): {
                 }
                 return [...prev, { id: newId, role: 'assistant', text: finalText, done: true, branchId: evBranch, turnId: push.turnId }]
               }
-              if (aid !== null) return prev.map((it) => (it.id === aid ? { ...it, done: true } : it))
+              if (aid !== null) return prev.map((it) => (it.id === aid ? { ...it, done: true, branchId: evBranch, turnId: push.turnId } : it))
               return prev
             })
             if (loadedFromGraphRef.current) void syncGraphMeta()
             return
           }
           if (kind === 'turn.interrupted') {
+            void syncGraphMeta()
             setToolTrail([])
             currentTurn = undefined
             const aid = assistantRef.current
@@ -537,6 +645,7 @@ export function useComms(sessionId?: string | null): {
             if (currentTurn && push.turnId && currentTurn !== push.turnId) return
             const callId = typeof payload.callId === 'string' ? payload.callId : ''
             const name = typeof payload.name === 'string' ? payload.name : ''
+            if (name === 'voidia_task_create') draftPendingRef.current = true
             const label = toolActivityLabel(name, payload.title)
             if (callId !== '') {
               setToolTrail((prev) => {
@@ -573,6 +682,9 @@ export function useComms(sessionId?: string | null): {
             digestShort: typeof dsRaw.digestShort === 'string' ? dsRaw.digestShort : undefined,
             stepNo: typeof dsRaw.stepNo === 'number' ? dsRaw.stepNo : undefined,
             taskRevision: typeof dsRaw.taskRevision === 'number' ? dsRaw.taskRevision : undefined,
+            riskTier: typeof dsRaw.riskTier === 'string' ? dsRaw.riskTier : undefined,
+            grantable: typeof dsRaw.grantable === 'boolean' ? dsRaw.grantable : undefined,
+            narrowedScope: typeof dsRaw.narrowedScope === 'string' ? dsRaw.narrowedScope : undefined,
           } : undefined
           const approval: ApprovalInfo = { sessionId: push.sessionId, approvalId, callId, tool: String(push.tool || '未知工具'), capabilities, reason, decisionSummary, shownAt: Date.now() }
           setItems((prev) => {
@@ -619,8 +731,8 @@ export function useComms(sessionId?: string | null): {
     }
   }, [nextId, sessionId, branchId])
 
-  const answer = useCallback((callId: string, allow: boolean): void => {
-    window.voidia?.answer(callId, allow)
+  const answer = useCallback((callId: string, decision: boolean | ApprovalDecision, options?: { ttlMs?: number; feedback?: string; narrowedScope?: string }): void => {
+    window.voidia?.answer(callId, decision, options)
   }, [])
 
   const abort = useCallback((): void => {
@@ -634,22 +746,20 @@ export function useComms(sessionId?: string | null): {
     return res.data ?? {}
   }, [])
 
-  const forkFrom = useCallback(async (params: {
-    atSeq: number
-    sourceBranch: string
-    quoteText?: string
-    initialPrompt?: string
-    mode?: 'readonly-think' | 'workspace-write'
-  }) => {
+  const forkFrom = useCallback(async (params: ForkOptions) => {
     if (!sessionId || !window.voidia?.forkSession) throw new Error('当前服务端不支持分支分叉')
+    if (frozenBranches.has(params.sourceBranch)) throw Error('请先解冻来源分支')
     const res = await window.voidia.forkSession({
       sessionId,
       sourceBranch: params.sourceBranch,
       atSeq: params.atSeq,
+      ...(params.newBranchId ? {newBranchId:params.newBranchId} : {}),
+      ...(params.anchorNodeId ? {anchorNodeId:params.anchorNodeId} : {}),
       mode: params.mode ?? 'readonly-think',
       ...(params.quoteText ? { quoteText: params.quoteText } : {}),
       ...(params.initialPrompt ? { initialPrompt: params.initialPrompt } : {}),
     })
+    if (lastSessionRef.current !== sessionId) throw Error('会话已切换，请在原会话核对分支')
     if (!res.ok) {
       if (res.code === 'workspace-drift' && res.details) {
         const forked = typeof res.details.forkedBranchId === 'string'
@@ -666,45 +776,33 @@ export function useComms(sessionId?: string | null): {
       if (res.details) err.details = res.details
       throw err
     }
-    if (res.data?.branchId) {
-      if (res.data.branchId === branchRef.current) {
-        syncGraphMetaRef.current()
-      } else {
-        branchRef.current = res.data.branchId
-        setBranchId(res.data.branchId)
-      }
-    }
+    if (!res.data?.branchId) throw Error('未收到分支编号，请刷新确认')
+    if (res.data.branchId === branchRef.current) syncGraphMetaRef.current()
+    else setBranch(res.data.branchId)
     return res.data
-  }, [sessionId])
+  }, [sessionId, frozenBranches, setBranch])
 
-  const synthesizeToMain = useCallback(async (summary: string, sourceSeqs?: number[]) => {
+  const synthesizeToMain = useCallback(async (summary: string, sourceSeqs?: number[], sourceBranch = branchRef.current) => {
     if (!sessionId || !window.voidia?.synthesizeBranch) throw new Error('当前服务端不支持结论回流')
-    if (branchRef.current === 'main') throw new Error('已在主干分支')
+    if (frozenBranches.has(sourceBranch) || frozenBranches.has('main')) throw Error('请先解冻来源分支和主干')
     const trimmed = summary.trim()
     if (trimmed.length < 1 || trimmed.length > 500) throw new Error('结论摘要须在 1..500 字内')
-    const seqs = sourceSeqs && sourceSeqs.length > 0
-      ? sourceSeqs
-      : items.filter((it) => it.branchId === branchRef.current && typeof it.answerSeq === 'number').map((it) => it.answerSeq!)
-    const fallbackSeqs = seqs.length > 0
-      ? seqs
-      : items.filter((it) => it.branchId === branchRef.current && typeof it.userSeq === 'number').map((it) => it.userSeq!)
-    if (fallbackSeqs.length === 0) throw new Error('当前分支尚无可回流的已提交轮次')
+    const nodes:GraphNode[] = graph?.sessionId === sessionId ? graph.nodes : []
+    const seqs = mergeSources(nodes,sourceBranch,sourceSeqs ??
+      nodes.filter(n => n.branchId === sourceBranch).map(completedAnswer).filter(seq => seq !== null).slice(-20))
     const res = await window.voidia.synthesizeBranch({
       sessionId,
-      sourceBranch: branchRef.current,
-      sourceSeqs: fallbackSeqs.slice(-20),
+      sourceBranch,
+      sourceSeqs: seqs,
       targetBranch: 'main',
       summary: trimmed,
     })
     if (!res.ok) throw new Error(res.error || '结论回流失败')
-    if (branchRef.current === 'main') {
-      syncGraphMetaRef.current()
-    } else {
-      branchRef.current = 'main'
-      setBranchId('main')
-    }
+    if (lastSessionRef.current !== sessionId) throw Error('会话已切换，请在原会话核对合并结果')
+    if (branchRef.current === 'main') syncGraphMetaRef.current()
+    else setBranch('main')
     return res.data
-  }, [sessionId, items])
+  }, [sessionId, graph, frozenBranches, setBranch])
 
   const resolveDrift = useCallback(async (
     action: 'upgrade-to-write' | 'adopt-current' | 'spawn-worktree' | 'undo-to-base',
@@ -712,6 +810,7 @@ export function useComms(sessionId?: string | null): {
   ) => {
     if (!window.voidia?.resolveBranchDrift) throw new Error('当前客户端不支持分支漂移裁定')
     const targetBranch = opts?.branchId || driftBlock?.branchId || branchRef.current
+    if (frozenBranches.has(targetBranch)) throw Error('请先解冻分支')
     const res = await window.voidia.resolveBranchDrift({
       ...(sessionId ? { sessionId } : {}),
       branchId: targetBranch,
@@ -730,7 +829,7 @@ export function useComms(sessionId?: string | null): {
     syncGraphMetaRef.current()
     if (action === 'upgrade-to-write') setReadonlyBlocked(null)
     return data
-  }, [sessionId, driftBlock])
+  }, [sessionId, driftBlock, frozenBranches])
 
   const upgradeBranchToWrite = useCallback(async (targetBranchId?: string, createWorktree?: boolean) => {
     return await resolveDrift('upgrade-to-write', {
@@ -741,6 +840,7 @@ export function useComms(sessionId?: string | null): {
 
   const cleanupWorktree = useCallback(async (targetBranchId: string) => {
     if (!window.voidia?.cleanupBranchWorktree) throw new Error('当前客户端不支持工作树回收')
+    if (frozenBranches.has(targetBranchId)) throw Error('请先解冻分支')
     const res = await window.voidia.cleanupBranchWorktree({
       ...(sessionId ? { sessionId } : {}),
       branchId: targetBranchId,
@@ -748,7 +848,7 @@ export function useComms(sessionId?: string | null): {
     if (!res.ok) throw new Error(res.error || '回收工作树失败')
     syncGraphMetaRef.current()
     return res.data
-  }, [sessionId])
+  }, [sessionId, frozenBranches])
 
   const latestRunning = [...toolTrail].reverse().find((t) => t.status === 'running')
   const webActivity = latestRunning ? webActivityLabel(latestRunning.name, latestRunning.label) : undefined
@@ -763,6 +863,10 @@ export function useComms(sessionId?: string | null): {
     branchId,
     branches,
     graph,
+    draftTask,
+    clearDraftTask,
+    frozenBranches,
+    setBranchFrozen,
     setBranch,
     answer,
     abort,

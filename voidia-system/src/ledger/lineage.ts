@@ -1,13 +1,12 @@
 /**
  * 科研血缘图 DAG 与最小复现胶囊完备性校验（ADR-06 / P2-b）。
  *
- * 内容寻址设计：
- * - 以 `sha256` 作为图节点唯一主键：当 Task A 产出的证据产物（`artifact.sha256`）
- *   在 Task B 的 `repro.inputSha256s` 中被引用时，跨任务自动连通为 `input -> A -> B` DAG；
+ * 以规范化来源区分同内容文件。唯一内容保留历史哈希 ID，歧义哈希不能用于选择重算目标。
  * - 全函数纯计算、确定性排序，供 `Ledger.lineageGraph` 与 `Ledger.claimDone` 复用。
  */
 import { isAbsolute, normalize, resolve } from 'node:path'
 
+import { sha256hex } from '../chain/index.ts'
 import type { EvidenceRecord, ReproCapsule, ResearchStage, TaskId } from './types.ts'
 
 export const REQUIRED_REPRO_FIELDS = [
@@ -63,6 +62,8 @@ export type LineageEdgeKind = 'input-of' | 'code-of'
 
 export interface LineageNode {
   id: string
+  /** 同一路径跨版本保持稳定。旧记录中仅有哈希的脚本没有来源 ID。 */
+  sourceId?: string
   kind: LineageNodeKind
   sha256: string
   paths: string[]
@@ -160,17 +161,47 @@ function detectCycle(nodeIds: readonly string[], edges: readonly LineageEdge[]):
 }
 
 /** 从账本证据列表构筑确定性科研血缘 DAG。 */
-export function buildLineageDag(records: readonly EvidenceRecord[]): ResearchLineageDag {
+export function buildLineageDag(records: readonly EvidenceRecord[], workspaceRoot?: string): ResearchLineageDag {
+  // 先索引实际产物，避免登记顺序或同内容文件改变历史引用的归属。
+  const keyOf = (p: string) => pathCompareKey(workspaceRoot ? resolve(workspaceRoot, p) : p)
+  const sources = new Map<string, Set<string>>()
+  const remember = (sha: string, key: string) => {
+    const set = sources.get(sha) ?? new Set<string>()
+    set.add(key)
+    sources.set(sha, set)
+  }
+  for (const r of records) remember(r.sha256, keyOf(r.artifactPath))
+  const producers = new Map([...sources].map(([sha, keys]) => [sha, [...keys]]))
+  function sourceKey(sha: string, path: string): string {
+    const key = keyOf(path)
+    const candidates = producers.get(sha)
+    if (!candidates || isAbsolute(path) || candidates.includes(key)) return key
+    // 早期复现胶囊以任意符号名（例如 preprocessed_table）引用唯一产物。
+    if (!/[.\\/]/.test(path) && candidates.length === 1) return candidates[0]!
+    if (!workspaceRoot) {
+      const suffix = '/' + key.replaceAll('\\', '/')
+      const matches = candidates.filter(p => p.replaceAll('\\', '/').endsWith(suffix))
+      if (matches.length === 1) return matches[0]!
+    }
+    return key
+  }
+  for (const { repro } of records) {
+    for (const [path, sha] of Object.entries(repro?.inputSha256s ?? {})) remember(sha, sourceKey(sha, path))
+    if (repro?.codeSha256) remember(repro.codeSha256, repro.codePath ? sourceKey(repro.codeSha256, repro.codePath) : '')
+  }
   const nodeMap = new Map<string, LineageNode>()
   const pathIndex = new Map<string, string>()
   const edgeMap = new Map<string, LineageEdge>()
   const incompleteEvidence: IncompleteEvidenceItem[] = []
 
-  const ensureNode = (sha256: string, defaultKind: LineageNodeKind): LineageNode => {
-    let node = nodeMap.get(sha256)
+  const ensureNode = (sha256: string, defaultKind: LineageNodeKind, path?: string): LineageNode => {
+    const key = path ? sourceKey(sha256, path) : ''
+    const sourceId = key ? sha256hex(key) : undefined
+    const id = (sources.get(sha256)?.size ?? 0) > 1 ? sha256 + '@' + (sourceId ?? 'unknown') : sha256
+    let node = nodeMap.get(id)
     if (node === undefined) {
-      node = { id: sha256, kind: defaultKind, sha256, paths: [], taskIds: [] }
-      nodeMap.set(sha256, node)
+      node = { id, ...(sourceId ? { sourceId } : {}), kind: defaultKind, sha256, paths: [], taskIds: [] }
+      nodeMap.set(id, node)
     } else if (defaultKind === 'artifact' && node.kind !== 'artifact') {
       // 上游产物节点已在后序记录里作为输入建过壳：升回 artifact 身份
       node.kind = 'artifact'
@@ -194,9 +225,9 @@ export function buildLineageDag(records: readonly EvidenceRecord[]): ResearchLin
       })
     }
 
-    const artNode = ensureNode(rec.sha256, 'artifact')
+    const artNode = ensureNode(rec.sha256, 'artifact', rec.artifactPath)
     addUniquePath(artNode, rec.artifactPath)
-    pathIndex.set(pathCompareKey(rec.artifactPath), rec.sha256)
+    pathIndex.set(keyOf(rec.artifactPath), artNode.id)
     addUniqueTaskId(artNode, rec.taskId)
     artNode.producedBy = rec.producedBy
     artNode.recordedAt = rec.recordedAt
@@ -211,14 +242,15 @@ export function buildLineageDag(records: readonly EvidenceRecord[]): ResearchLin
     if (rec.repro?.inputSha256s !== undefined) {
       const sortedInputs = Object.entries(rec.repro.inputSha256s).sort(([a], [b]) => a.localeCompare(b))
       for (const [label, inputSha] of sortedInputs) {
-        const inNode = ensureNode(inputSha, 'input')
-        addUniquePath(inNode, label)
-        const labelKey = pathCompareKey(label)
-        if (!pathIndex.has(labelKey)) pathIndex.set(labelKey, inputSha)
+        const inNode = ensureNode(inputSha, 'input', label)
+        const labelKey = keyOf(label)
+        // 纯符号引用不作为另一个可观察文件，避免误读同名工作区文件。
+        if (sourceKey(inputSha, label) === labelKey) addUniquePath(inNode, label)
+        if (!producers.get(inputSha)?.includes(labelKey) || !pathIndex.has(labelKey)) pathIndex.set(labelKey, inNode.id)
         addUniqueTaskId(inNode, rec.taskId)
         addEdge({
-          from: inputSha,
-          to: rec.sha256,
+          from: inNode.id,
+          to: artNode.id,
           kind: 'input-of',
           label,
           taskId: rec.taskId,
@@ -228,13 +260,16 @@ export function buildLineageDag(records: readonly EvidenceRecord[]): ResearchLin
 
     if (isNonEmptyString(rec.repro?.codeSha256)) {
       const codeSha = rec.repro.codeSha256
-      const codeNode = ensureNode(codeSha, 'code')
+      const codeNode = ensureNode(codeSha, 'code', rec.repro.codePath)
       if (codeNode.stage === undefined) codeNode.stage = 'script'
-      if (isNonEmptyString(rec.repro?.codePath)) addUniquePath(codeNode, rec.repro.codePath)
+      if (isNonEmptyString(rec.repro.codePath)) {
+        addUniquePath(codeNode, rec.repro.codePath)
+        pathIndex.set(keyOf(rec.repro.codePath), codeNode.id)
+      }
       addUniqueTaskId(codeNode, rec.taskId)
       addEdge({
-        from: codeSha,
-        to: rec.sha256,
+        from: codeNode.id,
+        to: artNode.id,
         kind: 'code-of',
         label: 'code',
         taskId: rec.taskId,
@@ -265,7 +300,7 @@ export function buildLineageDag(records: readonly EvidenceRecord[]): ResearchLin
   const resolveStart = (shaOrPath: string): LineageNode | undefined => {
     const bySha = nodeMap.get(shaOrPath)
     if (bySha !== undefined) return bySha
-    const sha = pathIndex.get(pathCompareKey(shaOrPath))
+    const sha = pathIndex.get(keyOf(shaOrPath))
     return sha === undefined ? undefined : nodeMap.get(sha)
   }
 
@@ -299,7 +334,7 @@ export function buildLineageDag(records: readonly EvidenceRecord[]): ResearchLin
       return nodeMap.get(sha256)
     },
     nodeByPath(artifactPath: string): LineageNode | undefined {
-      const sha = pathIndex.get(pathCompareKey(artifactPath))
+      const sha = pathIndex.get(keyOf(artifactPath))
       return sha === undefined ? undefined : nodeMap.get(sha)
     },
     ancestorsOf(shaOrPath: string): LineageNode[] {

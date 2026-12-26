@@ -46,6 +46,7 @@ import type { RuntimeEngine } from './engine-select.ts'
 import type { ResolvedVoidiaConfig } from '../config/voidia-config.ts'
 import type { EffectiveScaffoldFlags } from '../scaffolds/index.ts'
 import type { NativeProviderRegistry } from '../context/declarative-providers.ts'
+import type { SessionPolicyStore } from '../guards/session-policy-store.ts'
 
 export interface StartRuntimeOptions {
   /** 运行时引擎选择：缺省与唯一受支持引擎为 `'native'`（DSH 已在第二决定/M2-4b 永久移除）。 */
@@ -92,7 +93,10 @@ export interface StartedRuntime<TCtx = unknown> {
   authority: Authority
   approvalBridge: ApprovalBridge
   egressFirewall: EgressFirewall
+  /** 权限治理 Phase 1：会话级策略运行态（policyMode / 只读叠压 / 继承）。 */
+  policyStore: SessionPolicyStore
   toolNames: readonly string[]
+  hostBridges?: () => readonly import('../native/native-tools.ts').HostBridgeStatus[]
   plugins: import('./tool-plugins.ts').PluginManager
   pluginToolNames: readonly string[]
   mcp: McpRuntimeHandle
@@ -141,5 +145,7 @@ export interface StartedRuntime<TCtx = unknown> {
   sandboxBackend: 'local' | 'appcontainer'
   sandboxModeFor(session: unknown): string | undefined
   setSharedBranchDriftChecker?: (fn: ((sessionId: string, branchId: string) => string | null) | undefined) => void
+  /** 草案只读锁提供方：Owner v2 生产接线注入后，PolicyEngine 快照可产出 draft-readonly 叠压层。 */
+  setDraftReadonlyProvider?: (fn: ((sessionId: string, branchId: string) => boolean) | undefined) => void
   dispose(): Promise<void>
 }

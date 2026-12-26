@@ -9,6 +9,7 @@ import type { NativeCompilerPipeline } from '../context/native-compiler-pipeline
 import type { createActorSession } from './actor-session.ts'
 import type { SessionJournal } from './journal.ts'
 import type { TaskProgress } from './turn-progress.ts'
+import type { SessionPolicyStore } from '../guards/session-policy-store.ts'
 
 export interface NativeSessionLifecycleEvent {
   kind: 'opened' | 'closed'
@@ -24,6 +25,8 @@ export interface NativeHostOptions {
   credentials?: { DEEPSEEK_API_KEY?: string }
   sandboxBackend: 'local' | 'appcontainer'
   prtsConfig?: VoidiaConfig
+  /** Phase 1 会话级策略运行态；缺省不记录（测试/直连仍按默认 standard）。 */
+  sessionPolicyStore?: SessionPolicyStore
 }
 
 export interface NativeCompactionCallbacks {
@@ -67,6 +70,8 @@ export interface NativeHostHandle {
   setCompilerPipeline: (pipeline: NativeCompilerPipeline) => void
   setCompactionCallbacks: (cbs: NativeCompactionCallbacks) => void
   setBranchPolicyResolver: (fn: (sessionId: string, branchId: string) => BranchRuntimePolicy | null) => void
+  /** 草案只读锁提供方（由 Owner v2 生产接线注入），供策略快照产出 draft-readonly 叠压层。 */
+  setDraftReadonlyProvider: (fn: ((sessionId: string, branchId: string) => boolean) | undefined) => void
   setSandbox: (provider: unknown) => void
   attachMcp: (opts: {
     packageServers?: import('../boot/mcp-wiring.ts').PackageServer[]

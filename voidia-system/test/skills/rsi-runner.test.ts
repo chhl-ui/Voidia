@@ -29,6 +29,7 @@ import {
 import { makeTmp } from '../support/tmp.ts'
 
 const OWNER = { kind: 'owner' } as const
+const REPO_ROOT = join(import.meta.dirname, '..', '..')
 
 const ASSET = { id: 'ast-1', sourceDomains: ['pilot-research'], structuralTags: ['x'] }
 const SAMPLES: ReplaySample[] = [
@@ -265,8 +266,8 @@ test('RSI4 prts evolve：diagnose / status / sweep / run（scripted 后端）端
     // scripted 模型不会完成任务：门禁必然 gate-failed（退出码 1），但整条 evolve run 管线要真跑通
     const run = await captureCli([
       'run', '--data-root', dataRoot, '--asset', dj.proposedAssetIds[0]!, '--backend', 'scripted',
-      '--frozen-dev', 'C:/prts-system/bench/task-e2e-pilot-frozen.json',
-      '--frozen-holdout', 'C:/prts-system/bench/task-e2e-batch2-frozen.json',
+      '--frozen-dev', join(REPO_ROOT, 'bench/task-e2e-pilot-frozen.json'),
+      '--frozen-holdout', join(REPO_ROOT, 'bench/task-e2e-batch2-frozen.json'),
       '--only-target', 'R01', '--only-holdout', 'R07', '--timeout-ms', '30000', '--json',
     ])
     assert.equal(run.code, 1, run.out)

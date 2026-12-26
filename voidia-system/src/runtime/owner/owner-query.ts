@@ -25,11 +25,15 @@
  */
 import { formatUnknownError } from '../../core/error-text.ts'
 import {
-  isSyntheticSessionId,
-  listSessions,
   readSessionTitle,
   readSessionTranscriptFromDisk,
 } from '../cognition/session-table.ts'
+import {
+  clipPreview,
+  isUserSpeaker,
+  queryContinuityView,
+  querySessionsView,
+} from './owner-query-views.ts'
 import { findForOwner } from '../../memory/forget-flow.ts'
 import { queryErrorPush, queryResultPush } from '../owner-protocol.ts'
 import type { QueryRequest, QueryResultPush } from '../owner-protocol.ts'
@@ -64,6 +68,10 @@ import type { ModelBackendHealthSnapshot } from '../providers/model-probe.ts'
 import type { McpRuntimeHandle } from '../boot/mcp-wiring.ts'
 import { listMcpPresets, readMcpConfig } from '../guards/mcp-registry.ts'
 import { readVoidiaEnv } from '../../core/env-compat.ts'
+import { handleOwnerQueryPolicy } from './owner-query-policy.ts'
+import type { Authority } from '../../authority/index.ts'
+import type { SessionPolicyStore } from '../guards/session-policy-store.ts'
+import type { VoidiaPermissionsConfig, VoidiaToolsConfig } from '../config/voidia-config.ts'
 
 /** `ctx.get('agents')` 的公开面（`list()` 给 live 会话，`get()` 拿会话对象）。 */
 export interface QueryAgentRegistry {
@@ -75,8 +83,18 @@ export interface QueryAgentRegistry {
 }
 
 export interface OwnerQueryDeps {
+  /** 权限治理 Phase 1：策略/授权/工具目录查询端口（缺省时相关查询回 unavailable）。 */
+  authority?: Authority
+  policyStore?: SessionPolicyStore
+  permissions?: VoidiaPermissionsConfig
+  tools?: VoidiaToolsConfig
+  envOverrides?: readonly string[]
+  surfaceProfile?: string
+  toolNames?: () => readonly string[]
   /** 任务账本；缺省时 `tasks` 回 unavailable。 */
   ledger?: Ledger
+  /** 模型在本会话新建的 draft 任务指针（对话流「批准并开工」卡片用）。 */
+  draftTaskForSession?: (sessionId: string) => string | undefined
   /** 记忆库；打不开时为 undefined（`intents` / `memory` 回 unavailable）。 */
   memory?: MemoryStore
   /** `<dataRoot>/dsh-home/sessions`（`listSessions` 的磁盘来源）。 */
@@ -99,8 +117,10 @@ export interface OwnerQueryDeps {
   persona?: Pick<PersonaStore, 'activePreset' | 'listPresets'>
   /** 双人格独立频道槽位映射（preset -> activeSessionId）。 */
   personaChannels?: () => Record<string, string>
-  /** 数据根路径（读 `model-profile.json` 与 `trial` 只读核销报表用；缺省时回落默认预设）。 */
+  /** 数据根路径（读 `model-profile.json`、`native-sessions` 与 `trial` 只读核销报表用；缺省时回落默认预设）。 */
   dataRoot?: string
+  /** 当前工作区根目录（校验原生会话 `sessionScope.cwd` 是否可安全 resume）。 */
+  workspace?: string
   /** 外部静态文献库（T2-a / A02）：只读列表、检索与单块原文读取。 */
   kb?: Pick<KbStore, 'listDocuments' | 'search' | 'getChunk'> & Partial<Pick<KbStore, 'listRelations'>>
   /** 情感状态只读访问（仅用于归来交接 `long-absence` 时刻）。 */
@@ -128,27 +148,10 @@ export interface OwnerQueryDeps {
   evolutionScheduler?: Pick<EvolutionScheduler, 'stats'>
   /** 受管外部 MCP Server 运行态快照（只读 `mcp`）。 */
   plugins?: Pick<import('../boot/tool-plugins.ts').PluginManager, 'snapshot' | 'managedStatus' | 'packages'>
+  hostBridges?: () => readonly import('../native/native-tools.ts').HostBridgeStatus[]
   mcp?: Pick<McpRuntimeHandle, 'snapshot'>
   /** M3-3 全局工作区快照与撤销只读视图（`what='snapshots'`）。 */
   workspaceUndo?: Pick<WorkspaceUndoService, 'listSnapshots' | 'listIrreversibleActions' | 'listUndos'>
-}
-
-const CONTINUITY_OPEN_PHASES: ReadonlySet<string> = new Set([
-  'draft',
-  'active',
-  'paused',
-  'blocked',
-  'verifying',
-])
-
-function clipPreview(text: string, maxChars = 160): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length <= maxChars ? flat : `${flat.slice(0, maxChars - 1)}…`
-}
-
-function isUserSpeaker(speaker: string): boolean {
-  const s = speaker.trim().toLowerCase()
-  return s === 'user' || s === 'owner' || s === 'doctor' || s === '博士'
 }
 
 const XRAY_TIER_KEYS = ['tier0', 'tier1', 'tier2', 'tier3'] as const
@@ -184,224 +187,21 @@ export function createOwnerQuery(deps: OwnerQueryDeps): (req: QueryRequest) => P
           return Promise.resolve(queryErrorPush(id, req.what, 'unavailable', '未配置任务账本'))
         }
         const currentSessionId = deps.currentSessionId()
+        const draftTaskId = currentSessionId === '' ? undefined : deps.draftTaskForSession?.(currentSessionId)
+        const draftTask = draftTaskId === undefined ? undefined : ledger.get(draftTaskId as TaskId)
         return Promise.resolve(queryResultPush(id, req.what, {
           currentSessionId,
           boundTaskId: ledger.taskForSession(currentSessionId)?.id ?? null,
+          ...(draftTask !== null && draftTask !== undefined && draftTask.phase === 'draft'
+            ? { draftTaskId: draftTask.id, draftTask }
+            : {}),
           tasks: ledger.list(),
         }))
       }
-      case 'sessions': {
-        const currentSessionId = deps.currentSessionId()
-        const base = listSessions({
-          sessionsRoot: deps.sessionsRoot,
-          ...(deps.agents === undefined ? {} : { agents: deps.agents }),
-        })
-        const turnMap = new Map<string, { turnCount: number; firstText: string; lastAtMs: number | null }>()
-        try {
-          for (const row of deps.memory?.sessionsWithTurns?.(500) ?? []) {
-            turnMap.set(row.sessionId, {
-              turnCount: row.turnCount,
-              firstText: row.firstText,
-              lastAtMs: row.lastAtMs,
-            })
-          }
-        } catch { /* 记忆库异常不拖垮会话表 */ }
-        // Native journals are outside the legacy session tree. Include readable
-        // history after a restart without opening journals or reviving agents.
-        const known = new Set(base.map(s => s.sessionId))
-        for (const [sessionId, row] of turnMap) {
-          if (known.has(sessionId) || isSyntheticSessionId(sessionId)) continue
-          base.push({ sessionId, live: false, onDisk: false, bytes: 0, lastModifiedMs: row.lastAtMs })
-        }
-        base.sort((a, b) => (turnMap.get(b.sessionId)?.lastAtMs ?? b.lastModifiedMs ?? 0)
-          - (turnMap.get(a.sessionId)?.lastAtMs ?? a.lastModifiedMs ?? 0))
-        let titleReads = 0
-        const sessions = base.map((s) => {
-          const synthetic = isSyntheticSessionId(s.sessionId)
-          const mem = turnMap.get(s.sessionId)
-          let title: string | null = null
-          if (!synthetic && s.onDisk && titleReads < 24) {
-            titleReads += 1
-            title = readSessionTitle(deps.sessionsRoot, s.sessionId)
-          }
-          const preview = mem?.firstText ? clipPreview(mem.firstText, 120) : null
-          return {
-            ...s,
-            synthetic,
-            ...(title !== null ? { title } : {}),
-            ...(mem !== undefined ? { turnCount: mem.turnCount } : {}),
-            ...(preview !== null ? { preview } : {}),
-          }
-        })
-        return Promise.resolve(queryResultPush(id, req.what, {
-          currentSessionId,
-          sessions,
-        }))
-      }
-      case 'continuity': {
-        const currentSessionId = deps.currentSessionId()
-        let boundTaskId: string | null = null
-        let openTasks: unknown[] = []
-        let recentDoneTasks: unknown[] = []
-        try {
-          if (deps.ledger !== undefined) {
-            boundTaskId = deps.ledger.taskForSession(currentSessionId)?.id ?? null
-            const allTasks = deps.ledger.list()
-            openTasks = allTasks
-              .filter((t) => CONTINUITY_OPEN_PHASES.has(t.phase))
-              .sort((a, b) => b.updatedAt - a.updatedAt)
-              .slice(0, 8)
-            recentDoneTasks = allTasks
-              .filter((t) => t.phase === 'done')
-              .sort((a, b) => b.updatedAt - a.updatedAt)
-              .slice(0, 6)
-          }
-        } catch { /* 账本段容错 */ }
-
-        let summaries: Array<{
-          summaryId: string
-          subjectId: string
-          text: string
-          generatedAtMs: number
-        }> = []
-        try {
-          if (typeof deps.memory?.recentSummaries === 'function') {
-            // 严格仅取 subject_kind = 'session'，绝不返回含原始 XML 噪声的 compaction 摘要。
-            summaries = deps.memory.recentSummaries({
-              limit: 6,
-              subjectKinds: ['session'],
-              excludeSyntheticSessions: true,
-            }).map((s) => ({
-              summaryId: s.summaryId,
-              subjectId: s.subjectId,
-              text: s.text,
-              generatedAtMs: s.generatedAtMs,
-            }))
-          }
-        } catch { /* 摘要段容错 */ }
-
-        let pendingIntents: unknown[] = []
-        try {
-          if (deps.memory !== undefined) {
-            pendingIntents = deps.memory.listIntents({ status: 'pending' })
-              .sort((a, b) => a.fireAtMs - b.fireAtMs)
-              .slice(0, 6)
-          }
-        } catch { /* 意图段容错 */ }
-
-        let pendingBgJobs: unknown[] = []
-        try {
-          if (deps.backgroundActors !== undefined) {
-            pendingBgJobs = deps.backgroundActors.list()
-              .filter((j) => j.status === 'blocked' || j.status === 'interrupted' || j.status === 'running' || j.status === 'queued')
-              .slice(0, 6)
-          }
-        } catch { /* 后台作业段容错 */ }
-
-        const summarySessionSet = new Set(summaries.map((s) => s.subjectId))
-        const diskMap = new Map<string, { live: boolean; onDisk: boolean; lastModifiedMs: number | null }>()
-        try {
-          for (const s of listSessions({
-            sessionsRoot: deps.sessionsRoot,
-            ...(deps.agents === undefined ? {} : { agents: deps.agents }),
-          })) {
-            diskMap.set(s.sessionId, { live: s.live, onDisk: s.onDisk, lastModifiedMs: s.lastModifiedMs })
-          }
-        } catch { /* 磁盘扫描容错 */ }
-
-        const recentSessions: Array<{
-          sessionId: string
-          title: string | null
-          live: boolean
-          onDisk: boolean
-          turnCount: number
-          lastModifiedMs: number | null
-          firstText: string | null
-          lastUserText: string | null
-          lastAssistantText: string | null
-          hasSummary: boolean
-        }> = []
-        const seenSess = new Set<string>()
-        try {
-          const memSessions = deps.memory?.sessionsWithTurns?.(16) ?? []
-          for (const ms of memSessions) {
-            if (isSyntheticSessionId(ms.sessionId)) continue
-            if (seenSess.has(ms.sessionId)) continue
-            seenSess.add(ms.sessionId)
-            const disk = diskMap.get(ms.sessionId)
-            let lastUserText: string | null = null
-            let lastAssistantText: string | null = null
-            try {
-              const turns = deps.memory?.turnsForSession?.(ms.sessionId, { limit: 60 }) ?? []
-              for (let i = turns.length - 1; i >= 0; i -= 1) {
-                const t = turns[i]
-                if (lastUserText === null && isUserSpeaker(t.speaker)) lastUserText = clipPreview(t.text, 140)
-                else if (lastAssistantText === null && !isUserSpeaker(t.speaker)) lastAssistantText = clipPreview(t.text, 180)
-                if (lastUserText !== null && lastAssistantText !== null) break
-              }
-            } catch { /* 单会话末轮容错 */ }
-            const title = disk?.onDisk ? readSessionTitle(deps.sessionsRoot, ms.sessionId) : null
-            recentSessions.push({
-              sessionId: ms.sessionId,
-              title,
-              live: disk?.live ?? false,
-              onDisk: disk?.onDisk ?? false,
-              turnCount: ms.turnCount,
-              lastModifiedMs: ms.lastAtMs ?? disk?.lastModifiedMs ?? null,
-              firstText: ms.firstText ? clipPreview(ms.firstText, 120) : null,
-              lastUserText,
-              lastAssistantText,
-              hasSummary: summarySessionSet.has(ms.sessionId),
-            })
-            if (recentSessions.length >= 8) break
-          }
-        } catch { /* 近期会话段容错 */ }
-
-        // 若记忆库暂无会话记录，补充最近磁盘主力会话（排除当前空会话与合成子会话）。
-        if (recentSessions.length < 4) {
-          for (const [sid, disk] of diskMap) {
-            if (recentSessions.length >= 8) break
-            if (sid === currentSessionId || seenSess.has(sid) || isSyntheticSessionId(sid)) continue
-            seenSess.add(sid)
-            const title = disk.onDisk ? readSessionTitle(deps.sessionsRoot, sid) : null
-            recentSessions.push({
-              sessionId: sid,
-              title,
-              live: disk.live,
-              onDisk: disk.onDisk,
-              turnCount: 0,
-              lastModifiedMs: disk.lastModifiedMs,
-              firstText: null,
-              lastUserText: null,
-              lastAssistantText: null,
-              hasSummary: summarySessionSet.has(sid),
-            })
-          }
-        }
-
-        const returnHandoff = buildReturnHandoff({
-          ...(deps.memory === undefined ? {} : { memory: deps.memory }),
-          ...(deps.emotion === undefined ? {} : { emotion: deps.emotion }),
-          ...(deps.ledger === undefined ? {} : { ledger: deps.ledger }),
-          ...(deps.backgroundActors === undefined ? {} : { backgroundActors: deps.backgroundActors }),
-          ...(deps.explorationRunner === undefined ? {} : { explorationRunner: deps.explorationRunner }),
-          ...(deps.kb === undefined ? {} : { kb: deps.kb }),
-          ...(deps.priestessNotes === undefined ? {} : { priestessNotes: deps.priestessNotes }),
-        })
-
-        return Promise.resolve(queryResultPush(id, req.what, {
-          currentSessionId,
-          boundTaskId,
-          generatedAtMs: Date.now(),
-          openTasks,
-          recentDoneTasks,
-          summaries,
-          recentSessions,
-          pendingIntents,
-          pendingBgJobs,
-          returnHandoff,
-        }))
-      }
+      case 'sessions':
+        return Promise.resolve(queryResultPush(id, req.what, querySessionsView(deps)))
+      case 'continuity':
+        return Promise.resolve(queryResultPush(id, req.what, queryContinuityView(deps)))
       case 'transcript': {
         const targetSid = typeof req.args?.sessionId === 'string' ? req.args.sessionId.trim() : ''
         if (targetSid === '') {
@@ -813,7 +613,8 @@ export function createOwnerQuery(deps: OwnerQueryDeps): (req: QueryRequest) => P
           const managed = deps.metaAssets && deps.dataRoot
             ? listL3PluginViews(deps.dataRoot, deps.metaAssets, deps.plugins.managedStatus)
             : undefined
-          return Promise.resolve(queryResultPush(id, req.what, { builtins: deps.plugins.snapshot(), managed, packages: deps.plugins.packages.list() }))
+          const hostBridges = deps.hostBridges?.() ?? []
+          return Promise.resolve(queryResultPush(id, req.what, { builtins: deps.plugins.snapshot(), managed, packages: deps.plugins.packages.list(), hostBridges }))
         } catch (error) {
           return Promise.resolve(queryErrorPush(id, req.what, 'internal', formatUnknownError(error)))
         }
@@ -985,7 +786,8 @@ export function createOwnerQuery(deps: OwnerQueryDeps): (req: QueryRequest) => P
         }))
       }
       default:
-        return Promise.resolve(queryErrorPush(id, req.what, 'bad-request', `未知的查询类别：${String(req.what)}`))
+        return handleOwnerQueryPolicy(req, deps).then((result) => result
+          ?? queryErrorPush(id, req.what, 'bad-request', `未知的查询类别：${String(req.what)}`))
     }
   }
 }

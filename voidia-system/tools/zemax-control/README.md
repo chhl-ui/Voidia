@@ -1,6 +1,6 @@
 # PRTS Zemax adapter (canonical copy)
 
-Copied 2026-12-15 from the machine's existing `C:\prts-workspace\zemax_control` (owner's tool, no external package pulled). This directory is the versioned canonical source for the R1/R3 trusted adapter. `MANIFEST.sha256` records the source-file hashes; `C:\prts-data\zemax-adapter\v1\zemax_control` and the original workspace copy are synced from here for this trial.
+Copied 2026-12-15 from the machine's existing `C:\prts-workspace\zemax_control` (now `C:\voidia-workspace\zemax_control`; owner's tool, no external package pulled). This directory is the versioned canonical source for the R1/R3 trusted adapter. `MANIFEST.sha256` records the source-file hashes; `C:\voidia-data\zemax-adapter\v1\zemax_control` and the workspace copy are synced from here for this trial.
 
 Local changes vs the original snapshot:
 
@@ -12,4 +12,4 @@ Local changes vs the original snapshot:
 
 The generic upstream Zemax CLI remains a user tool. PRTS models use only the owner-enabled `zemax_readonly` host bridge, never arbitrary `run`/path/endpoint input.
 
-`MANIFEST.sha256` covers the canonical source files. The trusted install copy (`C:/prts-data/zemax-adapter/v1/zemax_control`) is byte-identical to this directory for `.py`/`.cmd` files. The fixed structured probe lives in the repo at `scripts/zemax/read_first_order.py` and is installed as `C:/prts-data/zemax-adapter/v1/read_first_order.py`. R3 owner configuration freezes the CLI and probe SHA256 values (`cliSha256`, `probeSha256`); the host bridge refuses a mismatch at startup.
+`MANIFEST.sha256` covers the canonical source files. The trusted install copy (`C:/voidia-data/zemax-adapter/v1/zemax_control`) is byte-identical to this directory for `.py`/`.cmd` files. The fixed structured probe lives in the repo at `scripts/zemax/read_first_order.py` and is installed as `C:/voidia-data/zemax-adapter/v1/read_first_order.py`. R3 owner configuration freezes the CLI and probe SHA256 values (`cliSha256`, `probeSha256`); the host bridge refuses a mismatch at startup.

@@ -8,7 +8,7 @@ import { ReaderBar } from './ReaderBar'
 type Viewer = DocxViewer | PptxViewer | XlsxViewer
 
 /** Only local file bytes reach the parser. Embedded links and media playback stay inert. */
-export default function OfficePreview({kind,bytes,find,closeFind}:SearchProps & {kind:string;bytes:Uint8Array}) {
+export default function OfficePreview({kind,bytes,find,closeFind,initialPage}:SearchProps & {kind:string;bytes:Uint8Array}) {
   const host = useRef<HTMLDivElement>(null)
   const viewer = useRef<Viewer>(null)
   const [ready,setReady] = useState(false)
@@ -66,6 +66,11 @@ export default function OfficePreview({kind,bytes,find,closeFind}:SearchProps & 
           if (width && height) void fit().catch(fail)
         })
         observer.observe(container)
+      }
+      if(active && initialPage>1) {
+        if('goToSheet' in engine) await engine.goToSheet(initialPage-1)
+        else if('goToSlide' in engine) await engine.goToSlide(initialPage-1)
+        else await engine.goToPage(initialPage-1)
       }
       if (active) setReady(true)
     }

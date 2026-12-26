@@ -143,6 +143,18 @@ function createMockServer(options = {}) {
             ok({ what: 'cost', data: { totalUsd: 0.5, todayUsd: 0.1, capUsd: 10, gate: { ok: true } } })
           } else if (msg.what === 'sandbox') {
             ok({ what: 'sandbox', data: { mode: 'read-only' } })
+          } else if (msg.what === 'policy.effective') {
+            ok({ what: 'policy.effective', data: {
+              sessionId: 's-main', mode: 'standard', executionScope: 'workspace', approvalPolicy: 'balanced',
+              surfaceProfile: 'auto', readonlyLayers: [], sandboxActive: true,
+              securityLocks: { localOnly: false, tainted: false, localOnlyRoots: [] },
+              defaultMode: 'standard',
+              permissions: { defaultMode: 'standard', net: { allowHosts: ['api.firecrawl.dev'], allowPublicReadInAuto: false, taintOnWebHit: false } },
+              tools: { surface: 'auto', computerUse: { enabled: false }, hostBridges: {} },
+              envOverrides: [],
+            } })
+          } else if (msg.what === 'grants') {
+            ok({ what: 'grants', data: { grants: [{ grantId: 'grant-1', capability: 'net:example.test', origin: 'owner-manual', sessionId: null, expiresAt: null }] } })
           } else if (msg.what === 'background') {
             ok({ what: 'background', data: { jobs: [{ jobId: 'job-1', status: 'running', prompt: '整理归档' }] } })
           } else if (msg.what === 'model') {
@@ -267,6 +279,7 @@ test('V2D1 v2 client handshake, snapshot approvals, query/mutate, event adaptati
     assert.equal(snapAnswer.sessionId, 's-main')
     assert.equal(snapAnswer.turnId, 'turn-old')
     assert.equal(snapAnswer.allow, false)
+    assert.equal(snapAnswer.decision, 'deny')
     await waitFor(() => pushes.find((p) => p.type === 'approval.resolved' && p.approvalId === 'appr-snap'), 'snapshot approval resolved')
 
     client.query('q1', 'tasks', {})
@@ -321,6 +334,7 @@ test('V2D1 v2 client handshake, snapshot approvals, query/mutate, event adaptati
     assert.equal(answer.effectId, 'eff-1')
     assert.equal(answer.argsDigest, 'a'.repeat(64))
     assert.equal(answer.allow, true)
+    assert.equal(answer.decision, 'allow-once')
     assert.equal(typeof answer.expectedEpoch, 'number')
     await waitFor(() => pushes.find((p) => p.type === 'approval.resolved' && p.callId === 'call-live'), 'approval.resolved')
 
@@ -489,7 +503,9 @@ test('V2D2c 补齐 README 全部斜杠能力：task-approve/tasks/budget/step/sk
       ['/skill eval sk-aaaa1111 adopt 演练通过', 'skill.eval'], ['/skill adopt sk-aaaa1111', 'skill.adopt'],
       ['/skill reject sk-aaaa1111 不适用', 'skill.reject'], ['/skill retire sk-aaaa1111 暂退', 'skill.retire'],
       ['/skill restore sk-aaaa1111 恢复', 'skill.restore'],
-      ['/sandbox view', 'sandbox.set'], ['/undo 2 回滚', 'workspace.undo'], ['/verify-clean --deny src/a.ts --apply', 'task.verify-clean'],
+      ['/sandbox view', 'policy.mode'], ['/mode plan', 'policy.mode'], ['/mode host-full balanced', 'policy.mode'],
+      ['/revoke grant-1', 'grant.revoke'],
+      ['/undo 2 回滚', 'workspace.undo'], ['/verify-clean --deny src/a.ts --apply', 'task.verify-clean'],
       ['/cost', null], ['/clock', 'clock.run'], ['/clock tick', 'clock.run'], ['/intent cancel i1', 'intent.cancel'],
       ['/dispatch --bg 整理文件', 'bg.submit'], ['/dispatch --relay 继续核对', 'bg.relay'], ['/dispatch 现问现答', 'task.dispatch'],
       ['/bg list', null], ['/bg cancel job-1', 'bg.cancel'],
@@ -500,6 +516,9 @@ test('V2D2c 补齐 README 全部斜杠能力：task-approve/tasks/budget/step/sk
     await client.sendPrompt('/skill show sk-aaaa1111')
     await client.sendPrompt('/undo')
     await client.sendPrompt('/sandbox')
+    await client.sendPrompt('/mode')
+    await client.sendPrompt('/policy')
+    await client.sendPrompt('/grants')
 
     const ops = mutates().map((m) => m.op)
     for (const [line, expected] of CASES) {
@@ -511,7 +530,9 @@ test('V2D2c 补齐 README 全部斜杠能力：task-approve/tasks/budget/step/sk
     assert.deepEqual(firstOf('task.end-step').args, { taskId: 't1', stepNo: 2, status: 'failed' })
     assert.deepEqual(firstOf('skill.eval').args, { skillId: 'sk-aaaa1111bbbb2222', expectedRevision: 2, verdict: 'adopt', basis: '演练通过' })
     assert.deepEqual(firstOf('skill.reject').args, { skillId: 'sk-aaaa1111bbbb2222', expectedRevision: 2, reason: '不适用' })
-    assert.deepEqual(firstOf('sandbox.set').args, { mode: 'view' })
+    assert.deepEqual(firstOf('policy.mode').args, { mode: 'plan' })
+    assert.ok(mutates().some((m) => m.op === 'policy.mode' && m.args?.mode === 'host-full' && m.args?.approval === 'balanced'))
+    assert.deepEqual(firstOf('grant.revoke').args, { grantId: 'grant-1' })
     assert.deepEqual(firstOf('workspace.undo').args, { taskId: 't1', stepNo: 2, reason: '回滚' })
     assert.deepEqual(firstOf('task.verify-clean').args, { raw: '--deny src/a.ts --apply' })
     assert.deepEqual(firstOf('bg.submit').args, { prompt: '整理文件' })
@@ -527,7 +548,10 @@ test('V2D2c 补齐 README 全部斜杠能力：task-approve/tasks/budget/step/sk
     assert.match(text, /sk-aaaa1111b\tcandidate\t先读日志/, 'skill list 应列出候选短 id')
     assert.match(text, /何时用：排查失败/, 'skill show 应给出全文')
     assert.match(text, /snap-1\s+step=#1/, 'undo 列表应展示快照锚点')
-    assert.match(text, /当前沙箱档位：read-only/, 'sandbox 无参应展示当前档位')
+    assert.match(text, /当前模式：standard/, 'sandbox 无参应展示当前模式')
+    assert.match(text, /有效策略：standard/, 'policy 应展示有效策略')
+    assert.match(text, /出网白名单：api\.firecrawl\.dev/, 'policy 应展示出网白名单')
+    assert.match(text, /grant-1\tnet:example\.test\towner-manual/, 'grants 应列出活跃授权')
     assert.match(text, /累计 \$0\.5000 \/ 上限 \$10\.00/, 'cost 应展示累计与上限')
     assert.match(text, /job-1\trunning\t整理归档/, 'bg list 应列出后台作业')
   } finally {

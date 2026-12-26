@@ -75,6 +75,11 @@ module.exports = async function checkChat({js,wait,click,shot,win,calls,hold,emi
   assert.equal(await js("document.querySelector('.composer textarea').value"),'')
   await click('[aria-label=切换人格]')
   await wait("document.querySelector('.draft-quote')?.innerText.includes('光圈') && !!document.querySelector('.attachments')")
+  // Continuous background events must not postpone the new model route and policy indefinitely.
+  const updates = setInterval(()=>emit('state.patch',{domain:'background',patch:{}}),30)
+  try {
+    await wait("document.querySelector('.route-label')?.innerText.includes('云端模型') && document.querySelector('.policy-trigger')?.dataset.mode==='standard'")
+  } finally { clearInterval(updates) }
   await input(box,'/new')
   await wait("document.querySelector('[aria-label=发送]').disabled && !document.querySelector('.palette')")
   await input(box,'请解释为什么')
@@ -192,5 +197,9 @@ module.exports = async function checkChat({js,wait,click,shot,win,calls,hold,emi
   await key('.wb-stage','f',{ctrlKey:true})
   await wait("!!document.querySelector('.wb-search input')")
   assert.ok(!await js("!!document.querySelector('.chat-find')"))
-  console.log('PASS • Stream follow, new content, narrow layout, session reset and whiteboard shortcut')
+  await click('.route-label')
+  await wait("!!document.querySelector('.model-popup') && document.querySelector('.route-label')?.getAttribute('aria-expanded')==='true'")
+  await key('.model-popup button','Escape')
+  await wait("!document.querySelector('.model-popup')")
+  console.log('PASS • Stream follow, new content, narrow layout, session reset, route-label picker and whiteboard shortcut')
 }

@@ -320,3 +320,54 @@ test('decodeOwnerV2Request covers all 26 RPC types (minimal, maximal, trimming, 
   })
   fail({ rpcId: 'r1', type: 'stop', level: 'S9' })
 })
+
+test('Phase 1 approval.answer：4 选 1 决策、旧 allow 兼容与冲突 fail-closed', () => {
+  const base = {
+    rpcId: 'r1', type: 'approval.answer', sessionId: 's1', requestId: 'q1', expectedEpoch: 1,
+    approvalId: 'a1', turnId: 't1', effectId: 'e1', argsDigest: 'd1',
+  }
+  // decision 带 allow 省略：派生 allow
+  const session = decodeOwnerV2Request({ ...base, decision: 'allow-session' })
+  assert.equal(session.ok, true)
+  if (session.ok) {
+    const req = session.request as unknown as Record<string, unknown>
+    assert.equal(req.decision, 'allow-session')
+    assert.equal(req.allow, true)
+  }
+  // decision + 一致 allow + 可选字段
+  const grant = decodeOwnerV2Request({
+    ...base, decision: 'allow-grant', allow: true, ttlMs: 60000, feedback: 'ok', narrowedScope: 'net:example.com',
+  })
+  assert.equal(grant.ok, true)
+  if (grant.ok) {
+    const req = grant.request as unknown as Record<string, unknown>
+    assert.equal(req.decision, 'allow-grant')
+    assert.equal(req.ttlMs, 60000)
+    assert.equal(req.feedback, 'ok')
+    assert.equal(req.narrowedScope, 'net:example.com')
+  }
+  // 仅旧 allow:boolean 兼容
+  const legacyAllow = decodeOwnerV2Request({ ...base, allow: false })
+  assert.equal(legacyAllow.ok, true)
+  if (legacyAllow.ok) {
+    const req = legacyAllow.request as unknown as Record<string, unknown>
+    assert.equal(req.allow, false)
+    assert.equal(req.decision, undefined)
+  }
+  // 冲突一律 bad-request
+  for (const payload of [
+    { ...base, decision: 'deny', allow: true },
+    { ...base, decision: 'allow-once', allow: false },
+    { ...base, decision: 'allow-session', allow: false },
+    { ...base, decision: 'bogus' },
+    { ...base, decision: 'allow-once', ttlMs: -1 },
+    { ...base, decision: 'allow-once', ttlMs: 0 },
+    { ...base, decision: 'allow-once', feedback: 123 },
+    { ...base, decision: 'allow-once', narrowedScope: '   ' },
+    { ...base },
+  ]) {
+    const res = decodeOwnerV2Request(payload)
+    assert.equal(res.ok, false, `应拒绝：${JSON.stringify(payload)}`)
+    assert.equal(res.code, 'bad-request')
+  }
+})

@@ -112,12 +112,14 @@ test('K5 双链完好但撤销、审批消费或会话释放状态过期时拒�
   } finally { f.cleanup() }
 })
 
-test('K5 识别授权投影多行与缺行，旧库缺 session_id 的全局授权仍可读', () => {
+test('K5 识别授权投影多行与缺行，旧库缺 session_id/origin 的全局授权仍可读', () => {
   const f = fixture()
   try {
     f.db.exec('ALTER TABLE audit_grants DROP COLUMN session_id')
+    f.db.exec('ALTER TABLE audit_grants DROP COLUMN origin')
     assert.equal(startupCheck(f.path).mode, 'normal')
     assert.equal(f.db.prepare("SELECT 1 FROM pragma_table_info('audit_grants') WHERE name = 'session_id'").get(), undefined)
+    assert.equal(f.db.prepare("SELECT 1 FROM pragma_table_info('audit_grants') WHERE name = 'origin'").get(), undefined)
     f.db.exec("INSERT INTO audit_grants VALUES ('extra','s','tool:x',NULL,1,NULL,NULL)")
     assert.equal(startupCheck(f.path).mode, 'read-only')
     f.db.exec('DELETE FROM audit_grants')

@@ -15,10 +15,11 @@ if (!process.argv.includes('--inner')) {
       { stdio: 'inherit', env, windowsHide: true, timeout: 60000 },
     )
     if (res.error) throw res.error
-    process.exit(res.status ?? 1)
+    process.exitCode = res.status ?? 1
   } finally {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
+  return
 }
 
 const { app } = require('electron')
@@ -197,6 +198,29 @@ server.listen(pipe, () => {
             dragP95Ms: Number(p95.toFixed(2)),
           }
         }
+
+        // Search across the layout after timing, without mounting every card or reading turn bodies.
+        const target = '.syn-card[data-node-id="turn:u6:b4:1000"]'
+        if (await js(`!!document.querySelector('${target}')`)) throw new Error('Target should start off screen')
+        const initialTransform = await js("document.querySelector('.syn-world').style.transform")
+        await js("document.querySelector('[aria-label=查找节点]').click()")
+        await wait("document.querySelectorAll('.syn-node-results [role=option]').length === 24")
+        await js(`(() => {
+          const input = document.querySelector('[aria-label=搜索画布节点]')
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Question #1000')
+          input.dispatchEvent(new Event('input', {bubbles: true}))
+        })()`)
+        await wait("document.querySelectorAll('.syn-node-results [role=option]').length === 1")
+        await js("document.querySelector('.syn-node-results [role=option]').click()")
+        await wait(`document.querySelector('${target}')?.dataset.selected === 'true'`)
+        await wait(`(() => {
+          const r = document.querySelector('${target}').getBoundingClientRect()
+          const s = document.querySelector('.syn-stage').getBoundingClientRect()
+          return Math.abs(r.left + r.width/2 - s.left - s.width/2) < 2 && Math.abs(r.top + r.height/2 - s.top - s.height/2) < 2
+        })()`)
+        await js("document.querySelector('[aria-label=返回原处]').click()")
+        await wait("document.querySelector('.syn-world').style.transform === " + JSON.stringify(initialTransform))
+        console.log('PASS • Locating the offscreen 1000th node and returning preserves viewport culling')
 
         // Hidden tab DOM release check
         await js("document.querySelector('nav [data-page=overview]').click()")

@@ -11,7 +11,7 @@ if not defined VOIDIA_WORKSPACE if defined PRTS_WORKSPACE set "VOIDIA_WORKSPACE=
 if not defined VOIDIA_WORKSPACE if exist "%ROOT_DIR%\voidia-workspace" set "VOIDIA_WORKSPACE=%ROOT_DIR%\voidia-workspace"
 if not defined VOIDIA_WORKSPACE if exist "C:\voidia-workspace" (set "VOIDIA_WORKSPACE=C:\voidia-workspace") else set "VOIDIA_WORKSPACE=C:\prts-workspace"
 if not defined VOIDIA_SANDBOX_BACKEND if defined PRTS_SANDBOX_BACKEND set "VOIDIA_SANDBOX_BACKEND=%PRTS_SANDBOX_BACKEND%"
-if not defined VOIDIA_SANDBOX_BACKEND set "VOIDIA_SANDBOX_BACKEND=appcontainer"
+rem Sandbox backend default comes from server voidia.config.json (single config source).
 if not defined VOIDIA_PRICE_INPUT_PER_M if defined PRTS_PRICE_INPUT_PER_M set "VOIDIA_PRICE_INPUT_PER_M=%PRTS_PRICE_INPUT_PER_M%"
 if not defined VOIDIA_PRICE_INPUT_PER_M set "VOIDIA_PRICE_INPUT_PER_M=0.28"
 if not defined VOIDIA_PRICE_OUTPUT_PER_M if defined PRTS_PRICE_OUTPUT_PER_M set "VOIDIA_PRICE_OUTPUT_PER_M=%PRTS_PRICE_OUTPUT_PER_M%"

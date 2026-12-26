@@ -14,7 +14,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import type { AuditLog } from '../audit/index.ts'
-import { appendChained, canonicalJson, verifyChainRows, type ChainVerifyResult } from '../chain/index.ts'
+import { appendChained, canonicalJson, openSqliteDb, verifyChainRows, type ChainVerifyResult } from '../chain/index.ts'
 import { raise } from '../ledger/errors.ts'
 
 import {
@@ -105,9 +105,7 @@ export class MetaAssetGraph {
     if (typeof dbPath !== 'string' || dbPath === '') {
       raise('INVALID_INPUT', `meta-assets dbPath must be non-empty string`)
     }
-    const db = new DatabaseSync(dbPath)
-    db.exec('PRAGMA journal_mode = WAL')
-    db.exec('PRAGMA busy_timeout = 5000')
+    const db = openSqliteDb(dbPath)
     db.exec(SCHEMA)
     ensureSimColumns(db)
     return new MetaAssetGraph(db, opts.auditLog)

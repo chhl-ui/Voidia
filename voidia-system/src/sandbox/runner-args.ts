@@ -14,8 +14,8 @@
  * （当前唯一用途：工具结果卸载的存储根，让沙箱里的 shell 能回读卸载结果）。
  *
  * `--mode` 是 `dsh-sandbox-policy` 的文件沙箱档：`read-only` 时容器对工作区
- * 只授 `(OI)(CI)(RX)`、`workspace-write` 授 `(OI)(CI)(RX,W)`。缺省视为
- * `workspace-write`——不带该标志的旧 argv 维持原行为；未知值直接抛错，
+ * 只授 `(OI)(CI)(RX)`、`workspace-write` 授 `(OI)(CI)(M)`（含 DELETE，可移动/删除）。
+ * 缺省视为 `workspace-write`——不带该标志的旧 argv 维持原行为；未知值直接抛错，
  * 不能静默当可写处理（「以为只读其实可写」是最糟的失败形态）。
  */
 

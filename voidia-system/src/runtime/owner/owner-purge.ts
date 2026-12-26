@@ -2,8 +2,8 @@
 import { lstatSync, realpathSync, unlinkSync, readdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
-import { sha256hex } from '../../chain/index.ts'
+import { openSqliteDb, sha256hex } from '../../chain/index.ts'
+import { NATIVE_SESSIONS_DIR } from '../../core/data-stores.ts'
 import { probeSessions, purgeSessions } from '../../memory/session-purge.ts'
 import { sanitizeFileSlug } from '../native/session-slug.ts'
 import type { OwnerMutateDeps } from './owner-mutate-types.ts'
@@ -41,10 +41,10 @@ export function purgeOwnerSessions(deps: OwnerMutateDeps, args: Record<string,un
       if (!lstatSync(join(dir,'session.v4.jsonl')).isFile()) throw Error('旧会话目录异常')
       inspect(dir)
     }
-    const file = join(root,'native-sessions',sanitizeFileSlug(id)+'.sqlite')
+    const file = join(root,NATIVE_SESSIONS_DIR,sanitizeFileSlug(id)+'.sqlite')
     if (!lstatSync(file,{throwIfNoEntry:false})) continue
     inspect(file)
-    const db = new DatabaseSync(file,{readOnly:true})
+    const db = openSqliteDb(file, { readOnly: true })
     try {
       const row = db.prepare("SELECT payload FROM payloads JOIN session_events USING(seq) WHERE kind='sessionScope' ORDER BY seq DESC LIMIT 1").get()
       if (!row || JSON.parse(String(row.payload)).sessionId !== id) throw Error('会话身份不匹配')

@@ -24,6 +24,18 @@ export const DEFAULT_SUBTASK_ALLOWED_TOOLS = [
   'voidia_board_read',
 ] as const
 
+/** 父会话处于只读叠压（plan / readonly-think / 草案锁）时，派生 worker 的只读工具面。 */
+export const READONLY_SUBTASK_ALLOWED_TOOLS = [
+  'read',
+  'read_image',
+  'glob',
+  'grep',
+  'working_directory',
+  'voidia_artifact_check',
+  'voidia_doc_inspect',
+  'voidia_board_read',
+] as const
+
 /** Clean-Room Verifier 最小必需工具白名单（剔除账本/探索/记忆/意图/技能等主会话工具，避免每轮背负 43 个 schema）。 */
 export const VERIFIER_ALLOWED_TOOLS = [
   'read',

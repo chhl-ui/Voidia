@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type { ChainVerifyResult } from '../chain/index.ts'
 import { verifyAuditForStartup } from './authority-projections.ts'
 import { verifyLedgerForStartup } from './ledger-projections.ts'
@@ -31,10 +32,8 @@ export function startupCheck(dbPath: string): StartupCheckResult {
   }
 
   // 对源库只开一个只读连接。
-  const db = new DatabaseSync(dbPath, { readOnly: true })
+  const db = openSqliteDb(dbPath, { readOnly: true })
   try {
-    db.exec('PRAGMA busy_timeout = 5000')
-
     // 两张表的存在性和内容取自同一只读快照。
     db.exec('BEGIN')
     const ledger = checkTable(db, 'ledger_events', () => verifyLedgerForStartup(db, problems), problems)

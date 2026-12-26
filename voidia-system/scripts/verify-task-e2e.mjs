@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   evaluateBatch2TaskOutcome,
   materializeBatch2Fixtures,
@@ -51,11 +52,12 @@ const TIMEOUT_OVERRIDE = Number(flagVal('--timeout-ms', '0'))
 const KEEP_WORKSPACES = hasFlag('--keep-workspaces')
 const BASELINE_MODE = hasFlag('--baseline')
 const SEED_POLICY_PATH = flagVal('--seed-policy', '')
-const FROZEN_PATH = resolve(flagVal('--frozen', 'C:/prts-system/bench/task-e2e-pilot-frozen.json'))
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const FROZEN_PATH = resolve(flagVal('--frozen', join(REPO_ROOT, 'bench/task-e2e-pilot-frozen.json')))
 const OUT_PATH = resolve(
   flagVal('--out', `C:/prts-benchmark/task-e2e-pilot-2026-11-25/verify-result-${BACKEND}.json`),
 )
-const CONFIG_PATH = resolve('C:/prts-system/config/prts.yml')
+const CONFIG_PATH = join(REPO_ROOT, 'voidia.config.json')
 
 const seededPolicyProposal = SEED_POLICY_PATH !== ''
   ? buildPolicyBundleProposal(

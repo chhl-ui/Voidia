@@ -79,8 +79,10 @@ test('真实组合包通过所有者通道安装、激活、注入、执行、�
     }
     const cliCall = {callId:'cli',name,arguments:{value:21}}
     const mcpCall = {callId:'mcp',name:mcp,arguments:{value:7}}
+    // Phase 1：已批准组合插件 CLI 在 standard 档按 R2 放行；非只读外部 MCP 仍按 R3 逐次授权。
+    assert.equal(tools.checkGuards({...cliCall,agent}), undefined)
     for (const call of [cliCall,mcpCall]) {
-      assert.match(tools.checkGuards({...call,agent}) ?? '',/no active grant/)
+      if (call === mcpCall) assert.match(tools.checkGuards({...call,agent}) ?? '',/no active grant/)
       app.authority.issueGrant({subject:'model',capability:cap.tool(call.name),expiresAt:null,sessionId:id})
     }
     assert.equal(app.plugins.packages.skillText(id,'无关任务'),'')

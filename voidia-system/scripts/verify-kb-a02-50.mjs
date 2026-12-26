@@ -16,12 +16,14 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { KbStore } from '../src/kb/index.ts'
 import { extractPdfText } from '../src/kb/pdf.ts'
 
 const argv = process.argv
 const argOf = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback)
-const FROZEN = resolve(argOf('--frozen', 'C:/prts-system/bench/kb-a02-50-frozen.json'))
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const FROZEN = resolve(argOf('--frozen', join(REPO_ROOT, 'bench/kb-a02-50-frozen.json')))
 const PAPERS_DIR = resolve(argOf('--papers', 'C:/prts-benchmark/kb-a02-2026-11-24/papers'))
 const OUT = resolve(argOf('--out', 'C:/prts-benchmark/kb-a02-50-2026-11-24/verify-result.json'))
 const USE_MODEL = !argv.includes('--no-model')

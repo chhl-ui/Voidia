@@ -1,5 +1,7 @@
 # 新版 Voidia 交互桌面
 
+> **历史快照（2026-12-20）**：本页记录当时的 React 工作台布局与隔离检查，截图仍使用改名前 PRTS 品牌。当前操作说明见 [desktop-workspace.md](../desktop-workspace.md)，当前设计见 [DESIGN.md](../../../DESIGN.md)。
+
 2026-12-20 · React 工作台 · 桌面提交 `8842c5a`
 
 ## 已验证的交互

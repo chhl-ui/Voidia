@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
+import type { Location } from '../lib/workbench'
+import { CaptureContext } from '../lib/useDesk'
 import { Icon } from './Icon'
 import { FileIcon, type FileEntry } from './FileIcon'
 import { FilePreview } from './FilePreview'
@@ -40,17 +42,30 @@ export function FilesPanel({
   revision,
   refreshProjects,
   onPinToCanvas,
+  canPinToCanvas = false,
+  onAttachFile,
   openFileRequest,
+  cursor,
+  bookmark,
+  tabs,
+  openTabs,
   onReturnToCanvas,
 }: {
   initialDir: string
+  cursor?: RefObject<Location>
+  bookmark?: Location
+  tabs?: RefObject<Location[]>
+  openTabs?:Location[]
   revision: number
   refreshProjects: () => void
   onPinToCanvas?: (payload: { relPath: string; title: string; excerpt: string; startLine?: number; endLine?: number }) => Promise<void> | void
+  canPinToCanvas?: boolean
+  onAttachFile?: (relPath: string) => Promise<void> | void
   openFileRequest?: { relPath: string; startLine?: number; endLine?: number; fromCanvas?: boolean; token?: number } | null
   onReturnToCanvas?: () => void
 }) {
-  const [rel,setRel] = useState(initialDir)
+  const capture = useContext(CaptureContext)
+  const [rel,setRel] = useState(bookmark?.dir ?? initialDir)
   const [input,setInput] = useState('')
   const [query,setQuery] = useState('')
   const [recent,setRecent] = useState(false)
@@ -58,17 +73,30 @@ export function FilesPanel({
   const [list,setList] = useState(()=>localStorage.getItem(viewKey)==='list')
   const [listing,setListing] = useState<Listing>()
   const [busy,setBusy] = useState(true)
-  const [selected,setSelected] = useState('')
+  const [selected,setSelected] = useState(bookmark?.path ?? '')
+  const pendingBookmark=useRef(bookmark)
+  // Only the active reader is mounted. Keep each tab's location, never
+  // cached document bytes. FilePreview updates this position on scroll.
+  const [marks,setMarks]=useState<Location[]>(openTabs??[])
+  useLayoutEffect(()=>{
+    if(tabs) tabs.current=marks
+  },[marks,tabs])
+  useLayoutEffect(()=>{
+    if(cursor) cursor.current=selected && cursor.current?.path===selected ? cursor.current : {dir:rel,path:selected}
+  },[rel,selected,cursor])
   useEffect(() => {
     if (!openFileRequest?.relPath) return
     const parts = openFileRequest.relPath.replace(/\\/g, '/').split('/')
     const parentDir = parts.slice(0, -1).join('/')
     setRel(parentDir)
+    setInput('')
     setRecent(false)
     setQuery('')
     setSelected(openFileRequest.relPath.replace(/\\/g, '/'))
   }, [openFileRequest?.relPath, openFileRequest?.token])
   const [hover,setHover] = useState<FileEntry>()
+  const [menu,setMenu] = useState<{entry:FileEntry; x:number; y:number} | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [request,setRequest] = useState<NameRequest>()
@@ -181,6 +209,12 @@ export function FilesPanel({
         const result = await window.voidia.listWorkspace(rel,{recent,query})
         if (!active) return
         setListing(result)
+        if(pendingBookmark.current?.path && result.ok) {
+          const saved=pendingBookmark.current
+          pendingBookmark.current=null
+          const entry=result.entries.find(f=>f.relPath===saved.path && !f.isDir)
+          if(!entry) setFeedback({message:'现场中的文件已移动或不可用',error:true})
+        }
         setSelected(prev=>result?.entries?.some((file:FileEntry)=>file.relPath===prev) ? prev : '')
       } catch (error) {
         if (active) setListing({ok:false,error:String(error)} as Listing)
@@ -195,7 +229,82 @@ export function FilesPanel({
   useEffect(()=>{
     grid.current?.scrollTo(0,0)
     setHover(undefined)
+    setMenu(null)
   },[rel,recent,query,sort,list])
+
+  const closeMenu = (restoreFocus = false) => {
+    const path = menu?.entry.relPath
+    setMenu(null)
+    if (restoreFocus && path) {
+      requestAnimationFrame(() => {
+        grid.current?.querySelector<HTMLButtonElement>('[data-path="' + CSS.escape(path) + '"]')?.focus()
+      })
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (!menu || !menuRef.current) return
+    const el = menuRef.current
+    const rect = el.getBoundingClientRect()
+    const left = Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8))
+    const top = Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8))
+    el.style.left = left + 'px'
+    el.style.top = top + 'px'
+    el.querySelector<HTMLButtonElement>('[role=menuitem]:not(:disabled)')?.focus({ preventScroll: true })
+  }, [menu])
+
+  useEffect(() => {
+    if (!menu) return
+    const onPointer = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(null)
+    }
+    const dismiss = () => setMenu(null)
+    document.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('resize', dismiss)
+    window.addEventListener('blur', dismiss)
+    window.addEventListener('scroll', dismiss, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('blur', dismiss)
+      window.removeEventListener('scroll', dismiss, true)
+    }
+  }, [menu])
+
+  const openExternal = async (relPath: string, mode: 'open' | 'reveal') => {
+    try {
+      const result = await window.voidia.openWorkspacePath(relPath, mode)
+      if (!result?.ok) throw Error(result?.error || (mode === 'open' ? '无法打开文件' : '无法定位文件'))
+    } catch (err) {
+      fail(err instanceof Error ? err : Error(String(err)))
+    }
+  }
+
+  const copyRelPath = async (relPath: string) => {
+    try {
+      await navigator.clipboard.writeText(relPath)
+      setFeedback({ message: '已复制路径 · ' + relPath })
+    } catch {
+      fail(Error('复制路径失败'))
+    }
+  }
+
+  const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      closeMenu(true)
+      return
+    }
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)'))
+    if (!items.length) return
+    const i = items.indexOf(document.activeElement as HTMLButtonElement)
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i <= 0 ? items.length : i) - 1].focus() }
+    else if (e.key === 'Home') { e.preventDefault(); items[0].focus() }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus() }
+  }
 
   const entries = useMemo(()=>{
     if (!listing?.ok) return []
@@ -205,6 +314,27 @@ export function FilesPanel({
   },[listing,sort])
   const files = useMemo(()=>entries.filter(e=>!e.isDir),[entries])
   const selectedIndex = selected ? files.findIndex(e=>e.relPath===selected) : -1
+  const visited=(pos:Location)=>{
+    if(!tabs)return
+    setMarks(list=>list.some(v=>v.path===pos.path)?list.map(v=>v.path===pos.path?pos:v):[...list,pos])
+  }
+  useLayoutEffect(()=>{
+    if(tabs && selected && cursor?.current?.path===selected && !marks.some(v=>v.path===selected))
+      visited(cursor.current)
+  },[tabs])
+  const openTab=(pos:Location)=>{
+    if(pos.path===selected)return
+    const reload=pos.dir!==rel || recent || !!query
+    if(!reload && !files.some(f=>f.relPath===pos.path)){
+      setSelected('')
+      setFeedback({message:'标签中的文件已移动或不可用',error:true})
+      return
+    }
+    pendingBookmark.current=reload?pos:null
+    navigate(pos.dir)
+    setSelected(pos.path)
+  }
+  const currentMark=marks.find(v=>v.path===selected) ?? (bookmark?.path===selected?bookmark:undefined)
   const crumbs = listing?.breadcrumbs ?? [{name:'工作区',relPath:''}]
   const subdir = !!rel
   const showPath = recent || !!query
@@ -283,6 +413,17 @@ export function FilesPanel({
       </div>
     </div>
 
+    {tabs && marks.length>0 && <div className="file-tabs" role="group" aria-label="打开的文件">
+      {marks.map(mark=><div key={mark.path} data-active={selected===mark.path}>
+        <button data-file-tab={mark.path} title={mark.path} className="truncate" aria-pressed={selected===mark.path}
+          onClick={()=>openTab(mark)}>{mark.path.split('/').pop()}</button>
+        <button aria-label={'关闭标签 '+mark.path} onClick={()=>{
+          setMarks(list=>list.filter(f=>f.path!==mark.path))
+          if(selected===mark.path)closePreview()
+        }}><Icon name="close" size={13}/></button>
+      </div>)}
+      <button aria-label="浏览其他文件" title="浏览其他文件" onClick={()=>closePreview()}><Icon name="plus" size={15}/></button>
+    </div>}
     <section className={'desk'+(list?' is-list':'')} aria-label="工作区文件">
       <div className={'desk-body'+(drop?' dropping':'')} inert={selectedIndex!==-1}
         onDragOver={dragOver} onDrop={dropped}
@@ -304,8 +445,8 @@ export function FilesPanel({
               onDragStart={e=>startDrag(e.dataTransfer,listing.workspaceRoot,entry.relPath,entry.isDir)}
               onDragEnd={()=>{endDrag();setDrop(undefined)}}
               onKeyDown={e=>{if (e.key==='F2') {e.preventDefault();rename(entry)}}}
-              onContextMenu={e=>{e.preventDefault();rename(entry)}}
-              title={[entry.relPath, entry.isDir?'文件夹':fmtBytes(entry.size),new Date(entry.mtimeMs).toLocaleString('zh-CN'),entry.isDir&&!entry.relPath.includes('/')?'拖入文件到此目录':'右键或 F2 重命名'].join('\n')}
+              onContextMenu={e=>{e.preventDefault();setMenu({entry,x:e.clientX,y:e.clientY})}}
+              title={[entry.relPath, entry.isDir?'文件夹':fmtBytes(entry.size),new Date(entry.mtimeMs).toLocaleString('zh-CN'),entry.isDir&&!entry.relPath.includes('/')?'右键打开菜单 · 拖入文件到此目录':'右键打开菜单 · F2 重命名'].join('\n')}
               aria-label={entry.name+(entry.isDir?' 文件夹':'')}
               onMouseEnter={()=>setHover(entry)} onMouseLeave={()=>setHover(undefined)} onFocus={()=>setHover(entry)}
               onClick={()=>entry.isDir ? navigate(entry.relPath) : setSelected(entry.relPath)}>
@@ -330,8 +471,69 @@ export function FilesPanel({
         <button className="icon-btn" title="关闭提示" onClick={()=>setFeedback(undefined)}><Icon name="close" size={14}/></button>
       </div>}
       {selectedIndex>=0 && <FilePreview files={files} index={selectedIndex} select={setSelected} close={closePreview}
+        cursor={cursor} bookmark={currentMark} record={visited}
         revision={updates} edit={setDraft} rename={()=>rename(files[selectedIndex])} onPinToCanvas={onPinToCanvas}/>}
     </section>
+    {menu && <div ref={menuRef} className="file-context-menu" role="menu" aria-label={menu.entry.name + ' 操作菜单'}
+      style={{ left: menu.x, top: menu.y }} onKeyDown={onMenuKeyDown}>
+      {menu.entry.isDir ? (
+        <button type="button" role="menuitem" onClick={() => { const p = menu.entry.relPath; closeMenu(); navigate(p) }}>
+          <Icon name="projects" size={15}/><span>打开文件夹</span>
+        </button>
+      ) : (
+        <>
+          <button type="button" role="menuitem" onClick={() => { const p = menu.entry.relPath; closeMenu(); setSelected(p) }}>
+            <Icon name="files" size={15}/><span>预览文件</span>
+          </button>
+          {capture && (
+            <button type="button" role="menuitem" onClick={() => {
+              const entry = menu.entry
+              closeMenu()
+              capture({ kind: 'file', title: entry.name, path: entry.relPath, text: '' })
+            }}>
+              <Icon name="tray" size={15}/><span>暂存到思考区</span>
+            </button>
+          )}
+          {onAttachFile && (
+            <button type="button" role="menuitem" onClick={() => {
+              const p = menu.entry.relPath
+              closeMenu()
+              void onAttachFile(p)
+            }}>
+              <Icon name="attach" size={15}/><span>加入对话附件</span>
+            </button>
+          )}
+          {onPinToCanvas && canPinToCanvas && (
+            <button type="button" role="menuitem" onClick={() => {
+              const entry = menu.entry
+              closeMenu()
+              void Promise.resolve(onPinToCanvas({ relPath: entry.relPath, title: entry.name, excerpt: '' }))
+                .catch((err) => fail(err instanceof Error ? err : Error(String(err))))
+            }}>
+              <Icon name="nodes" size={15}/><span>钉上画布</span>
+            </button>
+          )}
+        </>
+      )}
+      <hr/>
+      <button type="button" role="menuitem"
+        disabled={menu.entry.isDir && !menu.entry.relPath.includes('/')}
+        title={menu.entry.isDir && !menu.entry.relPath.includes('/') ? '一级项目文件夹不能改名' : '重命名 · F2'}
+        onClick={() => { const entry = menu.entry; closeMenu(); rename(entry) }}>
+        <Icon name="edit" size={15}/><span>重命名</span><kbd>F2</kbd>
+      </button>
+      <button type="button" role="menuitem" onClick={() => { const p = menu.entry.relPath; closeMenu(); void copyRelPath(p) }}>
+        <Icon name="copy" size={15}/><span>复制路径</span>
+      </button>
+      {!menu.entry.isDir && (
+        <button type="button" role="menuitem" onClick={() => { const p = menu.entry.relPath; closeMenu(); void openExternal(p, 'open') }}>
+          <Icon name="external" size={15}/><span>系统打开</span>
+        </button>
+      )}
+      <button type="button" role="menuitem" onClick={() => { const p = menu.entry.relPath; closeMenu(); void openExternal(p, 'reveal') }}>
+        <Icon name="projects" size={15}/><span>在资源管理器中定位</span>
+      </button>
+    </div>}
     {request && <NameDialog request={request} close={()=>setRequest(undefined)} done={changedName}/>}
     {draft && <FileEditor draft={draft} close={()=>{setDraft(undefined);reload()}} saved={path=>{
       setDraft(undefined)

@@ -21,6 +21,7 @@
  * 而这不会让任何断言变红。
  */
 import { formatUnknownError } from '../core/error-text.ts'
+import { resolveDataStorePath } from '../core/data-stores.ts'
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { connectControl, StopController, type RuntimeStopLevel } from '../stop/index.ts'
@@ -63,6 +64,7 @@ import {
   type OwnerV2ProductionHandle,
 } from '../runtime/native/owner-v2-production.ts'
 import { readVoidiaEnv } from '../core/env-compat.ts'
+import { isResumableNativeSession } from '../runtime/cognition/session-table.ts'
 
 const dataRoot = readVoidiaEnv(process.env, 'VOIDIA_DATA_ROOT')
 const workspace = readVoidiaEnv(process.env, 'VOIDIA_WORKSPACE')
@@ -80,7 +82,7 @@ const control = readVoidiaEnv(process.env, 'VOIDIA_CONTROL_PIPE')
     onStop: async (level) => {
       if (stopImpl !== null) return stopImpl(level)
       if (level === 'S2') stopRequestedBeforeReady = true
-      const dbPath = readVoidiaEnv(process.env, 'VOIDIA_DB') ?? join(dataRoot, 'core.sqlite')
+      const dbPath = resolveDataStorePath(dataRoot, 'core.sqlite')
       if (!existsSync(dbPath)) {
         return { level, durationMs: 0, stoppedTasks: [], failures: [] }
       }
@@ -267,12 +269,46 @@ if (resolveOwnerV2Enabled(app.engine)) {
     // v2.1 会话控制：v1 正在使用同一会话槽位时拒绝切换，避免两个入口的 currentSessionId 漂移。
     // 纯 v2 时与 v1 `/switch` `/new` 同义：只切默认会话/新建主人格会话，不新增或放宽任何授权。
     sessionControl: {
+      canResume: (sessionId) => isResumableNativeSession(dataRoot, sessionId, workspace),
       switch: async (sessionId) => {
         if (v1ClientActive) return { ok: false, code: 'conflict', message: 'v1 客户端正在使用会话，暂不能切换' }
         if (sessionId === currentSessionId) return { ok: true, switched: false }
-        const agentsSvc = app.ctx.get('agents') as { get?(id: string): unknown } | undefined
+        const agentsSvc = app.ctx.get('agents') as {
+          get?(id: string): unknown
+          resume?(opts: {
+            resumeSessionId: string
+            meta: { cwd: string }
+            agentOptions: { provider: string; model: string }
+          }): Promise<unknown>
+        } | undefined
         if (agentsSvc?.get?.(sessionId) === undefined) {
-          return { ok: false, code: 'bad-request', message: `没有活跃会话 ${sessionId}` }
+          if (!isResumableNativeSession(dataRoot, sessionId, workspace) || typeof agentsSvc?.resume !== 'function') {
+            return { ok: false, code: 'session-not-visible', message: `没有可恢复会话 ${sessionId}` }
+          }
+          let registeredScope = false
+          if (!app.authority.hasSessionScope(sessionId)) {
+            try {
+              app.authority.registerPrimarySession(sessionId)
+              registeredScope = true
+            } catch (error) {
+              return { ok: false, code: 'internal', message: formatUnknownError(error) }
+            }
+          }
+          try {
+            await agentsSvc.resume({
+              resumeSessionId: sessionId,
+              meta: { cwd: workspace },
+              agentOptions: {
+                provider: 'deepseek-official',
+                model: readVoidiaEnv(process.env, 'VOIDIA_LLM_MODEL') ?? 'deepseek-flash',
+              },
+            })
+          } catch (error) {
+            if (registeredScope) {
+              try { app.authority.releaseSession(sessionId) } catch { /* 释放失败不掩盖主错误 */ }
+            }
+            return { ok: false, code: 'session-not-visible', message: `恢复会话失败：${formatUnknownError(error)}` }
+          }
         }
         if (!app.authority.hasSessionScope(sessionId)) {
           try {
@@ -406,9 +442,17 @@ const queryLlm = app.ctx.get('llm') as {
   resolveModelInfo?: (provider: string, model: string) => Promise<{ context?: { contextWindow?: number } } | undefined>
 } | undefined
 handleQuery = createOwnerQuery({
+  authority: app.authority,
+  policyStore: app.policyStore,
+  permissions: app.resolvedConfig.config.permissions,
+  tools: app.resolvedConfig.config.tools,
+  envOverrides: app.resolvedConfig.envOverrides,
+  surfaceProfile: app.resolvedConfig.config.tools.surface,
+  toolNames: () => [...app.toolNames, ...app.mcpToolNames],
   modelProviders,
   resolveModelWindow: async (provider, model) => (await queryLlm?.resolveModelInfo?.(provider, model))?.context?.contextWindow,
   ledger: app.ledger,
+  draftTaskForSession: (sid) => app.draftTaskForSession(sid),
   memory: app.memory,
   sessionsRoot: join(dataRoot, 'dsh-home', 'sessions'),
   agents: app.ctx.get('agents') as QueryAgentRegistry | undefined,
@@ -422,6 +466,7 @@ handleQuery = createOwnerQuery({
   persona: app.persona,
   ...(personaChannels === undefined ? {} : { personaChannels: () => personaChannels.channelsSnapshot() }),
   dataRoot,
+  workspace,
   kb: app.kb,
   emotion: app.emotion,
   cost: app.cost,
@@ -435,6 +480,7 @@ handleQuery = createOwnerQuery({
   ...(app.evolutionScheduler === undefined ? {} : { evolutionScheduler: app.evolutionScheduler }),
   routeController: app.routeController,
   plugins: app.plugins,
+  ...(app.hostBridges === undefined ? {} : { hostBridges: app.hostBridges }),
   mcp: app.mcp,
   workspaceUndo: app.workspaceUndo,
   modelBackendHealth: () => app.modelBackendHealth.snapshot(),

@@ -3,7 +3,7 @@
  *
  * - FC1 共享黑板作用域：fanout 成员可读写本队黑板、主会话按 teamId 只读本队、越界与盲验成员被拒、external 污点单调传染；
  * - FC2 真实 voidia_fanout 批次：落持久 team/成员/黑板，prompt 引导使用黑板，结果含 teamId/board，重开库仍可回查；
- * - FC3 dependsOn 波次：上游完成后下游才创建，prompt 带上游摘要与产物，verifier 只读上游产物/上下文；
+ * - FC3 dependsOn 波次：普通成员接收摘要与产物，盲验成员看不到上游自述和文件；
  * - FC4 失败语义：lastTurn 非 completed 记 failed，下游 skipped 且不创建 agent，批次状态正确；
  * - FC5 依赖输入校验：未知/自依赖/环/race+依赖/超4项/重复 id 全部在执行前拒绝；
  * - FC6 黑板注入与工具面：fanout 成员/主会话可见 board 工具但探索管理工具仍隐藏，team 黑板注入使用独立标题；
@@ -292,7 +292,7 @@ test('FC2 voidia_fanout 批次落持久 team/黑板，成员使用 voidia_board_
   }
 })
 
-test('FC3 dependsOn 波次调度与上游摘要/产物交接，verifier 只读上游产物与上下文', async () => {
+test('FC3 dependsOn 普通波次交接，verifier 独立隔离', async () => {
   const t = makeTmp('voidia-fc3-')
   const env = makeEnv(t)
   try {
@@ -307,10 +307,10 @@ test('FC3 dependsOn 波次调度与上游摘要/产物交接，verifier 只读�
         events.push(`create:${id}`)
         if (id === 'v') {
           const cArtifact = join(cwdById.c!, 'c.txt')
-          assert.equal(
+          assert.notEqual(
             env.authority.checkVerifierRead(sid, cArtifact),
             undefined,
-            'verifier 应能读取上游 coder 产物',
+            'verifier 禁读上游 coder 产物',
           )
           const unrelated = join(env.ws, 'unrelated.md')
           writeFileSync(unrelated, 'not allowed', 'utf8')
@@ -365,8 +365,7 @@ test('FC3 dependsOn 波次调度与上游摘要/产物交接，verifier 只读�
       assert.deepEqual(res.results[2]!.dependsOn, ['c'])
       assert.ok(res.results[1]!.artifacts.some((p) => p.endsWith('c.txt')))
       assert.ok(prompts.c!.includes('R-DONE'), '下游 prompt 应包含上游摘要')
-      assert.ok(prompts.v!.includes('C-DONE'), 'verifier prompt 应包含 coder 摘要')
-      assert.ok(prompts.v!.includes('c.txt'), 'verifier prompt 应包含上游产物路径')
+      assert.doesNotMatch(prompts.v!, /C-DONE|c\.txt|上游已交付|voidia_board_post/)
       assert.ok(prompts.c!.includes('上游已交付'), '下游 prompt 应标明上游交接段')
       assert.ok(
         events.indexOf('follow:r') < events.indexOf('create:c'),
@@ -620,10 +619,18 @@ test('FC8 黑板 requestId 幂等与 owner query teams 只读视图', async () =
     })
     const second = env.teamBoard.post({
       runId: 'team-query', branchId: 'm1', sessionId: m1, kind: 'dead_end',
-      title: '不应重复', content: '第二次写入', requestId: 'req-1',
+      title: '幂等条目', content: '第一次写入', requestId: 'req-1',
     })
     assert.equal(second.seq, first.seq)
     assert.equal(second.title, '幂等条目')
+    assert.throws(() => env.teamBoard.post({
+      runId: 'team-query', branchId: 'm1', sessionId: m1, kind: 'dead_end',
+      title: '幂等条目', content: '第二次写入', requestId: 'req-1',
+    }), /requestId conflict/)
+    assert.throws(() => env.teamBoard.post({
+      runId: 'team-query', branchId: 'm2', sessionId: m1, kind: 'dead_end',
+      title: '幂等条目', content: '第一次写入', requestId: 'req-1',
+    }), /requestId conflict/)
     assert.equal(env.teamBoard.count('team-query'), 1, '重复 requestId 不得追加条目')
 
     env.store.upsertRun({
@@ -635,9 +642,12 @@ test('FC8 黑板 requestId 幂等与 owner query teams 只读视图', async () =
       runId: 'exp-req-1', branchId: 'b1', sessionId: '', kind: 'dead_end', title: '幂等', content: 'x', requestId: 'e-req',
     })
     const expSecond = env.blackboard.post({
-      runId: 'exp-req-1', branchId: 'b1', sessionId: '', kind: 'dead_end', title: '重复', content: 'y', requestId: 'e-req',
+      runId: 'exp-req-1', branchId: 'b1', sessionId: '', kind: 'dead_end', title: '幂等', content: 'x', requestId: 'e-req',
     })
     assert.equal(expSecond.seq, expFirst.seq)
+    assert.throws(() => env.blackboard.post({
+      runId: 'exp-req-1', branchId: 'b1', sessionId: '', kind: 'dead_end', title: '重复', content: 'y', requestId: 'e-req',
+    }), /requestId conflict/)
     assert.equal(env.blackboard.count('exp-req-1'), 1)
 
     const query = createOwnerQuery({

@@ -112,7 +112,7 @@
 .wb-mode-toggle button { padding:4px 10px; font-size:12px; color:var(--ink-2); background:white; white-space:nowrap }
 .wb-mode-toggle button[aria-pressed=true] { background:var(--accent); color:white; font-weight:550 }
 .syn-root { display:flex; flex-direction:column; height:100%; min-height:0; position:relative; background:#f6f9f7 }
-.syn-bar { flex:none; display:flex; align-items:center; gap:8px; padding:6px 12px; background:white; border-bottom:1px solid var(--line); font-size:12px; flex-wrap:wrap; z-index:3 }
+.syn-bar { flex:none; display:flex; align-items:center; gap:8px; padding:6px 12px; background:white; border-bottom:1px solid var(--line); font-size:12px; flex-wrap:wrap; position:relative; z-index:6 }
 .syn-bar .btn-sm { border:1px solid var(--line); background:white; padding:3px 8px; border-radius:6px; font-size:12px; color:var(--ink) }
 .syn-bar .btn-sm:hover { background:var(--surface-2) }
 .syn-bar .btn-sm[aria-pressed=true] { border-color:var(--accent); background:var(--accent-faint); color:var(--accent) }
@@ -144,7 +144,7 @@
 .syn-card[data-halo=active] { border-color:#0d9488; box-shadow:0 0 0 2px #0d948844,0 6px 18px #0d94881a; z-index:3 }
 .syn-card[data-halo=dim] { opacity:.32 }
 .syn-card-head {
-  flex:none; display:flex; align-items:center; gap:5px; padding:5px 8px; font-size:11px;
+  flex:none; display:flex; align-items:center; gap:5px; padding:6px 9px; font-size:clamp(12px, 11px / var(--syn-zoom), 17px);
   background:#f2f6f4; border-bottom:1px solid #e1e9e5; cursor:move; user-select:none
 }
 .syn-card[data-node-kind=note] .syn-card-head { background:#f8ecc3; border-bottom-color:#ead99f }
@@ -154,13 +154,13 @@
 .syn-badge.local { background:#fef0d5; color:#8d5108 }
 .syn-badge.wired { background:#d4f4ef; color:#0c625b }
 .syn-card-body {
-  flex:1; min-height:0; padding:7px 9px; font-size:12px; line-height:1.45;
+  flex:1; min-height:0; padding:8px 10px; font-size:clamp(13px, 12px / var(--syn-zoom), 19px); line-height:1.5;
   overflow:auto; overscroll-behavior:contain; user-select:text; cursor:text;
   white-space:pre-wrap; overflow-wrap:anywhere
 }
 .syn-card-body .q { color:#2c4239; font-weight:550; margin-bottom:4px }
 .syn-card-body .a { color:#4a5f56 }
-.syn-card-overview { padding:6px 8px; font-size:11px; font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.syn-card-overview { padding-inline:12px; line-height:52px; font-size:clamp(20px, 11px / var(--syn-zoom), 34px); font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .syn-inspector {
   width:320px; flex:none; border-left:1px solid var(--line); background:white;
   display:flex; flex-direction:column; min-height:0; z-index:5
@@ -246,15 +246,15 @@
 .syn-badge.draft { background:#ccfbf1; color:#0f766e; font-weight:600 }
 .syn-starmap { min-width:0; flex:1; position:relative; display:flex; flex-direction:column; min-height:0; overflow:auto; padding:14px 16px; background:radial-gradient(circle at 20% 10%, #e7f4f1 0%, #f4f7f6 52%, #eef2f7 100%) }
 .syn-starmap-head { flex:none; display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px }
-.syn-starmap-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:14px; align-items:start }
+.syn-starmap-grid { display:grid; grid-template-columns:minmax(208px, .9fr) minmax(0, 1.65fr); gap:14px; align-items:start }
 .syn-starmap-col { min-width:0; background:white; border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px; box-shadow:0 2px 8px #1f352b08 }
 .syn-starmap-col h3 { margin:0; font-size:13px; color:var(--ink) }
 .syn-cluster-card { display:flex; flex-direction:column; gap:4px; text-align:left; border:1px solid #d5e2dc; border-radius:9px; padding:9px 11px; background:#f9fcfa; color:var(--ink); transition:border-color .12s ease, background .12s ease }
 .syn-cluster-card:hover { border-color:var(--accent); background:var(--accent-faint) }
 .syn-cluster-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px }
 .syn-cluster-card small { font-size:11px; color:var(--ink-3) }
-.syn-kb-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px }
-.syn-kb-node { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fbfdfc; display:flex; flex-direction:column; gap:4px; font-size:12px }
+.syn-kb-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap:8px }
+.syn-kb-node { min-width:0; text-align:left; overflow-wrap:anywhere; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fbfdfc; display:flex; flex-direction:column; gap:4px; font-size:12px }
 .syn-kb-node.active { border-color:#bad7cd; background:#f6fbf9 }
 .syn-kb-node.conflicted { border-color:#eddbb6; background:#fffcf3 }
 .syn-kb-node.superseded { border-color:#cbd5e1; background:#f8fafc; opacity:.85 }
@@ -265,9 +265,6 @@
 .syn-kb-badge.conflicted { background:#fef3c7; color:#92400e }
 .syn-kb-badge.superseded { background:#e2e8f0; color:#475569 }
 .syn-kb-badge.retracted { background:#fee2e2; color:#991b1b }
-.syn-kb-rel { font-size:11px; color:var(--ink-2); overflow-wrap:anywhere }
-.syn-kb-edge-list { display:flex; flex-direction:column; gap:5px; margin-top:4px; border-top:1px dashed var(--line); padding-top:8px }
-.syn-kb-edge-row { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--ink-2); flex-wrap:wrap }
 .syn-handoff-island { background:var(--surface-2); padding:12px 14px; border-radius:10px; margin-bottom:6px }
 .syn-handoff-toggle { width:100%; display:flex; text-align:left; justify-content:space-between; gap:8px; font-size:13px; font-weight:600; color:var(--accent) }
 .syn-handoff-body { margin-top:8px; display:grid; gap:7px; font-size:13px; color:var(--ink-2) }

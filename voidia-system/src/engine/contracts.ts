@@ -67,6 +67,7 @@ export type Effect = {
 )
 export interface Removal { seq: number; turnId: string; requestId?: string; branch?: string }
 export type Persona = string
+export type PolicyScope = 'readonly' | 'workspace' | 'full-host'
 export type Entry = { turnId: string } & (
   | { kind: 'sessionScope'; sessionId: string; cwd: string; worker: boolean; parent?: string; allow?: string[] }
   | { kind: 'invocation'; id: string; call: Call; text: string; batchId?: string }
@@ -78,7 +79,23 @@ export type Entry = { turnId: string } & (
   | { kind: 'external'; child: string }
   | { kind: 'childRead'; child: string; tool: string; fingerprint: string }
   | { kind: 'persona'; preset: Persona }
+  | { kind: 'policyMode'; turnId: ''; scope: PolicyScope; approval?: 'strict' | 'balanced' | 'autonomous'; persist: boolean }
   | { kind: 'summary'; branch: string; preset: Persona; source: string; through: number; model: string; text: string }
+  | {
+      kind: 'tier1Snapshot'
+      branch: string
+      version: string
+      text: string
+      entries: readonly { id: string; version?: string; tokens: number }[]
+      anchorSeq?: number
+      includedIds?: {
+        factIds: readonly string[]
+        worldStateIds: readonly string[]
+        policyRuleIds: readonly string[]
+        obsIds: readonly string[]
+      }
+      localOnlyIds?: readonly string[]
+    }
   | { kind: 'accepted'; requestId: string; text: string; branch: string; taskId?: string }
   | { kind: 'claimedInput' }
   | { kind: 'correction'; requestId: string; text: string }

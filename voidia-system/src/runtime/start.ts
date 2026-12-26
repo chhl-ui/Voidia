@@ -44,9 +44,11 @@ import { createToolPlugins } from './boot/tool-plugins.ts'
 import { wireWakeClock } from './boot/wake-clock-wiring.ts'
 import { wireHybridRouteController, wireWorkersAndRouting } from './boot/workers-and-routing.ts'
 import { createNativeHost, type NativeCompactionCallbacks } from './native/native-host.ts'
+import type { HarnessTier } from './execution/harness-tier.ts'
 import { NativeProviderRegistry } from './context/declarative-providers.ts'
 import type { NativeCompilerPipeline } from './context/native-compiler-pipeline.ts'
 import { loadVoidiaConfig, type ResolvedVoidiaConfig } from './config/voidia-config.ts'
+import { SessionPolicyStore } from './guards/session-policy-store.ts'
 import { resolveEffectiveScaffolds, type EffectiveScaffoldFlags } from './scaffolds/index.ts'
 import type { Authority } from '../authority/index.ts'
 import { readVoidiaEnv } from '../core/env-compat.ts'
@@ -74,12 +76,14 @@ export async function startRuntime(o: StartRuntimeOptions): Promise<StartedRunti
     disposables.add('aux-stores', () => preflight.persona!.close(), 'persona')
   }
   try { mkdirSync(resolveSpillRoot(o.dataRoot), { recursive: true }) } catch { /* handled on spill write */ }
+  const policyStore = new SessionPolicyStore(resolvedConfig.config.permissions.defaultMode)
   const nativeHost = createNativeHost({
     dataRoot: o.dataRoot,
     workspace: o.workspace,
     credentials: o.credentials,
     sandboxBackend: preflight.backend,
     prtsConfig: resolvedConfig.config,
+    sessionPolicyStore: policyStore,
   })
   if (preflight.backend === 'appcontainer') {
     nativeHost.setSandbox(new AppContainerSandboxProvider(nativeHost.ctx, {
@@ -102,8 +106,9 @@ export async function startRuntime(o: StartRuntimeOptions): Promise<StartedRunti
       backendLine: preflight.backendLine,
       modelProbe: preflight.modelProbe,
       startupProbe: preflight.startupProbe,
-      attachMcp: nativeHost.attachMcp,
+      attachMcp: nativeHost.attachMcp, policyStore,
       onAuthorityReady: (authority, ledger) => {
+        authority.setSessionPolicyResolver((sid) => policyStore.snapshot(sid))
         nativeHost.setProtectedRoots(() => authority.protectedRootPaths())
         nativeHost.setSessionContext(sid => ledger.taskForSession(sid), sid => authority.isSubagentSession(sid))
         nativeHost.setLocalOnlyAccess({
@@ -119,7 +124,7 @@ export async function startRuntime(o: StartRuntimeOptions): Promise<StartedRunti
       onCompilerPipelineReady: (pipeline) => nativeHost.setCompilerPipeline(pipeline),
       onTaskProgressReady: nativeHost.setTaskProgress,
       onCompactionReady: (cbs) => nativeHost.setCompactionCallbacks(cbs),
-      onBranchPolicyReady: (fn) => nativeHost.setBranchPolicyResolver(fn),
+      onBranchPolicyReady: (fn) => nativeHost.setBranchPolicyResolver(fn), onDraftReadonlyProviderReady: (fn) => nativeHost.setDraftReadonlyProvider(fn),
     })
   } catch (error) {
     await disposables.dispose().catch(() => {})
@@ -149,19 +154,18 @@ interface CommonWireInput {
     authority: Authority
     onWarning?: (msg: string) => void
   }) => Promise<McpRuntimeHandle>
+  policyStore: SessionPolicyStore
   onAuthorityReady?: (authority: Authority, ledger: ReturnType<typeof openRuntimeStores>['ledger']) => void
   onCompilerPipelineReady?: (pipeline: NativeCompilerPipeline) => void
   onCompactionReady?: (cbs: NativeCompactionCallbacks) => void
   onTaskProgressReady?: ReturnType<typeof createNativeHost>['setTaskProgress']
   onBranchPolicyReady?: ReturnType<typeof createNativeHost>['setBranchPolicyResolver']
+  onDraftReadonlyProviderReady?: ReturnType<typeof createNativeHost>['setDraftReadonlyProvider']
 }
 
 async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntime<RuntimeContext>> {
-  const {
-    engine, resolvedConfig, scaffolds, o, ctx, host, disposables, backend, aclContainerSids,
-    persona, backendLine, modelProbe, startupProbe, attachMcp,
-  } = params
-
+  const { engine, resolvedConfig, scaffolds, o, ctx, host, disposables, backend, aclContainerSids, persona,
+    backendLine, modelProbe, startupProbe, attachMcp } = params
   // 1. 打开全量 SQLite 存储、校验哈希链并加载活动策略。
   const stores = openRuntimeStores({
     dataRoot: o.dataRoot,
@@ -169,16 +173,13 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     dbPath: o.dbPath,
     memoryDbPath: o.memoryDbPath,
     localOnlyRoots: resolvedConfig.config.privacy.localOnlyRoots,
+    permissions: resolvedConfig.config.permissions,
     disposables,
   })
-  const {
-    dbPath, ledger, authority, memory, kb, skills, emotion,
-    proactiveMentions, priestessNotes, reminders, cost, costGateConfig,
-    meterGeneration, spillRoot, metaAssets, loadedPolicy, policyBundle,
-    explorationPolicy, devices, explorationStore, episodes, canvasLayout, canvasLayoutError,
-  } = stores
+  const { dbPath, ledger, authority, memory, kb, skills, emotion, proactiveMentions, priestessNotes, reminders,
+    cost, costGateConfig, meterGeneration, spillRoot, metaAssets, loadedPolicy, policyBundle,
+    explorationPolicy, devices, explorationStore, episodes, canvasLayout, canvasLayoutError } = stores
   params.onAuthorityReady?.(authority, ledger)
-
   // 2. 资源仲裁、GPU 互斥、路由端点与后台/探索 Worker 池。
   let routeControllerRef: RouteController | undefined
   let ownerUiReceiptsRef: OwnerUiReceiptQueue | undefined
@@ -186,7 +187,6 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
   let fanoutToolsRef: FanoutTools | undefined
   let registeredToolCount = () => 0
   let intentTriggerRef: ReturnType<typeof attachIntentTrigger> | undefined
-
   const workers = wireWorkersAndRouting({
     host, dataRoot: o.dataRoot, workspace: o.workspace, credentials: o.credentials,
     sandboxBackend: backend, appContainerSid: aclContainerSids[0],
@@ -200,7 +200,6 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     arbiter, gpuMutex, costPrice, isLocalModel, routeEndpoints, getCloudApiKey,
     workerRouteResolver, onWorkerSessionRoute, explorationBlackboard, explorationRunner, teamBoard, backgroundActors,
   } = workers
-
   // 3. K2a 守卫、出口防火墙、账本/预算/防死循环钩子与对话 turn 采集。
   params.onBranchPolicyReady?.(createBranchPolicyResolver(canvasLayout, ctx))
   let sharedBranchDriftChecker: ((sessionId: string, branchId: string) => string | null) | undefined
@@ -215,7 +214,6 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
   params.onTaskProgressReady?.(ledgerHooks.taskProgress)
   const isSessionLocalOnly = (sid: string): boolean => authority.isSessionLocalOnly(sid)
     || (() => { const b = ledger.taskForSession(sid); return b !== undefined && authority.isTaskLocalOnly(b.id) })()
-
   const silenceBudget = createSilenceBudget({
     ...resolveSilenceBudgetConfig(),
     ...(memory === undefined ? {} : { lastOwnerTurnAtMs: () => memory.lastOwnerTurnAtMs() }),
@@ -232,15 +230,16 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     isSessionLocalOnly,
     disposables,
   })
-
   // 4. 基础工具面、记忆检索与最外层上下文装配器（assembly 必须先于一切下游 agent/pre-step）。
-  const harnessTier = scaffolds.masterEnabled ? scaffolds.harnessTier : 'thin'
+  const surfaceProfile = resolvedConfig.config.tools.surface
+  const harnessTier: HarnessTier = !scaffolds.masterEnabled ? 'thin' : surfaceProfile === 'lean' ? 'thin' : surfaceProfile === 'guided' ? 'guided' : scaffolds.harnessTier
   const plugins = createToolPlugins(resolvedConfig, o.dataRoot, disposables, o.workspace, authority)
   const baseTools = wireBaseToolSurface({
     plugins, computerUse: guards.computerUse,
     host, dataRoot: o.dataRoot, workspace: o.workspace,
     ledger, authority, memory, kb, skills, explorationStore, explorationRunner,
-    teamBoard, getFanoutTools: () => fanoutToolsRef, stepAllocator, harnessTier, disposables,
+    teamBoard, getFanoutTools: () => fanoutToolsRef, stepAllocator, harnessTier, surface: surfaceProfile,
+    taintOnWebHit: resolvedConfig.config.permissions.net.taintOnWebHit, disposables,
   })
   const sessionPersonaBindings = new Map<string, string>()
   const bindSessionPersona = (sessionId: string, preset: string): void => {
@@ -249,7 +248,6 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
   const personaForSession = (sessionId: string): string | undefined => sessionPersonaBindings.get(sessionId)
   const personaScopeForSession = (sessionId: string): PersonaScope =>
     resolvePersonaScope((sessionId !== '' ? personaForSession(sessionId) : undefined) ?? persona?.activePreset())
-
   const retrieval = setupMemoryRetrieval({
     tools: baseTools.profiledTools, memory, meterGeneration, disposables, personaScopeForSession,
     isSessionLocalOnly,
@@ -319,7 +317,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     extended: extendedTools,
     explorationToolNames: injectors.explorationToolNames,
   })
-  const optionalNativeToolNames = ((ctx.get('tools') as { list?: () => string[] } | undefined)?.list?.() ?? []).filter((n) => n === 'zemax_readonly')
+  const optionalNativeToolNames = ((ctx.get('tools') as { list?: () => string[] } | undefined)?.list?.() ?? []).filter((n) => n === 'zemax_readonly' || n === 'zemax_design')
   const toolNames = () => [...manifestToolNames, ...optionalNativeToolNames, ...extendedTools.pluginToolNames]
   registeredToolCount = () => manifestToolNames.length + optionalNativeToolNames.length + extendedTools.pluginToolNames.length
 
@@ -369,7 +367,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
 
   return {
     engine, resolvedConfig, scaffolds, nativeProviders: declarativeRegistry,
-    ctx, ledger, authority, approvalBridge, egressFirewall,
+    ctx, ledger, authority, approvalBridge, egressFirewall, policyStore: params.policyStore,
     memory, distillSessionCards: createSessionDistiller({
       memory, gpuMutex, isSessionLocalOnly,
       ...(o.credentials?.DEEPSEEK_API_KEY === undefined ? {} : { apiKey: o.credentials.DEEPSEEK_API_KEY }),
@@ -377,6 +375,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     persona, bindSessionPersona, personaForSession,
     skills, emotion, kb, dbPath,
     plugins: plugins.manager,
+    hostBridges: () => (ctx.get('tools') as { hostBridges?: () => readonly import('./native/native-tools.ts').HostBridgeStatus[] } | undefined)?.hostBridges?.() ?? [],
     get toolNames() { return toolNames() },
     get pluginToolNames() { return [...extendedTools.pluginToolNames] },
     mcp, get mcpToolNames() { return mcp.toolNames() },
@@ -393,7 +392,7 @@ async function wireCommonRuntime(params: CommonWireInput): Promise<StartedRuntim
     probeModelBackend: modelProbe, modelBackendHealth: modelBackendHeartbeat,
     sandboxBackend: backend,
     sandboxModeFor: (session: unknown) => resolveSandboxMode(ctx, session),
-    setSharedBranchDriftChecker: (fn) => { sharedBranchDriftChecker = fn },
+    setSharedBranchDriftChecker: (fn) => { sharedBranchDriftChecker = fn }, setDraftReadonlyProvider: (fn) => { params.onDraftReadonlyProviderReady?.(fn) },
     dispose: () => disposables.dispose(),
   }
 }

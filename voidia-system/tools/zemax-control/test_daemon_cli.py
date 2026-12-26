@@ -21,7 +21,7 @@ if _PKG_PARENT not in sys.path:
 from zemax_control.cli import http_rpc, read_endpoint
 from zemax_control.daemon import PathPolicy, ZemaxDaemonServer
 
-SAMPLE_COOKE = r"C:\Users\Administrator\Documents\Zemax\Samples\Sequential\Objectives\Cooke 40 degree field.zmx"
+SAMPLE_COOKE = r"D:\Program Files\ANSYS Inc\v261\Zemax OpticStudio\ZemaxData\Samples\Sequential\Objectives\Cooke 40 degree field.zmx"
 CLI_CMD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zemax-cli.cmd")
 
 
@@ -222,11 +222,34 @@ class OfflineDaemonCliTests(unittest.TestCase):
             self.assertEqual(code, 403)
             self.assertFalse(err["ok"])
 
-            # 4) Valid save inside allowed temp root succeeds
+            # 2) Valid save inside allowed temp root succeeds
             save_target = os.path.join(tmp, "saved.zmx")
             code, res = http_rpc(ep, "POST", "/save", {"path": save_target})
             self.assertEqual(code, 200)
             self.assertTrue(os.path.isfile(save_target))
+
+            # 2b) Bad max_rows returns HTTP 400 instead of crashing handler thread
+            code, bad_insp = http_rpc(ep, "GET", "/inspect?what=lde&max_rows=abc")
+            self.assertEqual(code, 400)
+            self.assertFalse(bad_insp["ok"])
+
+            # 2c) Closing unsaved unnamed system with save=True returns HTTP 400
+            _, _ = http_rpc(ep, "POST", "/new", {"mode": "Sequential"})
+            code, bad_close = http_rpc(ep, "POST", "/close", {"save": True})
+            self.assertEqual(code, 400)
+            self.assertFalse(bad_close["ok"])
+
+            # 2d) Preserving exact types via args payload (negative int, leading-zero string, "on")
+            code, res = http_rpc(ep, "POST", "/run", {
+                "code": "result['types'] = {k: [type(v).__name__, v] for k, v in args.items()}",
+                "args": {"neg": -5, "code": "0012", "word": "on", "flag": True},
+            })
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["result"]["types"]["neg"], ["int", -5])
+            self.assertEqual(res["result"]["types"]["code"], ["str", "0012"])
+            self.assertEqual(res["result"]["types"]["word"], ["str", "on"])
+            self.assertEqual(res["result"]["types"]["flag"], ["bool", True])
 
             # 5) set-surface + hot run script + exception isolation
             code, res = http_rpc(ep, "POST", "/set-surface", {"row": 1, "radius": 33.5, "vars": {"radius": True}})
@@ -259,6 +282,143 @@ class OfflineDaemonCliTests(unittest.TestCase):
             self.assertFalse(sta_thread.is_alive())
             self.assertTrue(fake.disconnected)
             self.assertFalse(os.path.exists(ep_path))
+
+    def test_current_tool_lifecycle_keep_tool_and_close_tool(self):
+        class _FakeTool:
+            def __init__(self, tools_owner, name="FakeTool", running=False):
+                self._owner = tools_owner
+                self._name = name
+                self.IsRunning = running
+                self.CanCancel = True
+                self.Progress = 50 if running else 0
+                self.cancelled = False
+                self.closed = False
+
+            def GetType(self):
+                return type("_T", (), {"Name": self._name})()
+
+            def Cancel(self):
+                self.cancelled = True
+                self.IsRunning = False
+                return True
+
+            def Close(self):
+                if self.IsRunning:
+                    return False
+                self.closed = True
+                self._owner._current = None
+                return True
+
+        class _FakeToolProxy:
+            """Mimics pythonnet returning a new wrapper object on each CurrentTool read."""
+            def __init__(self, inner):
+                self._inner = inner
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+            def Equals(self, other):
+                return isinstance(other, _FakeToolProxy) and other._inner is self._inner
+
+        class _FakeTools:
+            def __init__(self):
+                self._current = None
+
+            @property
+            def CurrentTool(self):
+                return None if self._current is None else _FakeToolProxy(self._current)
+
+            def open_tool(self, name="FakeTool", running=False):
+                if self._current is not None:
+                    return None
+                self._current = _FakeTool(self, name=name, running=running)
+                return self.CurrentTool
+
+        fake = _FakeConnection()
+        with tempfile.TemporaryDirectory(prefix="zemax-ct-") as tmp:
+            ep_path = os.path.join(tmp, "endpoint.json")
+            daemon = ZemaxDaemonServer(
+                mode="standalone",
+                endpoint_path=ep_path,
+                idle_timeout_sec=30.0,
+                write_roots=[tmp],
+                connection_factory=lambda: fake,
+            )
+            ready = threading.Event()
+
+            def run_sta():
+                daemon.start()
+                ready.set()
+                daemon.serve_loop()
+
+            t = threading.Thread(target=run_sta, daemon=True)
+            t.start()
+            self.assertTrue(ready.wait(timeout=5.0))
+            ep = read_endpoint(ep_path)
+            assert ep is not None
+            try:
+                fake.active_sys.tools = _FakeTools()
+
+                # 1) Unclosed running tool is auto-cancelled and auto-closed on return
+                code, res = http_rpc(ep, "POST", "/run", {
+                    "code": "system.tools.open_tool('AsyncOpt', running=True)\nresult['opened'] = True",
+                })
+                self.assertEqual(code, 200)
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["auto_closed_tool"]["type"], "AsyncOpt")
+                self.assertTrue(res["auto_closed_tool"]["cancelled"])
+                self.assertTrue(res["auto_closed_tool"]["closed"])
+                self.assertIsNone(fake.active_sys.tools.CurrentTool)
+
+                # 2) keep_tool=True preserves tool across calls even if a polling call omits keep_tool
+                code, res = http_rpc(ep, "POST", "/run", {
+                    "code": "system.tools.open_tool('TolTool', running=True)\nkeep_tool = True",
+                })
+                self.assertEqual(code, 200)
+                self.assertTrue(res["ok"])
+                self.assertNotIn("auto_closed_tool", res)
+                self.assertIsNotNone(fake.active_sys.tools.CurrentTool)
+
+                code, health = http_rpc(ep, "GET", "/health")
+                self.assertEqual(code, 200)
+                self.assertEqual(health["current_tool"]["type"], "TolTool")
+                self.assertTrue(health["current_tool"]["is_running"])
+
+                # Follow-up poll without keep_tool must NOT close previously kept tool
+                code, poll = http_rpc(ep, "POST", "/run", {
+                    "code": "result['alive'] = system.tools.CurrentTool is not None",
+                })
+                self.assertEqual(code, 200)
+                self.assertTrue(poll["result"]["alive"])
+                self.assertNotIn("auto_closed_tool", poll)
+                self.assertIsNotNone(fake.active_sys.tools.CurrentTool)
+
+                # /close-tool cancels and closes it without shutting down daemon
+                code, closed = http_rpc(ep, "POST", "/close-tool", {})
+                self.assertEqual(code, 200)
+                self.assertTrue(closed["ok"])
+                self.assertTrue(closed["had_tool"])
+                self.assertTrue(closed["cancelled"])
+                self.assertTrue(closed["closed"])
+                self.assertIsNone(fake.active_sys.tools.CurrentTool)
+
+                # 3) Unhandled exception still auto-closes a newly opened tool even with keep_tool=True
+                code, boom = http_rpc(ep, "POST", "/run", {
+                    "code": "keep_tool = True\nsystem.tools.open_tool('Leaky')\nraise RuntimeError('fail-open')",
+                })
+                self.assertEqual(code, 200)
+                self.assertFalse(boom["ok"])
+                self.assertEqual(boom["auto_closed_tool"]["type"], "Leaky")
+                self.assertTrue(boom["auto_closed_tool"]["closed"])
+                self.assertIsNone(fake.active_sys.tools.CurrentTool)
+
+                # 4) Explicit timeout_sec validation returns 400
+                code, bad_to = http_rpc(ep, "POST", "/run", {"code": "pass", "timeout_sec": 0})
+                self.assertEqual(code, 400)
+                self.assertFalse(bad_to["ok"])
+            finally:
+                http_rpc(ep, "POST", "/shutdown", {})
+                t.join(timeout=5.0)
 
 
 def _opticstudio_pids() -> set[int]:
@@ -303,8 +463,8 @@ def run_live_acceptance() -> int:
         ep_path = os.path.join(tmp, "live-ep.json")
         copy_path = os.path.join(tmp, "cooke-copy.zmx")
         try:
-            # 1) Cold start standalone daemon
-            rc, start_res = _run_cli(ep_path, "start", "--mode", "standalone", "--idle-timeout", "180", "--timeout", "60")
+            # 1) Cold start standalone daemon (explicitly allow temp root for this test)
+            rc, start_res = _run_cli(ep_path, "start", "--mode", "standalone", "--idle-timeout", "180", "--timeout", "60", "--allow-write-root", tmp)
             print("1. start:", json.dumps(start_res, ensure_ascii=False))
             assert rc == 0 and start_res.get("ok"), f"start failed: {start_res}"
             cold_wall_ms = start_res["start_wall_ms"]

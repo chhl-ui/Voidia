@@ -3,17 +3,16 @@
 """
 
 __version__ = "1.0.0"
-__author__ = "PRTS"
+__author__ = "Voidia"
 
 from .connection import ZemaxConnection
 from .system import ZemaxSystem
 from .lde import LensDataEditor
-from .nce import NonSeqEditorManager
+from .nce import NonSeqEditor, NonSeqEditorManager
 from .library import ZemaxLibrary
 from .optimization import OptimizationManager
 from .analysis import AnalysisManager
 from .merit import MeritFunctionManager
-from .nce import NonSeqEditorManager
 from .tolerance import ToleranceManager
 from .batch_raytrace import BatchRayTraceManager
 from .mce import MultiConfigManager
@@ -24,7 +23,7 @@ __all__ = [
     "ZemaxConnection",
     "ZemaxSystem",
     "LensDataEditor",
-    "NonSequentialEditor",
+    "NonSeqEditor",
     "ZemaxLibrary",
     "OptimizationManager",
     "AnalysisManager",

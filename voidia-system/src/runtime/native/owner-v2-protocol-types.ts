@@ -44,6 +44,8 @@ export const OWNER_V2_CAPABILITIES = [
   'lineage-canvas',
   'draft-cards',
   'semantic-zoom',
+  'policy-control',
+  'approval-grant',
 ] as const
 
 export type OwnerV2Capability = (typeof OWNER_V2_CAPABILITIES)[number]
@@ -142,6 +144,8 @@ export interface OwnerV2TurnSteerRequest {
   text: string
 }
 
+export type OwnerV2ApprovalDecision = 'allow-once' | 'allow-session' | 'allow-grant' | 'deny'
+
 export interface OwnerV2ApprovalAnswerRequest {
   type: 'approval.answer'
   rpcId: string
@@ -152,7 +156,13 @@ export interface OwnerV2ApprovalAnswerRequest {
   turnId: string
   effectId: string
   argsDigest: string
+  /** 旧客户端兼容字段；带 decision 时可省略，按 decision !== 'deny' 派生。 */
   allow: boolean
+  /** Phase 1 四选一审批决策。 */
+  decision?: OwnerV2ApprovalDecision
+  ttlMs?: number
+  feedback?: string
+  narrowedScope?: string
 }
 
 export interface OwnerV2TaskVerifyRequest {
@@ -407,6 +417,10 @@ export interface OwnerV2ApprovalDecisionSummary {
   digestShort: string
   stepNo: number
   taskRevision: number
+  /** 权限治理 Phase 2：风险级（R0–R4）、是否可签授权与自动收窄后的范围。 */
+  riskTier?: string
+  grantable?: boolean
+  narrowedScope?: string
 }
 
 export interface OwnerV2SessionSnapshot {

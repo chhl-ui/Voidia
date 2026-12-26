@@ -20,7 +20,7 @@ export default defineConfig({
   preload: {
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.ts') },
+        input: { index: resolve(__dirname, 'src/preload/index.ts'),quick:resolve(__dirname,'src/preload/quick.ts') },
       },
     },
   },
@@ -46,7 +46,7 @@ export default defineConfig({
     }],
     build: {
       rollupOptions: {
-        input: resolve(__dirname, 'src/renderer/index.html'),
+        input: { index:resolve(__dirname,'src/renderer/index.html'),quick:resolve(__dirname,'src/renderer/quick.html') },
       },
     },
   },

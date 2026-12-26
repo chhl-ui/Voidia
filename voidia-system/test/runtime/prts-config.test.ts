@@ -93,6 +93,16 @@ test('CFG2b sandbox.toolchainPaths 只接受非空字符串数组并去重', () 
   )
 })
 
+test('CFG2c permissions.protectedRoots 只接受绝对路径并去重', () => {
+  const cwd = process.cwd()
+  const parsed = parseVoidiaConfig({ permissions: { protectedRoots: [` ${cwd} `, cwd] } })
+  assert.deepEqual(parsed.permissions.protectedRoots, [cwd])
+  assert.throws(
+    () => parseVoidiaConfig({ permissions: { protectedRoots: ['relative/path'] } }),
+    (e: unknown) => e instanceof VoidiaConfigError && e.path === 'permissions.protectedRoots',
+  )
+})
+
 test('CFG3 加载优先级：DEFAULT < prts.config.json < 显式应急环境变量覆层', () => {
   const t = makeTmp('voidia-cfg3-')
   try {

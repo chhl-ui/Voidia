@@ -5,6 +5,14 @@ import type { activeWorkspace, SessionRow } from '../lib/projects'
 import { Icon } from './Icon'
 import { TokenHeatmap } from './TokenHeatmap'
 
+export interface LifeSummary {
+  todayTotal: number
+  todayRemaining: number
+  overdue: number
+  nextTitle?: string
+  nextTime?: string
+}
+
 interface Props {
   data: Record<string,any>
   active?: ReturnType<typeof activeWorkspace>
@@ -15,6 +23,10 @@ interface Props {
   branch: string
   phase: string
   openStarMap?: ()=>void
+  openTask: (id:string)=>void
+  openProject?: (name:string)=>void
+  openProjectFiles?: (name:string)=>void
+  lifeSummary?: LifeSummary
   onContinue: ()=>void
   onQuote: (text:string)=>void
   quoteBlocked?: string
@@ -32,7 +44,7 @@ function reminderTime(ms:number) {
   return (date.getMonth()+1)+'/'+date.getDate()+' '+clock
 }
 
-function Activity({data,navigate,openStarMap,onQuote,quoteBlocked}:Pick<Props,'data'|'navigate'|'openStarMap'|'onQuote'|'quoteBlocked'>) {
+function Activity({data,navigate,openStarMap,openTask,onQuote,quoteBlocked}:Pick<Props,'data'|'navigate'|'openStarMap'|'openTask'|'onQuote'|'quoteBlocked'>) {
   const [view,setView] = useState<FeedView>('preview')
   const [selected,select] = useState('')
   const [now,setNow] = useState(Date.now)
@@ -97,6 +109,7 @@ function Activity({data,navigate,openStarMap,onQuote,quoteBlocked}:Pick<Props,'d
           {detail?.lastRejection && <p>上次驳回　{detail.lastRejection}</p>}
           <div className="work-footer">
             {r.at && <small>更新于 {new Date(r.at).toLocaleString('zh-CN')}</small>}
+            <button className="link" aria-label="查看任务详情" onClick={()=>openTask(r.id)}>查看任务<Icon name="right" size={14}/></button>
             <button className="btn" aria-label="引用到对话" disabled={!!quoteBlocked}
               title={quoteBlocked || '把标题、受阻原因和下一步放进当前草稿，发送前可移除'}
               onClick={()=>onQuote([r.title,reason && '受阻原因　'+reason,next && '下一步　'+next].filter(Boolean).join('\n'))}>
@@ -109,7 +122,7 @@ function Activity({data,navigate,openStarMap,onQuote,quoteBlocked}:Pick<Props,'d
   </section>
 }
 
-export function Overview({data,active,error,current,sessionId,canCreate,phase,branch,openStarMap,onContinue,onQuote,quoteBlocked,onResume,onNew,navigate,previewSession,findSession}:Props) {
+export function Overview({data,active,error,current,sessionId,canCreate,phase,branch,openStarMap,openTask,openProject,openProjectFiles,lifeSummary,onContinue,onQuote,quoteBlocked,onResume,onNew,navigate,previewSession,findSession}:Props) {
   const [usage,setUsage] = useState(false)
   const usageRef = useRef<HTMLElement>(null)
   useLayoutEffect(()=>{
@@ -123,11 +136,24 @@ export function Overview({data,active,error,current,sessionId,canCreate,phase,br
   const state = data.health?.status
   const status = phase==='awaiting-approval'?'等待审批':phase==='running'?'执行中':'当前会话'
   const action = phase==='awaiting-approval'?'查看审批':phase==='running'?'查看进展':'继续对话'
+  const lifeText = lifeSummary
+    ? lifeSummary.todayRemaining > 0
+      ? `今日还有 ${lifeSummary.todayRemaining} 项安排` +
+        (lifeSummary.nextTitle ? ` · ${lifeSummary.nextTime ? lifeSummary.nextTime + ' ' : ''}${lifeSummary.nextTitle}` : '') +
+        (lifeSummary.overdue > 0 ? ` · 另有 ${lifeSummary.overdue} 项之前待办` : '')
+      : lifeSummary.todayTotal > 0
+        ? `今日 ${lifeSummary.todayTotal} 项安排已完成` + (lifeSummary.overdue > 0 ? ` · 另有 ${lifeSummary.overdue} 项之前待办` : '')
+        : lifeSummary.overdue > 0
+          ? `有 ${lifeSummary.overdue} 项之前待办待处理`
+          : '今天暂无安排'
+    : ''
   return <div className="overview">
     <section className="focus-block">
       <div className="focus-copy">
         <div className="eyebrow"><span className="focus-status"><i/>{sessionId?status:'工作区'}</span>
-          {project && <span className="truncate" title={project}>{project}</span>}
+          {project && (openProject
+            ? <button type="button" className="eyebrow-link truncate" title={'打开项目全景 · '+project} onClick={()=>openProject(project)}>{project}</button>
+            : <span className="truncate" title={project}>{project}</span>)}
           {sessionId && <span className="truncate" title={branch}><Icon name="branch" size={14}/>{branch==='main'?'主干':branch}</span>}
         </div>
         <h2 title={title}>{title}</h2>
@@ -138,15 +164,21 @@ export function Overview({data,active,error,current,sessionId,canCreate,phase,br
           <button className={sessionId ? 'btn' : 'btn primary'} disabled={!canCreate} onClick={onNew} aria-label="新建会话">
             <Icon name="plus" size={16}/>新建会话
           </button>
+          {project && openProject && <button className="btn" onClick={()=>openProject(project)} aria-label="打开项目全景">
+            <Icon name="nodes" size={15}/>项目全景
+          </button>}
+          {project && openProjectFiles && <button className="btn" onClick={()=>openProjectFiles(project)} aria-label="打开项目文件">
+            <Icon name="files" size={15}/>项目文件
+          </button>}
         </div>
       </div>
     </section>
     <div className="overview-lists">
-      <Activity data={data} navigate={navigate} openStarMap={openStarMap} onQuote={onQuote} quoteBlocked={quoteBlocked}/>
+      <Activity data={data} navigate={navigate} openStarMap={openStarMap} openTask={openTask} onQuote={onQuote} quoteBlocked={quoteBlocked}/>
       <section className="recents">
         <div className="section-head"><h2>最近会话</h2><button className="link" onClick={findSession}>全部会话<Icon name="right" size={14}/></button></div>
         {recent?.map(s=>{
-          const resume = s.live && onResume
+          const resume = (s.live || s.resumable) && onResume
           return <button className="recent" key={s.sessionId} title={(resume?'切换至':'查看记录 · ')+sessionName(s)}
             onClick={()=>resume ? resume(s.sessionId) : previewSession(s.sessionId)}>
             <Icon name={resume?'chat':'clock'} size={17}/><span className="truncate">{sessionName(s)}</span>
@@ -157,6 +189,13 @@ export function Overview({data,active,error,current,sessionId,canCreate,phase,br
         {!recent?.length && <p className="muted">{error || (!active ? '正在读取会话…' : '还没有其他会话。')}</p>}
       </section>
     </div>
+    {lifeSummary && (
+      <button type="button" className="overview-life" onClick={()=>navigate('life')} aria-label="查看今日生活">
+        <span className="overview-life-badge"><Icon name="life" size={15}/>今日生活</span>
+        <span className="overview-life-copy truncate" title={lifeText}>{lifeText}</span>
+        <span className="overview-life-go">打开生活<Icon name="right" size={14}/></span>
+      </button>
+    )}
     <section className="overview-usage" ref={usageRef} aria-label="工作区概况">
       <div className="summary">
         <button onClick={()=>navigate('projects')}><span><Icon name="projects" size={15}/>项目</span><b>{active?.projectCount ?? '—'}</b></button>

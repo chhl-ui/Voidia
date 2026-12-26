@@ -29,7 +29,11 @@ const commands:Command[] = [
   {cmd:'/model', desc:'查看或切换模型预设', values:['deepseek','strata']},
   {cmd:'/route', desc:'查看或切换路由', values:['auto','local','cloud']},
   {cmd:'/effort', desc:'查看或切换思考强度', values:['off','low','high','max']},
-  {cmd:'/sandbox', desc:'查看或切换沙箱档位', values:['view','edit','full']},
+  {cmd:'/mode', desc:'查看或切换权限模式', values:['plan','standard','auto','host-full']},
+  {cmd:'/policy', desc:'查看有效策略、安全锁与出网白名单'},
+  {cmd:'/grants', desc:'列出活跃授权'},
+  {cmd:'/revoke', args:'<grantId>', desc:'吊销一条活跃授权'},
+  {cmd:'/sandbox', desc:'查看或切换沙箱档位（/mode 兼容别名）', values:['view','edit','full']},
   {cmd:'/persona', args:'[预设名]', desc:'查看或切换人格频道'},
   {cmd:'/memory', args:'<关键词>', desc:'检索长期记忆'},
   {cmd:'/correct', args:'<事实ID> <新内容>', desc:'更正一条长期记忆事实'},
@@ -60,7 +64,7 @@ export function suggestions(text:string, sessions:SessionRow[], current:string):
   const q = text.slice(space+1).trim().toLowerCase()
   if (cmd==='/switch') {
     if (sessions.some(s=>s.sessionId===text.slice(space+1).trim())) return []
-    return sessions.filter(s=>s.live && s.sessionId!==current &&
+    return sessions.filter(s=>(s.live || s.resumable) && s.sessionId!==current &&
       (sessionName(s)+' '+s.sessionId).toLowerCase().includes(q)).slice(0,12).map(s=>({
         value:'/switch '+s.sessionId, label:sessionName(s), detail:s.sessionId,
       }))

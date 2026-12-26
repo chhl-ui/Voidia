@@ -36,6 +36,10 @@ module.exports = async ({js,wait,click,shot,win,workspace}) => {
   await click('nav [data-page="files"]')
   await click('[aria-label="刷新页面"]')
   await wait(exists(tile('研究笔记.md')))
+  // The desktop intentionally loads thumbnails only in the visible part of
+  // the grid. Timestamp ties and narrow panes can put this fixture below it.
+  await wait(exists(tile('拟合曲线.svg')))
+  await js(`document.querySelector('${tile('拟合曲线.svg')}').scrollIntoView({block:'nearest'})`)
   await wait("document.querySelector('.desk-item img')?.naturalWidth > 0")
   assert.equal(await js("getComputedStyle(document.querySelector('.desk-items')).gridTemplateColumns.split(' ').length")>=3,true)
   await fits()
@@ -149,3 +153,4 @@ module.exports = async ({js,wait,click,shot,win,workspace}) => {
   await require('./file-operation-checks.cjs')({js,wait,click,shot,win,write,tile,exists,key,fits,workspace})
   console.log('PASS • File desktop, recent files, nested search, thumbnails and quick look')
 }
+module.exports.report = report

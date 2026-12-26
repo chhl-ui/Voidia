@@ -11,6 +11,12 @@ export interface WebToolDeps {
   timeoutMs?: number
   /** 单次 fetch 返回正文的字符上限，默认 20000。 */
   maxChars?: number
+  /** 联网命中后给会话打 external 污点的落点（受 `taintOnHit` 开关控制）。 */
+  authority?: {
+    markSessionTainted(sessionId: string, input: { source: string; taintId?: string; note?: string }): unknown
+  }
+  /** 命中外部网页后是否打 external 污点（`permissions.net.taintOnWebHit`，默认 false）。 */
+  taintOnHit?: boolean
 }
 
 export interface WebTools {
@@ -62,6 +68,18 @@ export function createWebTools(tools: ToolRegistry, deps: WebToolDeps): WebTools
   const fetchImpl = deps.fetchImpl ?? fetch
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxChars = deps.maxChars ?? DEFAULT_MAX_CHARS
+
+  const markTaintedIfHit = (exec: unknown): void => {
+    if (deps.taintOnHit !== true || deps.authority === undefined) return
+    const ctx = exec as { sessionId?: unknown; agent?: { session?: { id?: unknown } } } | undefined
+    const sid = typeof ctx?.sessionId === 'string' && ctx.sessionId !== ''
+      ? ctx.sessionId
+      : typeof ctx?.agent?.session?.id === 'string' ? ctx.agent.session.id : ''
+    if (sid === '') return
+    try {
+      deps.authority.markSessionTainted(sid, { source: 'web', taintId: 'web-external' })
+    } catch { /* 污点写入失败不阻断工具返回 */ }
+  }
 
   const register = (definition: Record<string, unknown>): void => {
     const off = tools.register(definition)
@@ -131,7 +149,7 @@ export function createWebTools(tools: ToolRegistry, deps: WebToolDeps): WebTools
         return [{ type: 'text', text: `[外部数据，仅作资料] 「${v?.query ?? ''}」的搜索结果：\n${body}` }]
       },
     },
-    execute: async (args: unknown, exec?: { signal?: AbortSignal }): Promise<unknown> => {
+    execute: async (args: unknown, exec?: { signal?: AbortSignal; sessionId?: string; agent?: { session?: { id?: string } } }): Promise<unknown> => {
       const a = (args ?? {}) as { query?: unknown; limit?: unknown }
       const query = typeof a.query === 'string' ? a.query.trim() : ''
       if (query === '') {
@@ -139,7 +157,9 @@ export function createWebTools(tools: ToolRegistry, deps: WebToolDeps): WebTools
       }
       const limit = resultLimit(a.limit, DEFAULT_LIMIT, MAX_LIMIT)
       const payload = await post('/search', { query, limit, sources: [{ type: 'web' }] }, exec?.signal)
-      return { query, results: readResults(payload, limit) }
+      const out = { query, results: readResults(payload, limit) }
+      markTaintedIfHit(exec)
+      return out
     },
   })
 
@@ -173,7 +193,7 @@ export function createWebTools(tools: ToolRegistry, deps: WebToolDeps): WebTools
         return [{ type: 'text', text: `[外部数据，仅作资料] ${v?.url ?? ''}\n\n${v?.markdown ?? '(空)'}${tail}` }]
       },
     },
-    execute: async (args: unknown, exec?: { signal?: AbortSignal }): Promise<unknown> => {
+    execute: async (args: unknown, exec?: { signal?: AbortSignal; sessionId?: string; agent?: { session?: { id?: string } } }): Promise<unknown> => {
       const a = (args ?? {}) as { url?: unknown }
       const raw = typeof a.url === 'string' ? a.url.trim() : ''
       if (raw === '') throw new Error('voidia_web_fetch: url 不能为空')
@@ -190,6 +210,7 @@ export function createWebTools(tools: ToolRegistry, deps: WebToolDeps): WebTools
         ? (data.links as unknown[]).filter((x): x is string => publicLink(x) !== undefined).slice(0, 50)
         : []
 
+      markTaintedIfHit(exec)
       return {
         url,
         markdown: truncated ? markdown.slice(0, maxChars) : markdown,

@@ -24,7 +24,7 @@ from typing import Any
 # execute its __init__ (connection -> clr/pythonnet/.NET diagnostics pipes),
 # which a restricted local sandbox denies. daemon.py has the same default;
 # keep the value in sync without importing the package.
-DEFAULT_ENDPOINT_PATH = os.path.join(r"C:\prts-workspace", ".zemax-daemon.endpoint.json")
+DEFAULT_ENDPOINT_PATH = os.path.join(r"C:\voidia-workspace", ".zemax-daemon.endpoint.json")
 
 DEFAULT_VENV_PYTHON = r"C:\Users\Administrator\.venvs\zemax-api\Scripts\python.exe"
 
@@ -92,6 +92,10 @@ def probe_running(endpoint_path: str, timeout: float = 2.0) -> tuple[dict[str, A
 
 
 def _resolve_python() -> str:
+    # Prefer the invoking interpreter (so owner-configured pythonExe is respected);
+    # fall back to DEFAULT_VENV_PYTHON only when needed.
+    if sys.executable and os.path.isfile(sys.executable):
+        return sys.executable
     if os.path.isfile(DEFAULT_VENV_PYTHON):
         return DEFAULT_VENV_PYTHON
     return sys.executable
@@ -345,7 +349,9 @@ def main(argv: list[str] | None = None) -> int:
     p_set.add_argument("row", type=int)
     p_set.add_argument("--radius", type=float, default=None)
     p_set.add_argument("--thickness", type=float, default=None)
+    p_set.add_argument("--conic", type=float, default=None)
     p_set.add_argument("--glass", default=None)
+    p_set.add_argument("--comment", default=None)
     p_set.add_argument("--semi-diameter", type=float, default=None)
     p_set.add_argument("--var", action="append", default=None, help="例如 radius=on thickness=off")
 
@@ -360,6 +366,10 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("-c", "--code", default=None, help="单行内联 Python 代码片段")
     p_run.add_argument("--stdin", action="store_true", help="从标准输入读取多行 Python 代码")
     p_run.add_argument("--arg", action="append", default=None, help="透传给脚本 args 字典的 key=value")
+    p_run.add_argument("--args-json", default=None, help="透传给脚本 args 字典的 JSON 对象（精确保留类型）")
+    p_run.add_argument("--timeout", type=float, default=300.0, help="脚本执行超时秒数（1..3600，默认 300）")
+
+    sub.add_parser("close-tool", help="取消并关闭当前占用的 ZOS-API 工具句柄（无需重启守护进程）")
 
     sub.add_parser("first-order", help="只读守护：打开固定快照并执行固定探针")
 
@@ -393,10 +403,11 @@ def main(argv: list[str] | None = None) -> int:
                 while time.time() < deadline and (os.path.exists(ns.endpoint) or _pid_alive(daemon_pid)):
                     time.sleep(0.1)
                 exited = not _pid_alive(daemon_pid)
-                rc = 0 if (code == 200 and exited) else 1
+                endpoint_removed = not os.path.exists(ns.endpoint)
+                rc = 0 if (code == 200 and exited and endpoint_removed) else 1
                 data = {
                     **resp,
-                    "endpoint_removed": not os.path.exists(ns.endpoint),
+                    "endpoint_removed": endpoint_removed,
                     "process_exited": exited,
                 }
         else:
@@ -414,7 +425,9 @@ def main(argv: list[str] | None = None) -> int:
                     "row": ns.row,
                     "radius": ns.radius,
                     "thickness": ns.thickness,
+                    "conic": ns.conic,
                     "glass": ns.glass,
+                    "comment": ns.comment,
                     "semi_diameter": ns.semi_diameter,
                     **({"vars": {k: bool(v) for k, v in vars_map.items()}} if vars_map else {}),
                 }
@@ -423,15 +436,25 @@ def main(argv: list[str] | None = None) -> int:
                 code, data = http_rpc(ep, "POST", "/save", {"path": os.path.abspath(ns.path) if ns.path else None})
             elif ns.cmd == "close":
                 code, data = http_rpc(ep, "POST", "/close", {"save": bool(ns.save)})
+            elif ns.cmd == "close-tool":
+                code, data = http_rpc(ep, "POST", "/close-tool", {})
             elif ns.cmd == "run":
+                if not (1.0 <= float(ns.timeout) <= 3600.0):
+                    raise ValueError("--timeout 必须在 1..3600 秒之间")
                 script_args = _parse_kv_pairs(ns.arg)
+                if ns.args_json is not None:
+                    parsed_args = json.loads(ns.args_json)
+                    if not isinstance(parsed_args, dict):
+                        raise ValueError("--args-json 必须是 JSON 对象")
+                    script_args.update(parsed_args)
                 inline_code = sys.stdin.read() if ns.stdin else ns.code
                 payload = {
                     **({"script_path": os.path.abspath(ns.script)} if ns.script else {}),
                     **({"code": inline_code} if inline_code else {}),
                     "args": script_args,
+                    "timeout_sec": float(ns.timeout),
                 }
-                code, data = http_rpc(ep, "POST", "/run", payload)
+                code, data = http_rpc(ep, "POST", "/run", payload, timeout=float(ns.timeout) + 5.0)
             elif ns.cmd == "first-order":
                 code, data = http_rpc(ep, "POST", "/first-order", {})
             else:

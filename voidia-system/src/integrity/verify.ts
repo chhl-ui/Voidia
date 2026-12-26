@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
-import { sha256hex } from '../chain/index.ts'
+import type { DatabaseSync } from 'node:sqlite'
+import { openReadOnlyDb, sha256hex } from '../chain/index.ts'
 import { IntegrityError } from './errors.ts'
 import type { IntegrityCode } from './errors.ts'
 import type { Manifest } from './manifest.ts'
@@ -15,8 +15,8 @@ type Failure = { code: IntegrityCode; detail: string }
 function anchoredSha(dbPath: string): string | null {
   let db: DatabaseSync | undefined
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true })
-    db.exec('PRAGMA busy_timeout = 5000')
+    db = openReadOnlyDb(dbPath)
+    if (db === undefined) return null
     const row = db.prepare(
       `SELECT payload_json FROM audit_events WHERE kind = 'integrity.manifest-updated' ORDER BY seq DESC LIMIT 1`,
     ).get() as { payload_json: string } | undefined

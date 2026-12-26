@@ -139,6 +139,9 @@ export type QueryWhat =
   | 'snapshots'
   | 'context.xray'
   | 'provenance'
+  | 'policy.effective'
+  | 'grants'
+  | 'tools.catalog'
 
 export interface QueryArgs {
   /** `what='memory'` 必填、`what='kb'` 可选：检索词。 */
@@ -226,6 +229,10 @@ export type OwnerMutateOp =
   | 'mcp.remove'
   | 'mcp.add-preset'
   | 'workspace.undo'
+  | 'policy.mode'
+  | 'grant.issue'
+  | 'grant.revoke'
+  | 'permissions.update'
 
 /**
  * 语音插件 Barge-in 打断请求（ADR-16 / P3-c）：

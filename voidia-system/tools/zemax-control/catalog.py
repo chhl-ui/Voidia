@@ -14,6 +14,10 @@ class LensCatalogTool:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenLensCatalogs()
+        if self.tool is None:
+            cur = getattr(system.tools, "CurrentTool", None)
+            holder = f"（当前占用 CurrentTool={cur.GetType().Name if cur is not None else 'None'}）" if cur is not None else ""
+            raise CatalogError(f"OpenLensCatalogs 返回 None{holder}，请先 Close() / close-tool 或 release 后重试")
         self._tool_type = self.tool.GetType()
 
     @property
@@ -25,42 +29,21 @@ class LensCatalogTool:
         return self.tool.Status
 
     def get_catalogs(self):
-        """获取目录列表"""
+        """获取供应商/目录列表（ZOS-API: GetAllVendors）"""
         try:
-            return self.tool.GetCatalogs()
+            return list(self.tool.GetAllVendors())
         except Exception as e:
             raise CatalogError(f"获取目录失败: {e}")
 
     def search_lens(self, name=""):
-        """
-        搜索镜头
-
-        Args:
-            name: 镜头名称
-
-        Returns:
-            搜索结果
-        """
-        try:
-            return self.tool.Search(name)
-        except Exception as e:
-            raise CatalogError(f"搜索镜头失败: {e}")
+        raise CatalogError(
+            "ZOS-API ILensCatalogs 无 Search()；请设置 tool.SelectedVendor 后调用 RunAndWaitForCompletion() 并遍历 tool.MatchingLenses / tool.GetResult(i)"
+        )
 
     def load_lens(self, catalog_name, lens_name):
-        """
-        加载镜头到系统
-
-        Args:
-            catalog_name: 目录名
-            lens_name: 镜头名
-
-        Returns:
-            是否成功
-        """
-        try:
-            return self.tool.LoadLens(catalog_name, lens_name)
-        except Exception as e:
-            raise CatalogError(f"加载镜头失败: {e}")
+        raise CatalogError(
+            "ZOS-API ILensCatalogs 无 LoadLens()；请通过 tool.GetResult(i).LoadLens() 加载选定镜头"
+        )
 
     def run(self, wait=True):
         """执行"""
@@ -86,6 +69,10 @@ class MaterialCatalogTool:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenMaterialsCatalog()
+        if self.tool is None:
+            cur = getattr(system.tools, "CurrentTool", None)
+            holder = f"（当前占用 CurrentTool={cur.GetType().Name if cur is not None else 'None'}）" if cur is not None else ""
+            raise CatalogError(f"OpenMaterialsCatalog 返回 None{holder}，请先 Close() / close-tool 或 release 后重试")
         self._tool_type = self.tool.GetType()
 
     @property
@@ -97,24 +84,18 @@ class MaterialCatalogTool:
         return self.tool.Status
 
     def get_materials(self):
-        """获取材料列表"""
+        """获取材料列表（ZOS-API: GetAllMaterials）"""
         try:
-            return self.tool.GetMaterials()
+            return list(self.tool.GetAllMaterials())
         except Exception as e:
             raise CatalogError(f"获取材料失败: {e}")
 
     def search_material(self, name=""):
-        """
-        搜索材料
-
-        Args:
-            name: 材料名称
-
-        Returns:
-            搜索结果
-        """
+        """按名称子串过滤当前材料目录"""
         try:
-            return self.tool.Search(name)
+            q = (name or "").lower()
+            mats = list(self.tool.GetAllMaterials())
+            return [m for m in mats if q in str(m).lower()]
         except Exception as e:
             raise CatalogError(f"搜索材料失败: {e}")
 

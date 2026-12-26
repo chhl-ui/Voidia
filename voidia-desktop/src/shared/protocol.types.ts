@@ -32,6 +32,9 @@ export const QUERY_WHAT = [
   'snapshots',
   'context.xray',
   'provenance',
+  'policy.effective',
+  'grants',
+  'tools.catalog',
 ] as const
 export type QueryWhat = (typeof QUERY_WHAT)[number]
 
@@ -102,5 +105,9 @@ export const OWNER_MUTATE_OP = [
   'mcp.remove',
   'mcp.add-preset',
   'workspace.undo',
+  'policy.mode',
+  'grant.issue',
+  'grant.revoke',
+  'permissions.update',
 ] as const
 export type OwnerMutateOp = (typeof OWNER_MUTATE_OP)[number]

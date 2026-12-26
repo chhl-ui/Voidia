@@ -1,6 +1,8 @@
 # prts-ui-design
 
-本仓（prts-desktop）做界面/样式/视觉改版时加载。
+> **历史技能（仅限旧渲染层）**：当前默认桌面是 `src/renderer/` 的 React 工作台，设计令牌与组件见根目录 [DESIGN.md](../../../DESIGN.md) 与 [desktop-workspace.md](../../../docs/m4/desktop-workspace.md)。本技能只适用于已冻结的旧主题/旧渲染层（`renderer/themes/`、`renderer/workbench/`、`renderer/pixel/`）。
+
+本仓（voidia-desktop）做旧主题/旧渲染层样式改版时加载。
 
 ## 主题结构
 

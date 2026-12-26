@@ -30,6 +30,7 @@ const OS_SERIAL_FILES = new Set([
   'test/sandbox/mode-flag.test.ts',
   'test/sandbox/profile-isolation.test.ts',
   'test/sandbox/runner.test.ts',
+  'test/sandbox/stage0-isolation.test.ts',
   'test/sandbox/workspace-acl.test.ts',
   'test/spill/live-wiring.test.ts',
 ])

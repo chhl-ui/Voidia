@@ -11,14 +11,21 @@
  * command, endpoint, timeout or actor from the model. Adding an operation is a
  * product-code change with its own tests.
  */
-import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { isWithin, realpathBestEffort } from '../../authority/index.ts'
-import { listOpticStudioPids, spawnZemaxCli, type ZemaxCliResult } from '../tools/zemax-host-exec.ts'
+import { listDescendantOpticStudioPids, listOpticStudioPids, spawnZemaxCli, type ZemaxCliResult } from '../tools/zemax-host-exec.ts'
 import { buildFirstOrderReport } from './zemax-first-order-report.ts'
-import { fail, sanitizeError, sha256File } from './zemax-readonly-shared.ts'
+import {
+  buildZemaxChildEnv,
+  createSessionSerialQueue,
+  endpointForSession,
+  fail,
+  formatZemaxCliFailure,
+  sanitizeError,
+  sha256File,
+  verifyTrustedAdapterDir,
+} from './zemax-readonly-shared.ts'
 import type { ZemaxReadonlyConfig } from './zemax-readonly-config.ts'
 export { ZEMAX_READONLY_CONFIG_FILE, loadZemaxReadonlyConfig, parseZemaxReadonlyConfig, readZemaxReadonlyConfig, isProtectedZemaxPath, resolveZemaxConfigPath } from './zemax-readonly-config.ts'
 export type { ZemaxReadonlyConfig, ZemaxReadonlyConfigLoad } from './zemax-readonly-config.ts'
@@ -76,9 +83,9 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
     if (isWithin(real, realWorkspace)) fail(`config.${field} is inside the model-writable workspace`)
     if (!existsSync(real)) fail(`trusted ${field} missing`)
   }
-  if (!existsSync(config.pythonExe)) fail('trusted Python missing')
   if (sha256File(realpathBestEffort(config.cliPath)) !== config.cliSha256) fail('trusted CLI hash mismatch')
   if (sha256File(realpathBestEffort(config.probeScript)) !== config.probeSha256) fail('trusted probe hash mismatch')
+  verifyTrustedAdapterDir(config.cliPath, config.cliSha256, realWorkspace, fail)
   if (!existsSync(config.sourceLens)) fail('source lens missing')
   if (!lstatSync(config.sourceLens).isFile() || lstatSync(config.sourceLens).isSymbolicLink()) fail('source lens must be a regular non-symlink file')
   if (sha256File(config.sourceLens) !== config.lensSha256) fail('source lens hash mismatch at startup')
@@ -89,53 +96,23 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
   const snapshotPath = join(snapshotDir, `${config.lensSha256}.zmx`)
   const active = new Map<string, { endpoint: string; started: boolean; opticPids: number[] }>()
   const listPids = deps.listOpticStudioPids ?? listOpticStudioPids
+  const useDescendantLookup = deps.listOpticStudioPids === undefined
+  const withSessionLock = createSessionSerialQueue()
   let frozenSnapshot: { size: number; mtimeMs: number } | undefined
   let closedReason: string | undefined
 
-  const env = (): NodeJS.ProcessEnv => {
-    const win = process.env.SystemRoot || 'C:\\Windows'
-    // ANSYS' license client keeps a log file open under TEMP after the ZOS
-    // application exits. Do not point TEMP at this run's evidence directory
-    // (it would block cleanup even after the daemon/OpticStudio PIDs exit).
-    const tmp = process.env.TEMP || process.env.TMP || join(win, 'Temp')
-    // Explicit allow-list: never inherit model-provider credentials. The
-    // ANSYS license variables are non-secret licence lookup settings needed
-    // by OpticStudio's ZOS-API initializer in a clean child environment.
-    const allow = [
-      'SystemRoot', 'WINDIR', 'SystemDrive', 'COMSPEC', 'USERPROFILE', 'USERNAME', 'USERDOMAIN',
-      'HOMEDRIVE', 'HOMEPATH', 'LOCALAPPDATA', 'APPDATA', 'PROGRAMDATA', 'PROGRAMFILES',
-      'PROGRAMFILES(X86)', 'COMMONPROGRAMFILES', 'COMMONPROGRAMFILES(X86)', 'COMMONPROGRAMW6432',
-      'PROGRAMW6432', 'ALLUSERSPROFILE', 'COMPUTERNAME', 'NUMBER_OF_PROCESSORS',
-      'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'OS', 'PATHEXT', 'PSModulePath',
-      'ANSYS261_DIR', 'ANSYSLIC_DIR', 'ANSYSLMD_LICENSE_FILE',
-    ]
-    const out: NodeJS.ProcessEnv = {}
-    for (const k of allow) if (process.env[k] !== undefined) out[k] = process.env[k]
-    return {
-      ...out,
-      SystemRoot: win, WINDIR: win, SystemDrive: process.env.SystemDrive || 'C:',
-      COMSPEC: process.env.COMSPEC || join(win, 'System32', 'cmd.exe'),
-      USERPROFILE: process.env.USERPROFILE || homedir(),
-      PATHEXT: process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD',
-      NUMBER_OF_PROCESSORS: process.env.NUMBER_OF_PROCESSORS || '1',
-      PROCESSOR_ARCHITECTURE: process.env.PROCESSOR_ARCHITECTURE || 'AMD64',
-      PATH: `${dirname(config.pythonExe)};${join(win, 'System32')}`,
-      TEMP: tmp, TMP: tmp,
-      PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
-    }
-  }
+  const env = (): NodeJS.ProcessEnv => buildZemaxChildEnv(config.pythonExe)
 
   const run = deps.runCli ?? spawnZemaxCli
 
   async function cli(args: readonly string[], timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
     const r = await run(config.pythonExe, [config.cliPath, ...args], { signal, timeoutMs, env: env() })
-    if (r.status !== 0) fail(`CLI exit ${r.status ?? 'signal'}: ${sanitizeError(r.stderr || r.stdout)}`)
+    if (r.status !== 0) fail(formatZemaxCliFailure(r.status, r.stderr, r.stdout))
     return parseJson(r.stdout)
   }
 
   function endpointFor(sessionId: string): string {
-    const id = createHash('sha256').update(sessionId).digest('hex').slice(0, 24)
-    return join(sessionsDir, id, 'endpoint.json')
+    return endpointForSession(sessionsDir, sessionId)
   }
 
   function snapshot(): string {
@@ -181,10 +158,16 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
         '--idle-timeout', String(config.idleTimeoutSec), '--timeout', '90',
         '--readonly', '--readonly-snapshot', snapshotPathForStart, '--readonly-probe', config.probeScript,
       ], 120_000, signal)
-      const o = out as { ok?: unknown }
+      const o = out as { ok?: unknown; health?: { pid?: unknown } }
       if (o.ok !== true) fail('daemon start not ok')
       a.started = true
-      a.opticPids = [...new Set([...a.opticPids, ...listPids().filter((pid) => !pidsBefore.has(pid))])]
+      const dpid = typeof o.health?.pid === 'number' && Number.isInteger(o.health.pid) ? o.health.pid : undefined
+      const descendants = useDescendantLookup && dpid !== undefined ? listDescendantOpticStudioPids(dpid) : undefined
+      if (descendants !== undefined) {
+        a.opticPids = [...new Set(descendants)]
+      } else {
+        a.opticPids = [...new Set([...a.opticPids, ...listPids().filter((pid) => !pidsBefore.has(pid))])]
+      }
       return endpoint
     } catch (error) {
       // A failed/aborted start can still have launched OpticStudio or published
@@ -243,7 +226,7 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
     }
   }
 
-  async function execute(args: Record<string, unknown>, ctx: { sessionId: string; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> {
+  async function executeUnlocked(args: Record<string, unknown>, ctx: { sessionId: string; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> {
     const keys = Object.keys(args ?? {})
     if (keys.length !== 1 || keys[0] !== 'op' || typeof args.op !== 'string' || !OPS.includes(args.op as ZemaxOp)) {
       return { content: 'zemax_readonly: only {"op":"status"|"first_order"|"release"} is accepted; paths, scripts, commands and endpoints are not accepted', isError: true }
@@ -272,6 +255,10 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
     }
   }
 
+  async function execute(args: Record<string, unknown>, ctx: { sessionId: string; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> {
+    return withSessionLock(ctx.sessionId, () => executeUnlocked(args, ctx))
+  }
+
   const tool: ZemaxReadonlyTool = {
     name: ZEMAX_READONLY_TOOL_NAME,
     description:
@@ -290,11 +277,15 @@ export function createZemaxReadonlyTool(deps: ZemaxReadonlyDeps): ZemaxReadonlyH
   return {
     tool,
     async clearSession(sessionId) {
-      try { await release(sessionId) } catch (err) { if (closedReason === undefined) closedReason = sanitizeError(err) }
+      await withSessionLock(sessionId, async () => {
+        try { await release(sessionId) } catch (err) { if (closedReason === undefined) closedReason = sanitizeError(err) }
+      })
     },
     async dispose() {
       for (const id of [...active.keys()]) {
-        try { await release(id) } catch (err) { if (closedReason === undefined) closedReason = sanitizeError(err) }
+        await withSessionLock(id, async () => {
+          try { await release(id) } catch (err) { if (closedReason === undefined) closedReason = sanitizeError(err) }
+        })
       }
     },
   }

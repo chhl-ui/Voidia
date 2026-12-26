@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type { ChainVerifyResult } from '../chain/index.ts'
 import { applyEvent } from '../ledger/fold.ts'
 import {
@@ -160,9 +161,8 @@ function matches(db: DatabaseSync, replay: DatabaseSync, spec: ProjectionSpec): 
  * 与源库全部 7 张投影表按确定性顺序做语义比对（JSON 列按解析后深相等比较），不写源库。
  */
 export function verifyLedgerForStartup(db: DatabaseSync, problems: string[]): ChainVerifyResult {
-  const replay = new DatabaseSync(':memory:')
+  const replay = openSqliteDb(':memory:')
   try {
-    replay.exec('PRAGMA foreign_keys = ON')
     replay.exec(SCHEMA)
     ensureEvidenceReproColumn(replay)
     ensureTasksReviewColumn(replay)

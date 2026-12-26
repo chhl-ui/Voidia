@@ -13,24 +13,19 @@ import type { SkillSnapshot } from '../../skills/index.ts'
 import type {
   OwnerMutateRequest,
   OwnerMutateResultPush,
-  StatePatchDomain,
 } from '../owner-protocol.ts'
 import { ownerMutateResultPush } from '../owner-protocol.ts'
 import { listSessions } from '../cognition/session-table.ts'
 import { parsePruneDays, resolveRetentionDays, summarizeSessions } from '../cognition/session-retention.ts'
 import { mutateError, optionalStr, requireStr, resolveRevision } from './owner-mutate-args.ts'
 import { purgeOwnerSessions } from './owner-purge.ts'
-import type { OwnerMutateDeps } from './owner-mutate-types.ts'
+import type { OwnerMutateCommit, OwnerMutateDeps } from './owner-mutate-types.ts'
+import { policyModePayloadForSandboxMode } from '../native/policy-mode.ts'
+import { handleOwnerMutatePolicy } from './owner-mutate-policy.ts'
+
+export type { OwnerMutateCommit } from './owner-mutate-types.ts'
 
 const OWNER = { kind: 'owner' } as const
-
-export type OwnerMutateCommit = (
-  req: OwnerMutateRequest,
-  domain: StatePatchDomain,
-  patch: unknown,
-  data: unknown,
-  receipt: string,
-) => OwnerMutateResultPush
 
 const SANDBOX_MODE_ALIAS: Record<string, 'read-only' | 'workspace-write' | 'danger-full-access'> = {
   view: 'read-only',
@@ -90,6 +85,9 @@ export async function handleOwnerMutateExtra(
       const ledger = deps.ledger
       if (ledger === undefined) throw mutateError('unavailable', '未配置任务账本')
       const sid = deps.currentSessionId()
+      if (args.sessionId !== undefined && args.sessionId !== sid) {
+        throw mutateError('conflict', '当前会话已切换，请重新确认草稿')
+      }
       const explicit = optionalStr(args, 'taskId')
       const pointed = explicit ?? (sid === '' ? undefined : deps.draftTaskForSession?.(sid))
       if (pointed === undefined || pointed === '') {
@@ -200,7 +198,7 @@ export async function handleOwnerMutateExtra(
       if (mode === undefined) throw mutateError('bad-request', `未知沙箱档位 ${rawMode}；用法：/sandbox <view|edit|full>`)
       const session = deps.agents?.get?.(sid)?.session
       if (session?.append === undefined) throw mutateError('unavailable', '当前会话不支持切换沙箱档位（无活跃会话对象）')
-      session.append('sandbox/mode', { mode })
+      session.append('policyMode', policyModePayloadForSandboxMode(mode))
       const payload = { sessionId: sid, mode }
       return commit(req, 'security', payload, payload, `会话 ${sid} 沙箱档位已切到 ${mode}（fs 工具立即生效）`)
     }
@@ -330,6 +328,6 @@ export async function handleOwnerMutateExtra(
       return commit(req, 'memory', { count: plan.count }, plan, `按 ${parsed.days} 天保留期清理：删成 ${plan.count} 个会话`)
     }
     default:
-      return undefined
+      return await handleOwnerMutatePolicy(req, args, deps, commit as never)
   }
 }

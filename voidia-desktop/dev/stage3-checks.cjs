@@ -19,10 +19,11 @@ if (!process.argv.includes('--inner')) {
       timeout: 45000,
     })
     if (res.error) throw res.error
-    process.exit(res.status ?? 1)
+    process.exitCode = res.status ?? 1
   } finally {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
+  return
 }
 
 const { app } = require('electron')
@@ -279,14 +280,18 @@ server.listen(pipe, () => {
         await wait("document.querySelector('[data-testid=\"workspace-drift-card\"]')?.textContent.includes('已继承')")
         console.log('PASS • workspace-drift 3-way card handles non-Git disable + adopt-current')
 
-        // 2. Open SynapseCanvas, collapse chat column & zoom out to detail floor (~0.65 >= 0.55) so all 3 lanes + exploration subgraph stay visible in detail mode
+        // 2. Auto-fit depends on window size. Step down to the last detail scale, keeping all lanes in view.
         await js("document.querySelector('button[aria-label=\"收起对话\"]').click()")
         await js("document.querySelector('button[aria-label=\"神经画布\"]').click()")
         await wait("!!document.querySelector('.syn-card[data-node-id=\"art:metrics\"][data-stale=\"true\"]')")
-        await js(`{
-          const zoomOut = document.querySelector('.syn-zoom-float button');
-          for (let i = 0; i < 2; i++) zoomOut.click();
-        }`)
+        for (let step = 0; step < 6; step++) {
+          const percent = await js("parseInt(document.querySelector('.syn-zoom-float span').textContent, 10)")
+          if (percent <= 55) break
+          await js("document.querySelector('.syn-zoom-float button[aria-label=缩小]').click()")
+          await wait(`parseInt(document.querySelector('.syn-zoom-float span').textContent, 10) < ${percent}`)
+        }
+        assert.equal(await js("document.querySelector('.syn-zoom-float span').textContent"), '55%')
+        assert.equal(await js("document.querySelector('.syn-root').dataset.synapseMode"), 'detail')
         await wait("!!document.querySelector('.syn-card[data-exp-kind=\"branch\"]')")
         await wait("document.querySelector('.syn-card[data-exp-kind=\"tombstone\"]')?.textContent.includes('Attempted ZnS coating')")
         await wait("document.querySelector('.syn-card[data-exp-kind=\"blackboard\"]')?.textContent.includes('MgF2 shows R=1.1%')")

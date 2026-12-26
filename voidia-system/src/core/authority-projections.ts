@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
 import { SCHEMA, verifyAuditChainView } from '../audit/audit.ts'
 import { applyAuditEvent } from '../audit/fold.ts'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type { ChainVerifyResult } from '../chain/index.ts'
 
 const projections = [
@@ -24,8 +25,13 @@ function matches(db: DatabaseSync, replay: DatabaseSync, [table, key, required]:
   const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name)
   if (!required.every(col => columns.includes(col))) return false
   // 对齐 AuditLog.listGrants 对旧库的只读解释，不在 K5 执行迁移。
-  const legacy = table === 'audit_grants' && !columns.includes('session_id')
-  const actual = db.prepare(`SELECT *${legacy ? ', NULL AS session_id' : ''} FROM ${table} ORDER BY ${key}`).iterate()
+  const legacySelect = table === 'audit_grants'
+    ? [
+        ...(columns.includes('session_id') ? [] : ['NULL AS session_id']),
+        ...(columns.includes('origin') ? [] : ['NULL AS origin']),
+      ]
+    : []
+  const actual = db.prepare(`SELECT *${legacySelect.length === 0 ? '' : `, ${legacySelect.join(', ')}`} FROM ${table} ORDER BY ${key}`).iterate()
   try {
     for (const row of replay.prepare(`SELECT * FROM ${table} ORDER BY ${key}`).iterate()) {
       if (!isDeepStrictEqual(actual.next().value, row)) return false
@@ -41,7 +47,7 @@ function matches(db: DatabaseSync, replay: DatabaseSync, [table, key, required]:
  * 不写源库，不再读一遍审计历史，也不把会话或授权内容带入诊断。
  */
 export function verifyAuditForStartup(db: DatabaseSync, problems: string[]): ChainVerifyResult {
-  const replay = new DatabaseSync(':memory:')
+  const replay = openSqliteDb(':memory:')
   try {
     replay.exec(SCHEMA)
     let failedAt: number | undefined

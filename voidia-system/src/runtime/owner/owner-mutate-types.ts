@@ -25,7 +25,15 @@ import type { McpRuntimeHandle } from '../boot/mcp-wiring.ts'
 import type { PersonaChannelSwitchResult } from './persona-channels.ts'
 import type { WakeClock } from '../cognition/wake-clock.ts'
 import type { CleanVerifyOwnerOutcome } from '../workers/owner-clean-verify.ts'
-import type { StatePatchDomain } from '../owner-protocol.ts'
+import type { OwnerMutateRequest, OwnerMutateResultPush, StatePatchDomain } from '../owner-protocol.ts'
+
+export type OwnerMutateCommit = (
+  req: OwnerMutateRequest,
+  domain: StatePatchDomain,
+  patch: unknown,
+  data: unknown,
+  receipt: string,
+) => OwnerMutateResultPush
 
 export interface OwnerMutateAgentRegistry {
   list?(): Array<{ session?: { id?: string } }>

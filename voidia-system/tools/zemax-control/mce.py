@@ -19,119 +19,72 @@ class MultiConfigEditor:
     @property
     def config_count(self):
         """配置数量"""
-        return self.mce.NumberOfRows
+        return self.mce.NumberOfConfigurations
+
+    @property
+    def operand_count(self):
+        """多配置操作数数量"""
+        return self.mce.NumberOfOperands
+
+    def get_operand(self, index):
+        """获取指定行操作数（1 基）"""
+        try:
+            op = self.mce.GetOperandAt(index)
+            return {"index": index, "type": str(getattr(op, "TypeName", None) or getattr(op, "Type", ""))}
+        except Exception as e:
+            raise MultiConfigError(f"获取操作数失败: {e}")
 
     def get_config(self, index):
-        """
-        获取配置
-
-        Args:
-            index: 配置索引
-
-        Returns:
-            配置信息
-        """
-        try:
-            config = self.mce.GetConfig(index)
-            return {
-                "index": index,
-                "name": config.Name,
-                "active": config.Active,
-            }
-        except Exception as e:
-            raise MultiConfigError(f"获取配置失败: {e}")
+        raise MultiConfigError(
+            "ZOS-API IMultiConfigEditor 无 GetConfig()；请使用 get_operand(row) 或直接访问 system.mce.GetOperandAt(row).GetOperandCell(config_index)"
+        )
 
     def set_config_active(self, index, active=True):
-        """
-        设置活动配置
+        raise MultiConfigError(
+            "ZOS-API IMultiConfigEditor 无 Config.Active；请直接调用 system.mce.SetCurrentConfiguration(config_index)"
+        )
 
-        Args:
-            index: 配置索引
-            active: 是否活动
-
-        Returns:
-            是否成功
-        """
-        try:
-            config = self.mce.GetConfig(index)
-            config.Active = active
-            return True
-        except Exception as e:
-            raise MultiConfigError(f"设置活动配置失败: {e}")
-
-    def add_config(self):
+    def add_config(self, with_pickups=False):
         """
         添加配置
 
         Returns:
-            新配置索引
+            新配置数量
         """
         try:
-            self.mce.AddConfig()
-            return self.config_count - 1
+            self.mce.AddConfiguration(bool(with_pickups))
+            return int(self.config_count)
         except Exception as e:
             raise MultiConfigError(f"添加配置失败: {e}")
 
     def delete_config(self, index):
         """
-        删除配置
+        删除配置（1 基）
 
         Args:
-            index: 配置索引
+            index: 配置行号
 
         Returns:
             是否成功
         """
         try:
-            self.mce.DeleteConfig(index)
-            return True
+            return bool(self.mce.DeleteConfiguration(index))
         except Exception as e:
             raise MultiConfigError(f"删除配置失败: {e}")
 
     def set_config_value(self, config_index, surface_num, parameter, value):
-        """
-        设置配置值
-
-        Args:
-            config_index: 配置索引
-            surface_num: 面号
-            parameter: 参数名
-            value: 值
-
-        Returns:
-            是否成功
-        """
-        try:
-            config = self.mce.GetConfig(config_index)
-            config.SetSurfaceValue(surface_num, parameter, value)
-            return True
-        except Exception as e:
-            raise MultiConfigError(f"设置配置值失败: {e}")
+        raise MultiConfigError(
+            "ZOS-API IMultiConfigEditor 无 SetSurfaceValue()；请使用 system.mce.GetOperandAt(row).GetOperandCell(config_index).DoubleValue"
+        )
 
     def get_config_value(self, config_index, surface_num, parameter):
-        """
-        获取配置值
-
-        Args:
-            config_index: 配置索引
-            surface_num: 面号
-            parameter: 参数名
-
-        Returns:
-            参数值
-        """
-        try:
-            config = self.mce.GetConfig(config_index)
-            return config.GetSurfaceValue(surface_num, parameter)
-        except Exception as e:
-            raise MultiConfigError(f"获取配置值失败: {e}")
+        raise MultiConfigError(
+            "ZOS-API IMultiConfigEditor 无 GetSurfaceValue()；请使用 system.mce.GetOperandAt(row).GetOperandCell(config_index).DoubleValue"
+        )
 
     def close(self):
-        """关闭编辑器"""
-        try:
-            self.mce.Close()
-        except:
-            pass
+        """MCE 在 ZOS-API 中无 Close 方法（保留空实现兼容 finally 调用）"""
+        return None
 
 
 class MultiConfigManager:

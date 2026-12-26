@@ -12,13 +12,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createAppContainer } from '../../src/sandbox/appcontainer.ts'
+import { resolveVoidiaDir } from '../../src/core/env-compat.ts'
 
 const CMD = 'C:\\Windows\\System32\\cmd.exe'
-const KEY = 'C:\\prts-data\\secrets\\deepseek.key'
+const KEY = join(resolveVoidiaDir('data'), 'secrets', 'deepseek.key')
 
 /** exit 10 = 读到了；exit 20 = 读不到。用退出码而不是输出，免掉 stdio 捕获。 */
 const PROBE = `type ${KEY} >nul 2>&1 && exit 10 || exit 20`
@@ -64,7 +65,7 @@ test('AppContainer: 授权后的工作区可读写，dispose 撤销授权', { ti
   const box = await createAppContainer({ name, workspace: ws })
 
   try {
-    // 在工作区内建文件：能写才说明 (RX,W) 授权生效，而不是「什么都没权限」。
+    // 在工作区内建文件：能写才说明可写档授权生效，而不是「什么都没权限」。
     const w = box.spawn({ command: CMD, args: ['/c', `echo hi> "${target}"`] })
     await w.wait()
     assert.equal(existsSync(target), true, '子进程没能在已授权的工作区里写文件')
@@ -109,6 +110,47 @@ test('AppContainer: 大输出不触发管道死锁', { timeout: 180000 }, async 
     const r = await child.wait()
     assert.equal(r.exitCode, 0, `大输出导致非零退出 ${r.exitCode}`)
     assert.ok(r.output.length > 150_000, `输出被截断，实际 ${r.output.length} 字节——疑似管道死锁或读提前结束`)
+  } finally {
+    await box.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+const PWSH = process.env.VOIDIA_PWSH ?? 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'
+
+test('AppContainer: 可写档能用管道删除与移动工作区内文件', {
+  timeout: 180000,
+  skip: existsSync(PWSH) ? false : `未找到 ${PWSH}（用 VOIDIA_PWSH 指定）`,
+}, async () => {
+  // 必须用 C:\ 浅层路径：%TEMP% 在祖先链上对 AppContainer 不可 traverse，
+  // 实测即使授 FullControl，Delete/Move 也照样 Access denied（权限本身没问题）。
+  // 2026-12-22 现场：只授 (RX,W) 时模型把文件复制到新目录后删不掉原件，只能留残件。
+  // 用管道传 FileInfo（Get-ChildItem | Remove-Item）：PS7 对字符串路径会规范化探查
+  // 档案根 C:\，AppContainer 读不到 C:\ 时反而报 'C:\' is denied（与授权无关）。
+  const ws = join('C:\\', `voidia-ac-del-${process.pid}-${Date.now()}`)
+  mkdirSync(ws, { recursive: true })
+  const name = `Voidia.TestDel.${process.pid}.${Date.now()}`
+  writeFileSync(join(ws, 'doomed.txt'), 'bye')
+  writeFileSync(join(ws, 'src.txt'), 'move-me')
+  const script = join(ws, 'probe.ps1')
+  writeFileSync(script, [
+    "$ErrorActionPreference = 'Stop'",
+    "Get-ChildItem -LiteralPath . -Filter 'doomed.txt' | Remove-Item -Force",
+    "Get-Item -LiteralPath 'src.txt' | Move-Item -Destination 'dst.txt'",
+    "[IO.Directory]::CreateDirectory('sub') | Out-Null",
+    "[IO.File]::WriteAllText('sub\\x.txt', 'x')",
+    "[IO.Directory]::Delete('sub', $true)",
+  ].join('\r\n'))
+  const box = await createAppContainer({ name, workspace: ws })
+
+  try {
+    const child = box.spawn({ command: PWSH, args: ['-NoProfile', '-NonInteractive', '-File', script], cwd: ws })
+    const r = await child.wait()
+    assert.equal(r.exitCode, 0, `可写档删除/移动失败：退出码 ${r.exitCode} 输出 ${JSON.stringify(r.output)}`)
+    assert.equal(existsSync(join(ws, 'doomed.txt')), false, '可写档必须能删除文件')
+    assert.equal(existsSync(join(ws, 'src.txt')), false, '可写档移动后源文件应消失')
+    assert.equal(existsSync(join(ws, 'dst.txt')), true, '可写档移动后目标文件应出现')
+    assert.equal(existsSync(join(ws, 'sub')), false, '可写档必须能递归删除自建目录')
   } finally {
     await box.dispose()
     rmSync(ws, { recursive: true, force: true })

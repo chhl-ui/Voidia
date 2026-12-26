@@ -1,6 +1,6 @@
 # M4 · PIXEL//OPS 实现与验证记录
 
-> **已被 2026-12-16 FIELD GRID 重构取代（历史记录）**：当前默认桌面是冷灰白点阵、橙色强调与六项帧动效，见 [DESIGN.md](../../DESIGN.md) 与 [field-grid-implementation.md](./field-grid-implementation.md)。本页保留旧暗色 PIXEL//OPS 的文件/功能覆盖作为沿革，其中颜色、605px 对话栏、56px 顶栏与旧动效均不再代表当前实现。
+> **历史档案（2026-12-14）**：本页记录暗色 PIXEL//OPS 首版，后又被 FIELD GRID 取代，均已不是当前桌面。当前桌面是 `src/renderer/` 的 React 工作台，现行设计见 [DESIGN.md](../../DESIGN.md)，操作说明见 [desktop-workspace.md](./desktop-workspace.md)。本页保留旧暗色 PIXEL//OPS 的文件/功能覆盖作为沿革，其中颜色、605px 对话栏、56px 顶栏与旧动效均不再代表当前实现。
 
 日期：2026-12-14。分支：`m4/design-context`。当前状态：默认桌面渲染层已切换为全新 `renderer/pixel/`。
 

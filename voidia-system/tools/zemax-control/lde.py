@@ -29,33 +29,45 @@ class LensDataEditor:
         """获取指定行表面
 
         Args:
-            row: 行号（从 1 开始）
+            row: 行号（ZOS 0 基：0=Object ... NumberOfRows-1）
 
         Returns:
             表面参数字典
         """
         try:
             surface = self.lde.GetSurfaceAt(row)
+            try:
+                conic = float(surface.Conic)
+            except Exception:
+                conic = 0.0
+            try:
+                comment = str(getattr(surface, "Comment", "") or "")
+            except Exception:
+                comment = ""
             return {
                 "row": row,
-                "type": surface.Type,
+                "type": str(getattr(surface, "TypeName", None) or surface.Type),
                 "radius": surface.Radius,
                 "thickness": surface.Thickness,
+                "conic": conic,
                 "glass": surface.Material,
                 "semi_diameter": surface.SemiDiameter,
+                "comment": comment,
             }
         except Exception as e:
             raise Exception(f"获取表面失败: {e}")
 
-    def set_surface(self, row, radius=None, thickness=None, glass=None, semi_diameter=None):
+    def set_surface(self, row, radius=None, thickness=None, glass=None, semi_diameter=None, conic=None, comment=None):
         """设置表面参数
 
         Args:
-            row: 行号（从 1 开始）
+            row: 行号（ZOS 0 基：0=Object ... NumberOfRows-1）
             radius: 曲率半径
             thickness: 厚度
-            glass: 玻璃材料
+            glass: 玻璃材料（空字符串表示空气）
             semi_diameter: 半直径
+            conic: 二次曲面系数
+            comment: 注释
         """
         try:
             surface = self.lde.GetSurfaceAt(row)
@@ -63,10 +75,14 @@ class LensDataEditor:
                 surface.Radius = radius
             if thickness is not None:
                 surface.Thickness = thickness
+            if conic is not None:
+                surface.Conic = conic
             if glass is not None:
                 surface.Material = glass
             if semi_diameter is not None:
                 surface.SemiDiameter = semi_diameter
+            if comment is not None:
+                surface.Comment = comment
             return True
         except Exception as e:
             raise Exception(f"设置表面失败: {e}")
@@ -114,7 +130,7 @@ class LensDataEditor:
         SemiDiameter→Automatic，Glass→MaterialSubstitute；取消时一律回 Fixed。
 
         Args:
-            row: 行号（从 1 开始）
+            row: 行号（ZOS 0 基：0=Object ... NumberOfRows-1）
             parameter: radius / thickness / conic / semi_diameter / glass
             value: True 变量化，False 取消
 
@@ -150,21 +166,24 @@ class LensDataEditor:
         """查询表面参数当前 solve 类型名（Fixed 表示未变量化）"""
         return str(self._get_cell(row, parameter).Solve)
 
-    def set_surface_variable(self, row, radius=False, thickness=False, glass=False, semi_diameter=False):
+    def set_surface_variable(self, row, radius=False, thickness=False, glass=False, semi_diameter=False, conic=False):
         """设置表面多个参数为优化变量
 
         Args:
-            row: 行号（从 1 开始）
+            row: 行号（ZOS 0 基：0=Object ... NumberOfRows-1）
             radius: 曲率半径是否变量
             thickness: 厚度是否变量
             glass: 玻璃是否变量
             semi_diameter: 半直径是否变量
+            conic: 二次曲面系数是否变量
         """
         try:
             if radius:
                 self.set_variable(row, "radius")
             if thickness:
                 self.set_variable(row, "thickness")
+            if conic:
+                self.set_variable(row, "conic")
             if glass:
                 self.set_variable(row, "glass")
             if semi_diameter:
@@ -173,19 +192,26 @@ class LensDataEditor:
         except Exception as e:
             raise Exception(f"设置表面变量失败: {e}")
 
-    def add_surface(self, row=1, surface_type="Standard", radius=0, thickness=0, glass="AIR"):
+    def add_surface(self, row=1, surface_type="Standard", radius=0, thickness=0, glass="", conic=None, comment=None):
         """添加表面
 
         Args:
-            row: 插入位置（从 1 开始）
-            surface_type: 表面类型
+            row: 插入位置（ZOS 0 基：0=Object ... NumberOfRows-1）
+            surface_type: 表面类型（如 Standard / EvenAspheric / CoordinateBreak）
             radius: 曲率半径
             thickness: 厚度
-            glass: 玻璃材料
+            glass: 玻璃材料（空字符串表示空气）
+            conic: 二次曲面系数
+            comment: 注释
         """
         try:
-            self.lde.InsertNewSurfaceAt(row)
-            self.set_surface(row, radius=radius, thickness=thickness, glass=glass)
+            surface = self.lde.InsertNewSurfaceAt(row)
+            if surface_type and surface_type != "Standard":
+                st_enum = surface.GetType().GetProperty("Type").PropertyType
+                parsed = System.Enum.Parse(st_enum, surface_type)
+                settings = surface.GetSurfaceTypeSettings(parsed)
+                surface.ChangeType(settings)
+            self.set_surface(row, radius=radius, thickness=thickness, glass=glass, conic=conic, comment=comment)
             return True
         except Exception as e:
             raise Exception(f"添加表面失败: {e}")
@@ -194,7 +220,7 @@ class LensDataEditor:
         """删除表面
 
         Args:
-            row: 行号（从 1 开始）
+            row: 行号（ZOS 0 基：0=Object ... NumberOfRows-1）
         """
         try:
             self.lde.RemoveSurfaceAt(row)

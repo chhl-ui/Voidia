@@ -18,15 +18,24 @@ import type {
   PendingApprovalDescriptor,
 } from './owner-v2-bus.ts'
 import type {
+  OwnerV2ApprovalDecision,
   OwnerV2ErrorCode,
   OwnerV2Frame,
   OwnerV2TurnSubmitRequest,
 } from './owner-v2-protocol.ts'
 
+export interface OwnerV2LiveApprovalAnswer {
+  allow: boolean
+  decision?: OwnerV2ApprovalDecision
+  ttlMs?: number
+  feedback?: string
+  narrowedScope?: string
+}
+
 export interface OwnerV2LiveApprovalAdapter {
   listPending(): readonly PendingApprovalDescriptor[]
   find(turnId: string, approvalId: string): PendingApprovalDescriptor | undefined
-  answer(approvalId: string, allow: boolean): boolean
+  answer(approvalId: string, answer: boolean | OwnerV2LiveApprovalAnswer): boolean
   onNoObserver?(): void
 }
 
@@ -137,6 +146,11 @@ export interface OwnerV2DomainHandlers {
 }
 
 export interface OwnerV2SessionControlHandlers {
+  /**
+   * Optional read-only check for whether an unattached session exists on disk
+   * and may be resumed by an unrestricted owner connection via `session.switch`.
+   */
+  canResume?: (sessionId: string) => boolean
   switch?: (
     sessionId: string,
   ) => Promise<
@@ -245,7 +259,7 @@ export interface OwnerV2ServerCtx {
   readonly draftReadonlyTracker: DraftReadonlyTracker
   readonly capabilitySet: ReadonlySet<string>
   readonly transport: OwnerV2Transport
-  readonly answeredApprovals: Map<string, { approvalId: string; allow: boolean; turnId: string; effectId: string }>
+  readonly answeredApprovals: Map<string, { approvalId: string; allow: boolean; turnId: string; effectId: string; decision?: string }>
   readonly rejectedApprovals: Map<string, string>
   defaultVisibleSessionId(conn: ClientConn): string | undefined
   requireSession(conn: ClientConn, rpcId: string, sessionId: string): OwnerV2SessionBinding | undefined

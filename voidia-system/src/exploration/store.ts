@@ -12,6 +12,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type { TaskId } from '../ledger/index.ts'
 import type { BackgroundActionCard } from './background-types.ts'
 import type { ExplorationTombstone, TombstoneOutcomeKind } from './tombstone.ts'
@@ -435,11 +436,7 @@ export class ExplorationStore {
 
   static open(dbPath: string): ExplorationStore {
     mkdirSync(dirname(dbPath), { recursive: true })
-    const db = new DatabaseSync(dbPath)
-    db.exec('PRAGMA journal_mode = WAL;')
-    db.exec('PRAGMA synchronous = NORMAL;')
-    db.exec('PRAGMA busy_timeout = 5000;')
-    db.exec('PRAGMA foreign_keys = ON;')
+    const db = openSqliteDb(dbPath)
     db.exec(SCHEMA)
     ensureBranchTimingColumns(db)
     return new ExplorationStore(db)

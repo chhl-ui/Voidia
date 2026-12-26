@@ -5,31 +5,59 @@ import { randomUUID } from 'node:crypto'
 import { AuditLog } from '../audit/index.ts'
 import type { AuditActor, AuditEvent, SessionRow } from '../audit/index.ts'
 import { raise } from './errors.ts'
-import { cap, capabilityKey, parseCapability } from './capability.ts'
+import { cap, capabilityKey, isCapabilityGrantable, parseCapability, type ParsedCapability } from './capability.ts'
 import { isWithin, normalizePath, realpathBestEffort } from './paths.ts'
 import { blockedPrivateHostReason } from './net-guard.ts'
 import { SessionGuardState } from './session-guards.ts'
 import { classifyTaintCrossBoundary, type TaintRecord } from './taint-matrix.ts'
+import { PolicyEngine, type PolicyContext } from './policy-engine.ts'
 import { DEFAULT_READ_ONLY_SUBPATHS } from './types.ts'
+import type { ResolvedSessionPolicy, ToolRiskTier } from './policy-types.ts'
 import type {
   AuthorityConfig,
   Capability,
   Decision,
+  GrantOrigin,
   GrantView,
   LocalOnlyRecord,
   ToolCall,
   VerifierSessionOptions,
 } from './types.ts'
 
+const GRANT_ORIGINS: ReadonlySet<string> = new Set(['foreground-approval', 'background-relay', 'owner-manual'])
+
 const OWNER: AuditActor = { kind: 'owner' }
 const AUTH: AuditActor = { kind: 'system', component: 'authority' }
+
+const RISK_TIER_RANK: Record<ToolRiskTier, number> = {
+  'R0': 0, 'R1-internal': 1, 'R1-fs': 2, 'R2': 3, 'R3': 4, 'R4': 5,
+}
+
+/** 审批卡展示用的风险级/可授权/自动收窄范围（只读提示，不参与判定）。 */
+export interface ApprovalHints {
+  riskTier: ToolRiskTier
+  grantable: boolean
+  narrowedScope: string | null
+}
+
+function narrowedScopeForCapability(p: ParsedCapability): string | null {
+  switch (p.kind) {
+    case 'fs.write':
+      return dirname(p.arg)
+    case 'net':
+    case 'tool':
+      return p.arg
+    case 'exec':
+      return p.arg === 'shell' ? 'exec:shell' : null
+    default:
+      return null
+  }
+}
 
 type CapResult =
   | { kind: 'allow'; via: 'policy' | 'grant'; grantId?: string }
   | { kind: 'ask'; reason: string }
   | { kind: 'deny'; reason: string }
-
-const GRANTABLE = new Set(['fs.write', 'net', 'exec', 'tool'])
 
 /**
  * 授权判定（K2a）：decide 为同步纯读；guard 是工具守卫形态的唯一强制点（同步、单调拒绝）。
@@ -45,6 +73,8 @@ export class Authority {
   private readonly localOnlyRoots: string[]
   private readonly guards: SessionGuardState
   private readonly now: () => number
+  private readonly policy: PolicyEngine
+  private deleteSnapshotGuard?: (sessionId: string, absPath: string) => boolean
 
   /** 审计链句柄，给运行时的非授权类事件用（复用同一条 core.sqlite 连接）。 */
   get auditLog(): AuditLog { return this.audit }
@@ -200,6 +230,86 @@ export class Authority {
     this.localOnlyRoots = (config.localOnlyRoots ?? []).filter((p) => typeof p === 'string' && p.trim() !== '').map(realpathBestEffort)
     this.now = now
     this.guards = new SessionGuardState(now)
+    this.policy = new PolicyEngine({
+      ...(config.policy?.defaultMode === undefined ? {} : { defaultMode: config.policy.defaultMode }),
+      ...(config.policy?.defaultApproval === undefined ? {} : { defaultApproval: config.policy.defaultApproval }),
+      ...(config.policy?.requireGrantForSandboxExec === undefined ? {} : { requireGrantForSandboxExec: config.policy.requireGrantForSandboxExec }),
+      ...(config.policy?.allowPublicReadInAuto === undefined ? {} : { allowPublicReadInAuto: config.policy.allowPublicReadInAuto }),
+      ...(config.policy?.resolveSessionPolicy === undefined ? {} : { resolveSessionPolicy: config.policy.resolveSessionPolicy }),
+      ...(config.policy?.isOwnerTrustMcpTool === undefined ? {} : { isOwnerTrustMcpTool: config.policy.isOwnerTrustMcpTool }),
+    })
+  }
+
+  /** 运行时/owner 控制面读取与注入策略端口的句柄（纯核心层，零 runtime 依赖）。 */
+  policyEngine(): PolicyEngine { return this.policy }
+
+  setSessionPolicyResolver(fn: ((sessionId: string) => import('./policy-types.ts').SessionPolicySnapshot | undefined) | undefined): void {
+    this.policy.setSessionPolicyResolver(fn)
+  }
+
+  setOwnerTrustMcpResolver(fn: ((toolName: string) => boolean) | undefined): void {
+    this.policy.setOwnerTrustMcpResolver(fn)
+  }
+
+  setDeleteSnapshotGuard(fn: ((sessionId: string, absPath: string) => boolean) | undefined): void {
+    this.deleteSnapshotGuard = fn
+  }
+
+  effectivePolicy(sessionId: string): ResolvedSessionPolicy {
+    return this.policy.resolveSession(sessionId)
+  }
+
+  /** 审批卡提示：取本次调用全部能力中的最高风险级、是否可签授权与收窄后的范围。 */
+  approvalHints(call: ToolCall): ApprovalHints {
+    const caps = Array.isArray(call.capabilities) ? call.capabilities : []
+    if (caps.length === 0) return { riskTier: 'R0', grantable: false, narrowedScope: null }
+    const resolved = this.policy.resolveSession(call.sessionId)
+    const tainted = this.isSessionTainted(call.sessionId)
+    const localOnly = this.isSessionLocalOnly(call.sessionId)
+    let risk: ToolRiskTier = 'R0'
+    let grantable = true
+    const scopes = new Set<string>()
+    for (const c of caps) {
+      const p = parseCapability(c)
+      let canDeleteWithSnapshot = false
+      if (p.kind === 'fs.delete' && call.tool === 'apply_patch' && this.deleteSnapshotGuard !== undefined) {
+        try { canDeleteWithSnapshot = this.deleteSnapshotGuard(call.sessionId, p.arg) === true } catch { canDeleteWithSnapshot = false }
+      }
+      const ctx: PolicyContext = {
+        sessionId: call.sessionId,
+        tool: call.tool,
+        ...(call.args === undefined ? {} : { args: call.args }),
+        scope: resolved.scope,
+        approval: resolved.approval,
+        sandboxActive: resolved.sandboxActive,
+        context: resolved.context,
+        readonlyLayers: resolved.readonlyLayers,
+        tainted,
+        localOnly,
+        allowPublicReadInAuto: this.policy.allowPublicReadInAuto,
+        isInWorkspace: (absPath) => {
+          const rp = realpathBestEffort(absPath)
+          return this.workspaceRoots.some((r) => isWithin(rp, r))
+        },
+        hostAllowed: (host) => this.hostAllowed(host),
+        isReadOnlyMcpTool: (name) => this.isReadOnlyMcpTool(name),
+        isOwnerTrustMcpTool: (name) => this.policy.ownerTrustMcp(name),
+        canDeleteWithSnapshot,
+      }
+      const tier = this.policy.riskTier(c, ctx)
+      if (RISK_TIER_RANK[tier] > RISK_TIER_RANK[risk]) risk = tier
+      const eligible = tier !== 'R4' && this.grantEligibleForSession(call.sessionId, c)
+      if (!eligible) grantable = false
+      if (eligible) {
+        const scope = narrowedScopeForCapability(p)
+        if (scope !== null) scopes.add(scope)
+      }
+    }
+    return {
+      riskTier: risk,
+      grantable: caps.length > 0 && grantable,
+      narrowedScope: scopes.size > 0 ? [...scopes].join(', ') : null,
+    }
   }
 
   private hostAllowed(host: string): boolean {
@@ -283,9 +393,17 @@ export class Authority {
     grants: { grantId: string; capability: string; sessionId: string | null }[],
     sessionId: string,
     session: SessionRow | undefined,
+    call: ToolCall,
   ): CapResult {
     const p = parseCapability(c)
     const tainted = this.isSessionTainted(sessionId)
+    const localOnly = this.isSessionLocalOnly(sessionId)
+    // L0：已释放会话一律 deny（含 unspent once 与持久 Grant）。
+    if (session !== undefined && session.releasedAtMs !== null) {
+      return { kind: 'deny', reason: 'session released' }
+    }
+
+    // ── 第 1 层：L0 硬拒绝（protected / spill / .git / Verifier / local-only / SSRF / 会话身份）──
     switch (p.kind) {
       case 'fs.read': {
         const rp = realpathBestEffort(p.arg)
@@ -313,15 +431,8 @@ export class Authority {
           }
           const scoped = this.decideSessionScoped(sessionId, rp, session)
           if (scoped === 'deny') return { kind: 'deny', reason: 'fs.write denied: subagent session' }
-          return { kind: 'allow', via: 'policy' }
         }
-        if (tainted) {
-          return { kind: 'ask', reason: `[taint:external] fs.write outside workspace requires per-call approval: ${p.arg}` }
-        }
-        const g = grants.find((g) => g.capability.startsWith('fs.write:')
-          && isWithin(rp, realpathBestEffort(g.capability.slice('fs.write:'.length))))
-        if (g) return { kind: 'allow', via: 'grant', grantId: g.grantId }
-        return { kind: 'ask', reason: `fs.write outside workspace: ${p.arg}` }
+        break
       }
       case 'fs.delete': {
         const rp = realpathBestEffort(p.arg)
@@ -343,21 +454,19 @@ export class Authority {
           && !this.inSessionRoots(session, rp)) {
           return { kind: 'deny', reason: 'fs.delete denied: subagent session' }
         }
-        const delReason = `fs.delete requires per-call approval: ${p.arg}`
-        return { kind: 'ask', reason: tainted ? `[taint:external] ${delReason}` : delReason }
+        break
       }
       case 'system': {
         if (p.arg.startsWith('computer-use:')) {
           if (session?.kind !== 'primary' || session.releasedAtMs !== null || sessionId.startsWith('voidia-clock-')) {
             return { kind: 'deny', reason: 'computer use requires an active primary session' }
           }
-          if (this.isSessionLocalOnly(sessionId)) return { kind: 'deny', reason: '[local-only] computer use forbidden' }
+          if (localOnly) return { kind: 'deny', reason: '[local-only] computer use forbidden' }
         }
-        const sysReason = `system:${p.arg} requires per-call approval`
-        return { kind: 'ask', reason: tainted ? `[taint:external] ${sysReason}` : sysReason }
+        break
       }
       case 'net': {
-        if (this.isSessionLocalOnly(sessionId)) {
+        if (localOnly) {
           return {
             kind: 'deny',
             reason: `[local-only] session is locked to local-only privacy gate; external network egress is forbidden (${c})`,
@@ -367,38 +476,110 @@ export class Authority {
         if (ssrfReason !== undefined) {
           return { kind: 'deny', reason: ssrfReason }
         }
-        if (tainted) {
-          return { kind: 'ask', reason: `[taint:external] net egress requires per-call approval: ${c}` }
-        }
-        if (this.hostAllowed(p.arg)) return { kind: 'allow', via: 'policy' }
-        const g = grants.find((g) => g.capability === c)
-        if (g) return { kind: 'allow', via: 'grant', grantId: g.grantId }
-        return { kind: 'ask', reason: `no active grant for ${c}` }
+        break
       }
-      case 'exec':
-      case 'tool': {
-        if (p.kind === 'exec' && p.arg === 'shell' && this.isSessionLocalOnly(sessionId)) {
+      case 'exec': {
+        if (localOnly) {
           return {
             kind: 'deny',
             reason: `[local-only] session is locked to local-only privacy gate; shell execution is forbidden (${c})`,
           }
         }
-        if (p.kind === 'tool' && p.arg.startsWith('mcp__') && this.isSessionLocalOnly(sessionId)) {
+        break
+      }
+      case 'tool': {
+        if (p.arg.startsWith('mcp__') && localOnly) {
           return {
             kind: 'deny',
             reason: `[local-only] session is locked to local-only privacy gate; external MCP egress is forbidden (${c})`,
           }
         }
-        const taintCat = classifyTaintCrossBoundary(p.kind, p.arg, false, {
-          isReadOnlyMcpTool: (name) => this.isReadOnlyMcpTool(name),
-        })
-        if (tainted && taintCat === 'high-privilege-mutation') {
-          return { kind: 'ask', reason: `[taint:external] high-privilege mutation requires per-call approval: ${c}` }
-        }
-        const g = grants.find((g) => g.capability === c)
-        if (g) return { kind: 'allow', via: 'grant', grantId: g.grantId }
-        return { kind: 'ask', reason: `no active grant for ${c}` }
+        break
       }
+    }
+
+    // ── 第 2–4 层：PolicyEngine 只读叠压 / 污点升阶 / 显式放行 ──
+    const resolved = this.policy.resolveSession(sessionId)
+    let canDeleteWithSnapshot = false
+    if (p.kind === 'fs.delete' && call.tool === 'apply_patch' && this.deleteSnapshotGuard !== undefined) {
+      try {
+        canDeleteWithSnapshot = this.deleteSnapshotGuard(sessionId, p.arg) === true
+      } catch {
+        canDeleteWithSnapshot = false
+      }
+    }
+    const ctx: PolicyContext = {
+      sessionId,
+      tool: call.tool,
+      ...(call.args === undefined ? {} : { args: call.args }),
+      scope: resolved.scope,
+      approval: resolved.approval,
+      sandboxActive: resolved.sandboxActive,
+      context: resolved.context,
+      readonlyLayers: resolved.readonlyLayers,
+      tainted,
+      localOnly,
+      allowPublicReadInAuto: this.policy.allowPublicReadInAuto,
+      isInWorkspace: (absPath) => {
+        const rp = realpathBestEffort(absPath)
+        return this.workspaceRoots.some((r) => isWithin(rp, r))
+      },
+      hostAllowed: (host) => this.hostAllowed(host),
+      isReadOnlyMcpTool: (name) => this.isReadOnlyMcpTool(name),
+      isOwnerTrustMcpTool: (name) => this.policy.ownerTrustMcp(name),
+      canDeleteWithSnapshot,
+    }
+    const readonlyDecision = this.policy.evaluateReadonlyLayer(p, c, ctx)
+    if (readonlyDecision !== undefined) {
+      return { kind: 'deny', reason: readonlyDecision.reason ?? `[readonly] 只读叠压禁止该能力：${c}` }
+    }
+    const taintDecision = this.policy.evaluateTaintLayer(p, c, ctx)
+    if (taintDecision !== undefined) {
+      return { kind: 'ask', reason: taintDecision.reason ?? `[taint:external] requires per-call approval: ${c}` }
+    }
+    const allowDecision = this.policy.evaluateAllowLayer(p, c, ctx)
+    if (allowDecision?.kind === 'allow') return { kind: 'allow', via: 'policy' }
+
+    // ── 第 5 层：R4 旁路 Grant；其余查 Grant；未命中 ask ──
+    const tier = this.policy.riskTier(c, ctx)
+    if (tier !== 'R4' && isCapabilityGrantable(c)) {
+      const g = this.matchGrant(p, grants)
+      if (g !== undefined) return { kind: 'allow', via: 'grant', grantId: g.grantId }
+    }
+    return { kind: 'ask', reason: this.askReason(p, c, ctx, tier) }
+  }
+
+  private matchGrant(
+    p: ParsedCapability,
+    grants: { grantId: string; capability: string; sessionId: string | null }[],
+  ): { grantId: string; capability: string } | undefined {
+    if (p.kind === 'fs.write') {
+      const rp = realpathBestEffort(p.arg)
+      return grants.find((g) => g.capability.startsWith('fs.write:')
+        && isWithin(rp, realpathBestEffort(g.capability.slice('fs.write:'.length))))
+    }
+    const exact = `${p.kind}:${p.arg}`
+    return grants.find((g) => g.capability === exact)
+  }
+
+  private askReason(p: ParsedCapability, c: Capability, ctx: PolicyContext, tier: string): string {
+    switch (p.kind) {
+      case 'fs.delete': {
+        const base = `fs.delete requires per-call approval: ${p.arg}`
+        return ctx.tainted ? `[taint:external] ${base}` : base
+      }
+      case 'fs.write':
+        return ctx.isInWorkspace(p.arg)
+          ? `fs.write requires per-call approval (${tier}): ${p.arg}`
+          : `fs.write outside workspace: ${p.arg}`
+      case 'system':
+        return `system:${p.arg} requires per-call approval`
+      case 'net':
+        return ctx.hostAllowed(p.arg)
+          ? `net egress requires per-call approval under ${ctx.approval} policy: ${c}`
+          : `no active grant for ${c}`
+      default:
+        return `no active grant for ${c}`
     }
   }
 
@@ -406,7 +587,7 @@ export class Authority {
   decide(call: ToolCall): Decision {
     const session = this.sessionRow(call.sessionId)
     const grants = this.grantsForSession(call.sessionId, session)
-    const results = call.capabilities.map((c) => this.evalCap(c, grants, call.sessionId, session))
+    const results = call.capabilities.map((c) => this.evalCap(c, grants, call.sessionId, session, call))
 
     const deny = results.find((r) => r.kind === 'deny')
     if (deny) return { kind: 'deny', reason: (deny as { reason: string }).reason }
@@ -415,6 +596,10 @@ export class Authority {
     if (asks.length > 0) {
       if (session !== undefined && session.releasedAtMs !== null) {
         return { kind: 'deny', reason: 'session released: one-time approval rejected' }
+      }
+      const resolved = this.policy.resolveSession(call.sessionId)
+      if (resolved.approval === 'unattended') {
+        return { kind: 'deny', reason: `[unattended] ${(asks[0] as { reason: string }).reason}` }
       }
       const once = this.audit.getOnce(call.callId)
       const recorded = once ? new Set(once.capabilities.map(capabilityKey)) : null
@@ -454,12 +639,35 @@ export class Authority {
     return reason
   }
 
+  private grantEligibleForSession(sessionId: string, capability: Capability): boolean {
+    if (!isCapabilityGrantable(capability)) return false
+    const resolved = this.policy.resolveSession(sessionId)
+    if (resolved.scope === 'full-host') return false
+    const p = parseCapability(capability)
+    const tainted = this.isSessionTainted(sessionId)
+    if (tainted) {
+      const inWorkspace = p.kind === 'fs.write'
+        && this.workspaceRoots.some((r) => isWithin(realpathBestEffort(p.arg), r))
+      const cat = classifyTaintCrossBoundary(p.kind, p.arg, inWorkspace, {
+        isReadOnlyMcpTool: (name) => this.isReadOnlyMcpTool(name),
+      })
+      if (cat !== null) return false
+    }
+    if (p.kind === 'fs.delete' || p.kind === 'system' || (p.kind === 'exec' && p.arg !== 'shell')) return false
+    return true
+  }
+
   recordOwnerDecision(d: {
     sessionId: string
     callId: string
     tool: string
     capabilities: Capability[]
     outcome: 'allowed-once' | 'allowed-always' | 'denied' | 'cancelled' | 'unavailable'
+    /** Phase 1 4 选 1 决策；缺省按 outcome 兼容旧客户端。 */
+    decision?: 'allow-once' | 'allow-session' | 'allow-grant' | 'deny'
+    ttlMs?: number
+    feedback?: string
+    narrowedScope?: string
   }): { grantIds: string[] } {
     if (typeof d.sessionId !== 'string' || d.sessionId === ''
       || typeof d.callId !== 'string' || d.callId === ''
@@ -469,12 +677,37 @@ export class Authority {
     if (!Array.isArray(d.capabilities)) raise('INVALID_INPUT', 'capabilities must be an array')
     const parsedCaps = d.capabilities.map((c) => ({ raw: c, parsed: parseCapability(c) }))
 
-    const grants: { grantId: string; capability: string }[] = []
-    if (d.outcome === 'allowed-always') {
+    let outcome = d.outcome
+    let grantScope: 'none' | 'session' | 'global' = 'none'
+    let expiresAt: number | null = null
+    if (d.decision === 'allow-once') {
+      outcome = 'allowed-once'
+    } else if (d.decision === 'deny') {
+      outcome = 'denied'
+    } else if (d.decision === 'allow-session') {
+      outcome = 'allowed-always'
+      grantScope = 'session'
+    } else if (d.decision === 'allow-grant') {
+      outcome = 'allowed-always'
+      grantScope = 'global'
+      const ttl = typeof d.ttlMs === 'number' && Number.isFinite(d.ttlMs) && d.ttlMs > 0 ? d.ttlMs : 30 * 60_000
+      expiresAt = this.now() + ttl
+    } else if (d.outcome === 'allowed-always') {
+      grantScope = 'session'
+    }
+
+    const grants: { grantId: string; capability: string; sessionId?: string; expiresAt: number | null; origin: GrantOrigin }[] = []
+    if (grantScope !== 'none') {
       for (const { raw, parsed: p } of parsedCaps) {
-        if (!GRANTABLE.has(p.kind)) continue
+        if (!this.grantEligibleForSession(d.sessionId, raw)) continue
         const capability = p.kind === 'fs.write' ? cap.fsWrite(dirname(normalizePath(p.arg))) : raw
-        grants.push({ grantId: `grant-${randomUUID()}`, capability })
+        grants.push({
+          grantId: `grant-${randomUUID()}`,
+          capability,
+          ...(grantScope === 'session' ? { sessionId: d.sessionId } : {}),
+          expiresAt,
+          origin: 'foreground-approval',
+        })
       }
     }
     const entries: { actor: AuditActor; event: AuditEvent }[] = [
@@ -486,8 +719,9 @@ export class Authority {
           callId: d.callId,
           tool: d.tool,
           capabilities: d.capabilities,
-          outcome: d.outcome,
+          outcome,
           grantId: grants[0]?.grantId,
+          ...(typeof d.feedback === 'string' && d.feedback !== '' ? { feedback: d.feedback } : {}),
         },
       },
       ...grants.map((g) => ({
@@ -497,8 +731,9 @@ export class Authority {
           grantId: g.grantId,
           subject: 'model',
           capability: g.capability,
-          expiresAt: null,
-          sessionId: d.sessionId,
+          expiresAt: g.expiresAt,
+          ...(g.sessionId === undefined ? {} : { sessionId: g.sessionId }),
+          origin: g.origin,
         },
       })),
     ]
@@ -506,19 +741,35 @@ export class Authority {
     return { grantIds: grants.map((g) => g.grantId) }
   }
 
-  issueGrant(g: { subject: 'model'; capability: Capability; expiresAt: number | null; sessionId?: string }): string {
+  issueGrant(g: {
+    subject: 'model'
+    capability: Capability
+    expiresAt: number | null
+    sessionId?: string
+    origin?: GrantOrigin
+  }): string {
     if (g.subject !== 'model') raise('INVALID_INPUT', `subject must be 'model': ${String(g.subject)}`)
     parseCapability(g.capability)
+    if (!isCapabilityGrantable(g.capability)) {
+      raise('INVALID_INPUT', `capability is not grantable: ${g.capability}`)
+    }
     if (g.expiresAt !== null && (typeof g.expiresAt !== 'number' || !Number.isFinite(g.expiresAt))) {
       raise('INVALID_INPUT', 'expiresAt must be a number or null')
     }
     if (g.sessionId !== undefined && (typeof g.sessionId !== 'string' || g.sessionId === '')) {
       raise('INVALID_INPUT', 'sessionId must be a non-empty string when given')
     }
+    if (g.origin !== undefined && !GRANT_ORIGINS.has(g.origin)) {
+      raise('INVALID_INPUT', `bad grant origin: ${String(g.origin)}`)
+    }
+    if (g.sessionId !== undefined && !this.grantEligibleForSession(g.sessionId, g.capability)) {
+      raise('INVALID_INPUT', `grant rejected by policy for session ${g.sessionId}: ${g.capability}`)
+    }
     const grantId = `grant-${randomUUID()}`
     this.audit.append(OWNER, {
       kind: 'grant.issued', grantId, subject: g.subject, capability: g.capability, expiresAt: g.expiresAt,
       ...(g.sessionId === undefined ? {} : { sessionId: g.sessionId }),
+      origin: g.origin ?? 'owner-manual',
     })
     return grantId
   }
@@ -532,6 +783,10 @@ export class Authority {
     const now = this.now()
     return this.audit.listGrants()
       .filter((g) => g.revokedAt === null && (g.expiresAt === null || now < g.expiresAt))
-      .map((g) => ({ grantId: g.grantId, subject: g.subject, capability: g.capability, expiresAt: g.expiresAt, issuedAt: g.issuedAt, sessionId: g.sessionId }))
+      .map((g) => ({
+        grantId: g.grantId, subject: g.subject, capability: g.capability,
+        expiresAt: g.expiresAt, issuedAt: g.issuedAt, sessionId: g.sessionId,
+        ...(g.origin === undefined ? {} : { origin: g.origin }),
+      }))
   }
 }

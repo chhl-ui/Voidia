@@ -10,8 +10,8 @@ import {
   type PriestessMarginNoteView,
 } from './semanticZoom.ts'
 
-export const SWIMLANE_X_GAP = 365
-export const TURN_Y_GAP = 318
+export const SWIMLANE_X_GAP = 356
+export const TURN_Y_GAP = 200
 export const DEFAULT_CARD_W = 300
 export const DEFAULT_CARD_H = 190
 export const OVERVIEW_ZOOM_THRESHOLD = 0.55
@@ -19,10 +19,25 @@ export const MAX_DETAIL_DOM_NODES = 80
 export const MAX_OVERVIEW_DOM_NODES = 320
 export const MOUNT_BUDGET_MS = 6
 
+// The last scale with full card content should be reachable from any auto-fit.
+export function canvasZoomStep(zoom: number, direction: -1 | 1) {
+  const next = Math.max(.18, Math.min(2.5, zoom * (direction < 0 ? .85 : 1.15)))
+  const boundary = OVERVIEW_ZOOM_THRESHOLD
+  return (zoom - boundary) * (next - boundary) < 0 ? boundary : next
+}
+
+export function canvasZoomPercent(zoom: number) {
+  const percent = Math.round(zoom * 100)
+  return zoom < OVERVIEW_ZOOM_THRESHOLD
+    ? Math.min(percent, Math.round(OVERVIEW_ZOOM_THRESHOLD * 100) - 1)
+    : percent
+}
+
 export interface GraphBranch {
   branchId: string
   sourceBranchId: string | null
   parentSeq: number | null
+  parentNodeId?: string | null
   forkMode?: 'readonly-think' | 'workspace-write'
   baseSnapshotId?: string | null
   baseWorkspaceFingerprint?: string | null
@@ -75,6 +90,7 @@ export interface ExplorationNodeMeta {
 }
 
 export interface GlobalLayoutExtras {
+  compact?: boolean
   runs?: any[]
   teams?: any[]
   lineageByNodeId?: Record<string, LineageNodeImpactLike>
@@ -89,6 +105,7 @@ export interface GraphNode {
   turnIndex?: number
   userSeq: number
   answerSeq?: number | null
+  synthesisMeta?: { sourceBranch: string; sourceSeqs: number[]; evidenceRefs?: string[] }
   kind?: string
   status?: string
   userPreview?: string
@@ -173,6 +190,36 @@ export interface GlobalLayoutResult {
   regionIndex: RegionIndex
 }
 
+/** Shared ordering for the stage, navigation strip, and side-by-side tracks. */
+export function branchLanes(branches:readonly GraphBranch[]) {
+  const byId = new Set(branches.map(b=>b.branchId))
+  const children = new Map<string,GraphBranch[]>()
+  for (const b of branches) {
+    if (!b.sourceBranchId) continue
+    const group = children.get(b.sourceBranchId) ?? []
+    group.push(b)
+    children.set(b.sourceBranchId,group)
+  }
+  for (const group of children.values()) {
+    group.sort((a,b)=>(a.parentSeq ?? 0)-(b.parentSeq ?? 0) || a.branchId.localeCompare(b.branchId))
+  }
+  const lanes = new Map<string,number>()
+  const visit = (start:string) => {
+    const stack = [start]
+    while (stack.length) {
+      const id = stack.pop()!
+      if (lanes.has(id)) continue
+      lanes.set(id,lanes.size)
+      const next = children.get(id) ?? []
+      for (let i=next.length-1; i>=0; i--) stack.push(next[i].branchId)
+    }
+  }
+  if (byId.has('main')) visit('main')
+  for (const b of branches) if (!b.sourceBranchId || !byId.has(b.sourceBranchId)) visit(b.branchId)
+  for (const b of branches) visit(b.branchId)
+  return lanes
+}
+
 export function computeGlobalLayout(
   graph: SessionGraphLike | null | undefined,
   persistedNodes: readonly PersistedCanvasNode[] = [],
@@ -184,40 +231,17 @@ export function computeGlobalLayout(
   const branches = Array.isArray(graph?.branches) ? graph!.branches! : []
   const gNodes = Array.isArray(graph?.nodes) ? graph!.nodes! : []
   const edges = Array.isArray(graph?.edges) ? graph!.edges! : []
-
-  // Build deterministic branch DFS order for swimlane columns
-  const childrenByBranch = new Map<string, GraphBranch[]>()
-  const branchById = new Map<string, GraphBranch>()
-  for (const b of branches) {
-    branchById.set(b.branchId, b)
-    const parent = b.sourceBranchId ?? ''
-    let list = childrenByBranch.get(parent)
-    if (!list) {
-      list = []
-      childrenByBranch.set(parent, list)
-    }
-    list.push(b)
-  }
-  for (const list of childrenByBranch.values()) {
-    list.sort((a, b) => (a.parentSeq ?? 0) - (b.parentSeq ?? 0) || a.branchId.localeCompare(b.branchId))
+  const byBranch = new Set(gNodes.map(n => n.branchId))
+  const incoming = new Map<string, string[]>()
+  for (const edge of edges) {
+    if (edge.kind !== 'fork' && edge.kind !== 'synthesis') continue
+    const ids = incoming.get(edge.toNodeId) ?? []
+    ids.push(edge.fromNodeId)
+    incoming.set(edge.toNodeId, ids)
   }
 
-  const branchLane = new Map<string, number>()
-  let nextLane = 0
-  const visitedBranch = new Set<string>()
-  const visitBranch = (branchId: string): void => {
-    if (visitedBranch.has(branchId)) return
-    visitedBranch.add(branchId)
-    branchLane.set(branchId, nextLane++)
-    for (const child of childrenByBranch.get(branchId) ?? []) {
-      visitBranch(child.branchId)
-    }
-  }
-  if (branchById.has('main')) visitBranch('main')
-  for (const b of branches) {
-    if (!b.sourceBranchId || !branchById.has(b.sourceBranchId)) visitBranch(b.branchId)
-  }
-  for (const b of branches) visitBranch(b.branchId)
+  const branchLane = branchLanes(branches)
+  let nextLane = branchLane.size
 
   const regionIndex = new RegionIndex()
   const out: LayoutNode[] = []
@@ -225,10 +249,13 @@ export function computeGlobalLayout(
 
   const placeWithoutOverlap = (desiredX: number, desiredY: number, w: number, h: number): { x: number; y: number } => {
     let y = desiredY
-    let guard = 0
-    while (guard < 64 && regionIndex.findOverlaps({ x: desiredX, y, w, h }).length > 0) {
-      y += TURN_Y_GAP
-      guard++
+    for (;;) {
+      const hits = regionIndex.findOverlaps({ x: desiredX, y, w, h })
+      if (!hits.length) break
+      for (const id of hits) {
+        const obstacle = regionIndex.get(id)!
+        y = Math.max(y, obstacle.y + obstacle.h + 24)
+      }
     }
     return { x: desiredX, y }
   }
@@ -239,7 +266,7 @@ export function computeGlobalLayout(
     const p = persistedById.get(gn.nodeId)
     if (p && p.locked && p.x !== null && p.y !== null) {
       const w = p.w ?? DEFAULT_CARD_W
-      const h = p.h ?? DEFAULT_CARD_H
+      const h = p.h ?? 152
       const ln: LayoutNode = {
         nodeId: gn.nodeId,
         nodeKind: p.nodeKind || 'turn',
@@ -264,7 +291,6 @@ export function computeGlobalLayout(
   }
   for (const p of persistedNodes) {
     if (placedIds.has(p.nodeId)) continue
-    if (p.nodeKind === 'turn' && gNodes.some((g) => g.nodeId === p.nodeId)) continue
     if (p.nodeKind !== 'turn' && p.x !== null && p.y !== null) {
       const w = p.w ?? DEFAULT_CARD_W
       const h = p.h ?? DEFAULT_CARD_H
@@ -291,12 +317,16 @@ export function computeGlobalLayout(
   }
 
   // Pass 2: assign deterministic DFS swimlane coordinates to unlocked turn nodes
-  const seqY = new Map<string, number>()
-  const laneNextRow = new Map<number, number>()
+  // A fork and the parent continuation share a row. Synthesis waits for the
+  // last contributing answer, even if the trunk has fewer turns.
+  const turnHeight = extras?.compact ? 86 : 152
+  const gap = extras?.compact ? 36 : TURN_Y_GAP - turnHeight
+  const laneBottom = new Map<string, number>()
+  const after = (n: LayoutNode) => n.y + n.h + gap
   const sortedTurns = [...gNodes].sort((a, b) => a.userSeq - b.userSeq || a.nodeId.localeCompare(b.nodeId))
   for (const gn of sortedTurns) {
     if (placedIds.has(gn.nodeId)) {
-      seqY.set(gn.nodeId, byId.get(gn.nodeId)!.y)
+      laneBottom.set(gn.branchId, Math.max(laneBottom.get(gn.branchId) ?? 0, after(byId.get(gn.nodeId)!)))
       continue
     }
     const p = persistedById.get(gn.nodeId)
@@ -306,16 +336,14 @@ export function computeGlobalLayout(
       return assigned
     })()
     const w = p?.w ?? DEFAULT_CARD_W
-    const h = p?.h ?? DEFAULT_CARD_H
-    let baseY = (laneNextRow.get(lane) ?? 0) * TURN_Y_GAP
-    // Fork branches start at parent's Y row for visual clarity
-    const forkParentEdge = edges.find((e) => e.toNodeId === gn.nodeId && e.kind === 'fork')
-    if (forkParentEdge && seqY.has(forkParentEdge.fromNodeId)) {
-      baseY = Math.max(baseY, seqY.get(forkParentEdge.fromNodeId)! + Math.round(TURN_Y_GAP * 0.5))
+    const h = extras?.compact ? turnHeight : p?.h ?? turnHeight
+    let baseY = laneBottom.get(gn.branchId) ?? 0
+    for (const id of incoming.get(gn.nodeId) ?? []) {
+      const parent = byId.get(id)
+      if (parent) baseY = Math.max(baseY, after(parent))
     }
     const pos = placeWithoutOverlap(lane * SWIMLANE_X_GAP, baseY, w, h)
-    laneNextRow.set(lane, Math.floor(pos.y / TURN_Y_GAP) + 1)
-    seqY.set(gn.nodeId, pos.y)
+    laneBottom.set(gn.branchId, pos.y + h + gap)
     const ln: LayoutNode = {
       nodeId: gn.nodeId,
       nodeKind: 'turn',
@@ -336,6 +364,28 @@ export function computeGlobalLayout(
     byId.set(ln.nodeId, ln)
     regionIndex.set(ln.nodeId, ln)
     placedIds.add(ln.nodeId)
+  }
+
+  // A newly created branch exists before its first turn. Its start is a
+  // view-only navigation target, never a persisted node or message selector.
+  const outEdges: GraphEdge[] = [...edges]
+  for (const b of branches) {
+    if (!b.sourceBranchId || byBranch.has(b.branchId)) continue
+    const parentId = b.parentNodeId ?? (b.parentSeq != null
+      ? gNodes.find(n => n.branchId === b.sourceBranchId && n.answerSeq === b.parentSeq)?.nodeId : null)
+    const parent = parentId ? byId.get(parentId) : undefined
+    const nodeId = `start:${graph?.sessionId ?? ''}:${b.branchId}`
+    const w = DEFAULT_CARD_W, h = 86
+    const pos = placeWithoutOverlap(branchLane.get(b.branchId)! * SWIMLANE_X_GAP, parent ? after(parent) : 0, w, h)
+    const entry: LayoutNode = {
+      nodeId, nodeKind:'branch_start', branchId:b.branchId, ...pos, w, h,
+      title:b.branchId, locked:false, collapsed:false, color:0, bodyJson:null, sensitivity:'normal',
+    }
+    out.push(entry)
+    byId.set(nodeId, entry)
+    regionIndex.set(nodeId, entry)
+    placedIds.add(nodeId)
+    if (parent) outEdges.push({kind:'fork', fromNodeId:parent.nodeId, toNodeId:nodeId})
   }
 
   // Pass 3: unlocked non-turn persisted nodes without saved coords get deterministic placement
@@ -392,7 +442,6 @@ export function computeGlobalLayout(
   }
 
   // Pass 4: live exploration branches, <=5-line tombstones, shared blackboards, and team runs (anchored from initiating turn)
-  const outEdges: GraphEdge[] = [...edges]
   const expX = Math.max(1, nextLane) * SWIMLANE_X_GAP
   let expRow = 0
   const resolveRunAnchor = (run: any): LayoutNode | null => {
@@ -690,7 +739,7 @@ export function filterVisibleSubtree(
     focusAllowed = new Set<string>()
     const stack: string[] = []
     for (const n of layout.nodes) {
-      if (n.nodeKind !== 'turn' || n.branchId === opts.focusedBranchId) {
+      if ((n.nodeKind !== 'turn' && n.nodeKind !== 'branch_start') || n.branchId === opts.focusedBranchId) {
         focusAllowed.add(n.nodeId)
         stack.push(n.nodeId)
       }

@@ -19,6 +19,7 @@
  * 说的无关。取最新一次即最长冷却，宁可少提也不要连提同一条。
  */
 import { DatabaseSync } from 'node:sqlite'
+import { openSqliteDb } from '../chain/sqlite-util.ts'
 import type {
   ProactiveListQuery, ProactiveMention, ProactiveRecordInput, ProactiveStore,
 } from './types.ts'
@@ -108,9 +109,7 @@ export function openProactiveStore(path: string): ProactiveStore {
     throw new TypeError(`proactive: 库路径必须是非空字符串，实得 ${String(path)}`)
   }
   // `:memory:` 与普通文件一视同仁——WAL 对内存库是空操作，不额外分支。
-  const db = new DatabaseSync(path)
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
+  const db = openSqliteDb(path)
   db.exec(SCHEMA)
   let closed = false
 

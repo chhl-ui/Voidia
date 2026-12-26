@@ -11,12 +11,26 @@ class OptimizationError(Exception):
     pass
 
 
+def _format_none_tool_error(name, tools):
+    cur = getattr(tools, "CurrentTool", None)
+    if cur is not None:
+        try:
+            holder = f"（当前占用 CurrentTool={cur.GetType().Name}）"
+        except Exception:
+            holder = f"（当前占用 CurrentTool={type(cur).__name__}）"
+    else:
+        holder = ""
+    return f"{name} 返回 None{holder}，请先 Close() / close-tool 或 release 后重新 open"
+
+
 class LocalOptimizer:
     """局部优化器"""
 
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenLocalOptimization()
+        if self.tool is None:
+            raise OptimizationError(_format_none_tool_error("OpenLocalOptimization", system.tools))
         self._tool_type = self.tool.GetType()
 
     @property
@@ -26,14 +40,6 @@ class LocalOptimizer:
     @algorithm.setter
     def algorithm(self, value):
         self.tool.Algorithm = value
-
-    @property
-    def cycles(self):
-        return self.tool.Cycles
-
-    @cycles.setter
-    def cycles(self, value):
-        self.tool.Cycles = value
 
     @property
     def variables(self):
@@ -61,7 +67,7 @@ class LocalOptimizer:
 
     def run(self, wait=True):
         """
-        执行优化
+        执行局部优化
 
         Args:
             wait: 是否等待完成
@@ -70,21 +76,20 @@ class LocalOptimizer:
             优化结果字典
         """
         try:
-            self.tool.Run()
             if wait:
-                # ILocalOptimization 无 RunAndWaitForCompletion，轮询 IsRunning
-                import time
-                for _ in range(300):  # 最多等 300 秒
-                    if not self.tool.IsRunning:
-                        break
-                    time.sleep(1)
+                self.tool.RunAndWaitForCompletion()
+                succeeded = bool(self.tool.Succeeded)
+            else:
+                self.tool.Run()
+                succeeded = bool(self.tool.IsRunning)
 
             return {
-                "success": True,
-                "succeeded": self.tool.Succeeded,
+                "success": succeeded,
+                "succeeded": bool(self.tool.Succeeded),
                 "initial_merit": self.tool.InitialMeritFunction,
                 "current_merit": self.tool.CurrentMeritFunction,
-                "status": self.tool.Status,
+                "status": str(self.tool.Status),
+                "error_message": str(getattr(self.tool, "ErrorMessage", "") or ""),
                 "variables": self.tool.Variables,
                 "targets": self.tool.Targets,
             }
@@ -106,6 +111,8 @@ class GlobalOptimizer:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenGlobalOptimization()
+        if self.tool is None:
+            raise OptimizationError(_format_none_tool_error("OpenGlobalOptimization", system.tools))
         self._tool_type = self.tool.GetType()
 
     @property
@@ -115,14 +122,6 @@ class GlobalOptimizer:
     @algorithm.setter
     def algorithm(self, value):
         self.tool.Algorithm = value
-
-    @property
-    def cycles(self):
-        return self.tool.Cycles
-
-    @cycles.setter
-    def cycles(self, value):
-        self.tool.Cycles = value
 
     @property
     def variables(self):
@@ -136,9 +135,19 @@ class GlobalOptimizer:
     def initial_merit(self):
         return self.tool.InitialMeritFunction
 
+    def _read_current_merit(self):
+        val = self.tool.CurrentMeritFunction
+        if callable(val):
+            # ZOS-API v261 IGlobalOptimization.CurrentMeritFunction(Int32 N) is a method;
+            # prefer the unambiguous CurrentMeritFunction01 property when present.
+            if hasattr(self.tool, "CurrentMeritFunction01"):
+                return self.tool.CurrentMeritFunction01
+            return val(1)
+        return val
+
     @property
     def current_merit(self):
-        return self.tool.CurrentMeritFunction
+        return self._read_current_merit()
 
     @property
     def succeeded(self):
@@ -153,15 +162,17 @@ class GlobalOptimizer:
         try:
             if wait:
                 result = self.tool.RunAndWaitForCompletion()
+                succeeded = bool(self.tool.Succeeded)
             else:
                 result = self.tool.Run()
+                succeeded = bool(self.tool.IsRunning)
 
             return {
-                "success": result,
-                "succeeded": self.tool.Succeeded,
+                "success": succeeded,
+                "succeeded": bool(self.tool.Succeeded),
                 "initial_merit": self.tool.InitialMeritFunction,
-                "current_merit": self.tool.CurrentMeritFunction,
-                "status": self.tool.Status,
+                "current_merit": self._read_current_merit(),
+                "status": str(self.tool.Status),
                 "variables": self.tool.Variables,
                 "targets": self.tool.Targets,
             }
@@ -179,6 +190,8 @@ class HammerOptimizer:
     def __init__(self, system):
         self.system = system
         self.tool = system.tools.OpenHammerOptimization()
+        if self.tool is None:
+            raise OptimizationError(_format_none_tool_error("OpenHammerOptimization", system.tools))
         self._tool_type = self.tool.GetType()
 
     @property
@@ -188,14 +201,6 @@ class HammerOptimizer:
     @algorithm.setter
     def algorithm(self, value):
         self.tool.Algorithm = value
-
-    @property
-    def cycles(self):
-        return self.tool.Cycles
-
-    @cycles.setter
-    def cycles(self, value):
-        self.tool.Cycles = value
 
     @property
     def variables(self):

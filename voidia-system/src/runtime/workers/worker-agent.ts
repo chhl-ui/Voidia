@@ -42,6 +42,8 @@ export interface WorkerAgentsService {
 }
 
 export interface CreateWorkerAgentOptions {
+  /** 单次纯数值复算，必须关闭工具、常规上下文装配和历史复用。 */
+  blindFanout?: boolean
   agents: WorkerAgentsService
   sessionId: string
   cwd: string
@@ -94,17 +96,33 @@ function buildWorkerSetup(
   }
 }
 
+function workerContextOf(opts: CreateWorkerAgentOptions | ResumeWorkerAgentOptions): 'background' | 'verifier' | 'researcher' | 'coder' | 'analyst' {
+  if (opts.role === 'background') return 'background'
+  if (opts.role === 'verify' || opts.profile === 'verifier') return 'verifier'
+  if (opts.profile === 'coder') return 'coder'
+  if (opts.profile === 'analyst') return 'analyst'
+  return 'researcher'
+}
+
 export async function createWorkerAgent(opts: CreateWorkerAgentOptions): Promise<WorkerAgentHandle> {
   const effort = resolveWorkerEffort(opts.role, opts.profile, opts.reasoningEffort, opts.env)
-  const setup = buildWorkerSetup(opts.allowedTools, opts.env)
+  const setup = opts.blindFanout
+    ? (scope: { get(name: string): unknown }) => {
+        const tools = scope.get('tools') as { restrict(filter: { allow: string[] }): void }
+        tools.restrict({ allow: [] })
+      }
+    : buildWorkerSetup(opts.allowedTools, opts.env)
   opts.onSessionRoute?.(opts.sessionId, opts.provider, opts.model)
+  const context = workerContextOf(opts)
   return opts.agents.create({
     sessionId: opts.sessionId,
     meta: {
       cwd: opts.cwd,
+      ...(opts.blindFanout ? { blindFanout: true } : {}),
       origin: 'subagent',
       parentSession: opts.parentSessionId,
       delegationDepth: 1,
+      context,
     },
     agentOptions: {
       provider: opts.provider,
@@ -124,7 +142,7 @@ export async function resumeWorkerAgent(opts: ResumeWorkerAgentOptions): Promise
   opts.onSessionRoute?.(opts.sessionId, opts.provider, opts.model)
   return opts.agents.resume({
     resumeSessionId: opts.sessionId,
-    meta: { origin: 'subagent', delegationDepth: 1, cwd: opts.cwd, parentSession: opts.parentSessionId },
+    meta: { origin: 'subagent', delegationDepth: 1, cwd: opts.cwd, parentSession: opts.parentSessionId, context: workerContextOf(opts) },
     agentOptions: {
       provider: opts.provider,
       model: opts.model,

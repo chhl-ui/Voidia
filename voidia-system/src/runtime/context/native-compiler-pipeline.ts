@@ -78,6 +78,8 @@ export interface NativeCompilerPipelineOptions {
   estimateTier0Tokens?: (ctx: NativeProviderStepContext, system: string, schemas: readonly unknown[]) => number
   /** 每会话首次冻结 Tier 1 快照。 */
   buildTier1?: (sessionId: string) => Tier1Snapshot | null | undefined
+  /** 恢复持久化 Tier 1 快照时触发（用于重放 local-only 锁定与去重集合，避免恢复后漏锁或重复注入）。 */
+  onTier1Activated?: (sessionId: string, snapshot: Tier1Snapshot) => void
   /** 最近一次缓存命中 token 观测。 */
   lastCacheReadTokens?: (sessionId: string) => number | undefined
   /** 写入 Context Manifest 总账。 */
@@ -114,8 +116,14 @@ export interface CompiledStepResult {
   missingProviders: string[]
 }
 
+interface FrozenTier1State {
+  snapshot: Tier1Snapshot | null
+  injected: boolean
+  anchorSeq?: number
+}
+
 interface SessionCompileState {
-  frozenTier1?: { snapshot: Tier1Snapshot | null; injected: boolean }
+  frozenTier1?: FrozenTier1State
   persistentAnchors: Map<number, TailWireMessage[]>
   persistentSeenIds: Set<string>
   turnTailAnchors: Map<number, TailWireMessage[]>
@@ -193,28 +201,42 @@ export class NativeCompilerPipeline {
     sourceBranch: string,
     parentSeq: number,
     ancestorBatchIds?: ReadonlySet<string>,
+    options?: { skipTier1?: boolean },
   ): void {
     const targetBranch = branch.trim()
     const fromBranch = sourceBranch.trim() || 'main'
     if (targetBranch === '' || targetBranch === fromBranch) return
     const targetKey = this.#key(sessionId, targetBranch)
     if (this.#sessions.has(targetKey)) return
+    const skipTier1 = options?.skipTier1 === true
     const src = this.#sessions.get(this.#key(sessionId, fromBranch))
     const next = createSessionState()
     if (src !== undefined) {
       for (const [seq, msgs] of src.persistentAnchors.entries()) {
         if (seq <= parentSeq) {
-          next.persistentAnchors.set(seq, [...msgs])
-          for (const m of msgs) {
-            const id = idOfMessage(m)
-            if (id !== undefined) next.persistentSeenIds.add(id)
+          const keptMsgs = skipTier1
+            ? msgs.filter((m) => !(idOfMessage(m)?.startsWith('tier1-') ?? false))
+            : [...msgs]
+          if (keptMsgs.length > 0) {
+            next.persistentAnchors.set(seq, keptMsgs)
+            for (const m of keptMsgs) {
+              const id = idOfMessage(m)
+              if (id !== undefined) next.persistentSeenIds.add(id)
+            }
           }
         }
       }
-      if (src.frozenTier1 !== undefined) {
+      if (!skipTier1 && src.frozenTier1 !== undefined) {
         const snap = src.frozenTier1.snapshot
         const injected = snap !== null && next.persistentSeenIds.has(`tier1-${snap.version}`)
-        next.frozenTier1 = { snapshot: snap, injected }
+        const anchorSeq = src.frozenTier1.anchorSeq !== undefined && src.frozenTier1.anchorSeq <= parentSeq
+          ? src.frozenTier1.anchorSeq
+          : undefined
+        next.frozenTier1 = {
+          snapshot: snap,
+          injected,
+          ...(anchorSeq === undefined ? {} : { anchorSeq }),
+        }
       }
       for (const [seq, text] of src.reasoningByCompletedSeq.entries()) {
         if (seq <= parentSeq) next.reasoningByCompletedSeq.set(seq, text)
@@ -268,6 +290,32 @@ export class NativeCompilerPipeline {
     }
   }
 
+  /** Restore a persisted Tier 1 snapshot without recomputing from mutable memory. */
+  seedTier1(sessionId: string, snapshot: Tier1Snapshot, branch = 'main', anchorSeq?: number): void {
+    const existing = this.#sessions.get(this.#key(sessionId, branch))
+    if (existing?.frozenTier1 !== undefined) return
+    // Fail-closed: activate local-only lock and dedup set before inserting state or committing the snapshot.
+    this.#opts.onTier1Activated?.(sessionId, snapshot)
+    const st = existing ?? this.#stateFor(sessionId, branch)
+    st.frozenTier1 = {
+      snapshot,
+      injected: st.persistentSeenIds.has(`tier1-${snapshot.version}`),
+      ...(anchorSeq === undefined ? {} : { anchorSeq }),
+    }
+  }
+
+  tier1SnapshotFor(
+    sessionId: string,
+    branch = 'main',
+  ): { snapshot: Tier1Snapshot | null; anchorSeq?: number } | undefined {
+    const frozen = this.#sessions.get(this.#key(sessionId, branch))?.frozenTier1
+    if (frozen === undefined) return undefined
+    return {
+      snapshot: frozen.snapshot,
+      ...(frozen.anchorSeq === undefined ? {} : { anchorSeq: frozen.anchorSeq }),
+    }
+  }
+
   tier1VersionFor(sessionId: string, branch = 'main'): string | undefined {
     return this.#sessions.get(this.#key(sessionId, branch))?.frozenTier1?.snapshot?.version
   }
@@ -309,23 +357,40 @@ export class NativeCompilerPipeline {
     const schemas = resolveSchemas(effectiveToolNames)
 
     // 2) Zone 1：每会话首次冻结 Tier 1 快照（必须在 memory 检索前执行，保证 tier1IncludedBySession 就绪）
+    const validSeqs = new Set(entries.map((e) => e.seq))
+    const lastEntrySeq = entries.at(-1)?.seq
     let tier1Msg: TailWireMessage | undefined
-    if (this.#opts.buildTier1 !== undefined && sid !== '') {
+    if (sid !== '' && (this.#opts.buildTier1 !== undefined || st.frozenTier1 !== undefined)) {
       if (st.frozenTier1 === undefined) {
         let snap: Tier1Snapshot | null = null
         try {
-          snap = this.#opts.buildTier1(sid) ?? null
+          snap = this.#opts.buildTier1?.(sid) ?? null
         } catch {
           snap = null
         }
         st.frozenTier1 = { snapshot: snap, injected: false }
       }
       if (st.frozenTier1.snapshot !== null && st.frozenTier1.snapshot.text.trim() !== '' && !st.frozenTier1.injected) {
-        tier1Msg = {
+        const msg: TailWireMessage = {
           id: `tier1-${st.frozenTier1.snapshot.version}`,
           role: 'user',
           content: [{ type: 'text', text: st.frozenTier1.snapshot.text }],
           source: { kind: 'user' },
+        }
+        const savedAnchor = st.frozenTier1.anchorSeq
+        if (stabilize && savedAnchor !== undefined && validSeqs.has(savedAnchor)) {
+          // 跨进程恢复时若原锚点仍在历史内，直接回填原位置以保住 Prompt Cache 前缀。
+          if (!st.persistentSeenIds.has(msg.id)) {
+            const bucket = st.persistentAnchors.get(savedAnchor) ?? []
+            bucket.push(msg)
+            st.persistentAnchors.set(savedAnchor, bucket)
+            st.persistentSeenIds.add(msg.id)
+          }
+        } else {
+          tier1Msg = msg
+          if (st.frozenTier1.anchorSeq === undefined && lastEntrySeq !== undefined) {
+            st.frozenTier1.anchorSeq = lastEntrySeq
+          }
         }
         st.frozenTier1.injected = true
       }

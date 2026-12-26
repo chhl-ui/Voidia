@@ -106,7 +106,8 @@ export function WorkspaceDriftCard({
         </div>
       ) : (
         <div className="syn-drift-actions">
-          {onRetry && (
+          {drift.retryFromDraft && <span>研究资料仍在草稿中，请核对后从输入框发送。</span>}
+          {onRetry && !drift.retryFromDraft && (
             <button
               type="button"
               className="btn-sm primary"

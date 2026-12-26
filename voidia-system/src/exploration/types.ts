@@ -59,7 +59,7 @@ export interface BoardEntry {
   content: string
   evidenceRefs: readonly string[]
   sourceTrust: SourceTrust
-  /** 可选调用方幂等键；同一 run 内重复提交返回首条，不追加第二条。 */
+  /** 同一 run 内相同载荷重试返回首条，载荷冲突则拒绝。 */
   requestId?: string
   createdAtMs: number
 }
